@@ -9,7 +9,7 @@ import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import type { Screen, BadgeStatus } from '../../app/types'
 import AssignPicModal from '../../components/ui/AssignPicModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
-import { TableSkeleton } from '../../components/ui/SkeletonLoader'
+import { Skeleton, TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import { confirmDelete } from '../../lib/deleteRecord'
 const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog'))
@@ -37,6 +37,7 @@ import {
   getCitySuggestOptions,
 } from '../../lib/places'
 import type { DensityOption } from '../../app/types'
+import SegmentPill from '../../components/ui/SegmentPill'
 
 const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen) => void; role?: string }) => {
   const isAdmin = role === 'admin'
@@ -87,6 +88,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const _warmData = useWarmLeads(revision, mode === 'warm', scopeParam)
   const prospectsData = mode === 'warm' ? _warmData : _prospectsData
   const isLoading = mode === 'warm' ? _warmData.loading : _prospectsData.loading
+  // A different status or PIC scope is loading: the rows on screen belong to the old one.
+  const isStale = !!(mode === 'warm' ? _warmData.stale : _prospectsData.stale)
   const listMeta = mode === 'warm' ? _warmData.meta : _prospectsData.meta
 
   const commitCellEdit = async (rowId: string, field: string, newValue: string, oldValue: string) => {
@@ -227,7 +230,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     if (failed > 0) toast(`${failed} of ${selected.length} records could not be reassigned.`, 'error')
   }
 
-  const label = mode === 'prospect' ? 'Prospect Clients' : 'Warm Leads'
+  const label = mode === 'prospect' ? 'Prospect clients' : 'Warm leads'
   const desc = mode === 'prospect'
     ? 'Companies identified for outreach who have not yet replied or requested pricing.'
     : 'Prospects who replied, showed interest, or requested a quotation.'
@@ -286,10 +289,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     'Compact Outreach': ['company', 'contact', 'pic', 'cat', 'phone', 'emailAddr'],
   }
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
-  // Left offsets for the frozen Company/Contact columns (after the 52px checkbox column).
+  // Checkbox + row-number column. It grows with the largest row number so 3-,
+  // 4- and 5-digit numbers never run under the Company column:
+  // 14px inset + 16px checkbox + 8px gap + ~7px per mono digit + 10px clearance.
+  const rowNumW = Math.max(52, 48 + String(Math.max(1, filtered.length)).length * 7)
+  // Left offsets for the frozen Company/Contact columns (after the checkbox column).
   const frozenLeft = (ci: number): number | undefined => {
-    if (ci === 0 && visibleCols[0]?.field === 'company') return 52
-    if (ci === 1 && visibleCols[0]?.field === 'company' && visibleCols[1]?.field === 'contact') return 52 + visibleCols[0].w
+    if (ci === 0 && visibleCols[0]?.field === 'company') return rowNumW
+    if (ci === 1 && visibleCols[0]?.field === 'company' && visibleCols[1]?.field === 'contact') return rowNumW + visibleCols[0].w
     return undefined
   }
 
@@ -465,7 +472,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       {/* Header */}
       <div className="page-header">
         <div>
-          <div className="page-title">{label}</div>
+          <h1 className="page-title">{label}</h1>
           <div className="page-desc">{desc}</div>
         </div>
         <div className="page-actions">
@@ -492,8 +499,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         ].map(s => (
           <div key={s.label} className="stat-cell">
             <div className="stat-label">{s.label}</div>
-            <div className="stat-value">{s.val.toLocaleString()}</div>
-            <div className="stat-sub">{s.sub}</div>
+            <div className="stat-value">{isStale ? <Skeleton width={56} height={20} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : s.val.toLocaleString()}</div>
+            <div className="stat-sub">{isStale ? <Skeleton width={110} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : s.sub}</div>
           </div>
         ))}
       </div>
@@ -502,7 +509,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       <div className="toolbar">
         <div className="search-field">
           <Ic n={I.search} size={13} />
-          <input placeholder={`Search ${label}…`} value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder={`Search ${label.toLowerCase()}…`} aria-label={`Search ${label.toLowerCase()}`} value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <select className="sel" value={category} onChange={e => setCategory(e.target.value)}><option value="">All Categories</option><option value="Proceed">Proceed</option></select>
         <select className="sel" value={country} onChange={e => setCountry(e.target.value)}><option value="">All Countries</option>{countries.map(value => <option key={value}>{value}</option>)}</select>
@@ -592,7 +599,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           {/* Column header row */}
           <div className="grid-head" style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5 }}>
             {/* Row num + checkbox */}
-            <div className="grid-rownum" style={{ width: 52, minWidth: 52, position: 'sticky', left: 0, zIndex: 6 }}>
+            <div className="grid-rownum" style={{ width: rowNumW, minWidth: rowNumW, position: 'sticky', left: 0, zIndex: 6 }}>
               <input
                 type="checkbox" className="cb" aria-label="Select all rows in view"
                 checked={filtered.length > 0 && selected.length === filtered.length}
@@ -607,11 +614,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                   key={col.key}
                   style={{
                     minWidth: col.w, width: col.w, padding: '0 12px', height: 36,
-                    ...(frozenLeft(ci) !== undefined ? { position: 'sticky', left: frozenLeft(ci), zIndex: 6, background: isColSelected ? 'var(--brand-bg)' : 'var(--s2)' } : {}),
+                    ...(frozenLeft(ci) !== undefined ? { position: 'sticky', left: frozenLeft(ci), zIndex: 6 } : {}),
                     borderRight: '1px solid var(--border-s)', cursor: 'pointer', userSelect: 'none',
                     display: 'flex', alignItems: 'center',
                     // Highlight the header when its whole column is the active selection.
-                    background: isColSelected ? 'var(--brand-bg)' : undefined,
+                    // Frozen headers need an opaque fill, or scrolled headers show through.
+                    background: isColSelected ? 'var(--brand-bg)' : frozenLeft(ci) !== undefined ? 'var(--s2)' : undefined,
+                    // Same divider the frozen body cells draw after Contact.
+                    boxShadow: ci === 1 && frozenLeft(1) !== undefined ? '1px 0 0 var(--border)' : undefined,
                   }}
                   title={`Click or drag to select ${col.label} · Ctrl+C to copy`}
                   onMouseDown={(e) => {
@@ -649,8 +659,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           </div>
 
           {/* Data rows */}
-          {isLoading && filtered.length === 0 ? (
-            <TableSkeleton rows={10} cols={visibleCols.length + 2} asTable={false} />
+          {(isLoading && filtered.length === 0) || isStale ? (
+            <TableSkeleton rows={10} cols={visibleCols.length + 1} asTable={false} columnWidths={[rowNumW, ...visibleCols.map(c => c.w)]} />
           ) : filtered.length === 0 ? (
             <EmptyTableState
               icon={mode === 'warm' ? I.lead : I.prospect}
@@ -662,7 +672,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
               onAction={() => mode === 'warm' ? setShowNewWarmLead(true) : setShowNewProspect(true)}
             />
           ) : null}
-          {filtered.map((row, ri) => {
+          {!isStale && filtered.map((row, ri) => {
             const isRemoved = row.cat === 'Removed'
             const isSel = selected.includes(row.id)
             return (
@@ -672,7 +682,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 style={{ display: 'flex' }}
               >
                 {/* Checkbox + row num */}
-                <div className="grid-rownum" style={{ width: 52, minWidth: 52, position: 'sticky', left: 0, zIndex: 1 }}>
+                <div className="grid-rownum" style={{ width: rowNumW, minWidth: rowNumW, position: 'sticky', left: 0, zIndex: 1 }}>
                   <input
                     type="checkbox"
                     className="cb"
@@ -984,7 +994,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       {/* Footer */}
       <div className="grid-foot">
         <span>
-          Showing {filtered.length.toLocaleString()} of {(listMeta?.scope_total ?? prospectsData.length).toLocaleString()} active records
+          Showing {isStale ? <Skeleton width={28} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : filtered.length.toLocaleString()} of {(listMeta?.scope_total ?? prospectsData.length).toLocaleString()} active records
           {bounds && (
             <span style={{ marginLeft: 10, color: 'var(--t1)', fontWeight: 500 }}>
               · {bounds.r2 - bounds.r1 + 1} × {bounds.c2 - bounds.c1 + 1} selected — Ctrl+C to copy
@@ -992,6 +1002,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           )}
         </span>
         <div className="segmented" role="group" aria-label="Row density">
+          <SegmentPill />
           {(['Compact', 'Standard', 'Comfortable'] as const).map(d => (
             <button
               key={d} type="button" className={density === d ? 'on' : ''}

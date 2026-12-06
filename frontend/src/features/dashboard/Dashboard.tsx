@@ -5,10 +5,12 @@ import { toast } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, Trend, Prog, RankBadge } from '../../components/ui/primitives'
-import { useAnalytics, type DashboardRange } from '../../hooks/useAnalytics'
+import { Skeleton, StatStripSkeleton, ChartSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
+import { useAnalyticsState, type DashboardRange } from '../../hooks/useAnalytics'
 import { useContracts } from '../../hooks/useContracts'
 import { downloadPdfDocument } from '../../lib/exporters'
 import type { Screen, ProfitChartPoint, ChartSlice, PicPerformanceRow, LossReasonRow } from '../../app/types'
+import SegmentPill from '../../components/ui/SegmentPill'
 
 // Inquiry statuses use the shared status tones (dot + text elsewhere in the app);
 // everything that isn't a warning, a failure or a win stays ink.
@@ -47,7 +49,11 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   }
   const range = RANGE_PARAM[dateRange] ?? 'month'
 
-  const analytics = useAnalytics(range);
+  const { data: analytics, stale } = useAnalyticsState(range);
+  // While another period loads, only the figures that depend on it turn into
+  // skeletons; titles, labels and charts stay put (charts animate to new data).
+  const sk = (node: React.ReactNode, width: number | string = 64, height = 12) =>
+    stale ? <Skeleton width={width} height={height} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : node
   const changes = analytics?.changes ?? null
   const conv = analytics?.conversion ?? {}
   // Same number of days in the previous month/quarter/year (see the analytics endpoint).
@@ -145,6 +151,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
         </div>
         <div className="page-actions">
           <div className="segmented" role="group" aria-label="Period">
+            <SegmentPill />
             {['This month', 'This quarter', 'This year', 'All time'].map(opt => (
               <button key={opt} type="button" aria-pressed={dateRange === opt} onClick={() => setDateRange(opt)}>{opt === 'All time' ? 'All time' : opt.replace('This ', '').replace(/^./, c => c.toUpperCase())}</button>
             ))}
@@ -153,16 +160,25 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
         </div>
       </div>
 
-      <div className="page-content dash">
+      <div className="page-content dash" aria-busy={stale || undefined}>
+        {/* Until the first figures arrive, show the layout instead of a page of zeros. */}
+        {!analytics ? (
+          <>
+            <StatStripSkeleton count={4} />
+            <div className="dash-row dash-row-2-1"><ChartSkeleton chart /><ChartSkeleton rows={3} /></div>
+            <ListSkeleton rows={5} />
+            <div className="dash-row dash-row-3"><ChartSkeleton rows={4} /><ChartSkeleton rows={4} /><ListSkeleton rows={4} /></div>
+          </>
+        ) : <>
         {/* Results for the period. The target is monthly, so its bar only shows on the month view. */}
         <div className="stat-strip" aria-label={`${scopeWord} results, ${dateRange.toLowerCase()}`}>
           <div>
             <div className="stat-label">Gross profit</div>
-            <div className="stat-value">{usd(m.total_gross_profit)} {changeTrend(changes?.total_gross_profit)}</div>
+            <div className="stat-value">{sk(<>{usd(m.total_gross_profit)} {changeTrend(changes?.total_gross_profit)}</>, 96, 20)}</div>
             <div className="stat-sub">
-              {range !== 'month'
+              {sk(range !== 'month'
                 ? compareLabel
-                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set'}
+                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set', 130, 10)}
             </div>
             {range === 'month' && monthlyProfitTarget > 0 && (
               <div className="prog sm" style={{ marginTop: 8 }} role="progressbar" aria-label="Progress to monthly target" aria-valuenow={profitTargetPct} aria-valuemin={0} aria-valuemax={100}>
@@ -172,23 +188,23 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           </div>
           <div>
             <div className="stat-label">Revenue</div>
-            <div className="stat-value">{usd(m.total_revenue)} {changeTrend(changes?.total_revenue)}</div>
-            <div className="stat-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
+            <div className="stat-value">{sk(<>{usd(m.total_revenue)} {changeTrend(changes?.total_revenue)}</>, 110, 20)}</div>
+            <div className="stat-sub">{sk(changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel, 150, 10)}</div>
           </div>
           <div>
             <div className="stat-label">Units sold</div>
-            <div className="stat-value">{(m.total_units || 0).toLocaleString()} {changeTrend(changes?.total_units)}</div>
+            <div className="stat-value">{sk(<>{(m.total_units || 0).toLocaleString()} {changeTrend(changes?.total_units)}</>, 56, 20)}</div>
             <div className="stat-sub">containers {dateRange.toLowerCase()}</div>
           </div>
           <div>
             <div className="stat-label">Active clients</div>
-            <div className="stat-value">{(m.active_clients || 0).toLocaleString()} {changeTrend(changes?.active_clients)}</div>
+            <div className="stat-value">{sk(<>{(m.active_clients || 0).toLocaleString()} {changeTrend(changes?.active_clients)}</>, 48, 20)}</div>
             <div className="stat-sub">companies that bought {dateRange.toLowerCase()}</div>
           </div>
           <div>
             <div className="stat-label">Profit margin</div>
-            <div className="stat-value">{m.profit_margin?.toFixed(1) || 0}% {changeTrend(changes?.profit_margin, { points: true })}</div>
-            <div className="stat-sub">{range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`}</div>
+            <div className="stat-value">{sk(<>{m.profit_margin?.toFixed(1) || 0}% {changeTrend(changes?.profit_margin, { points: true })}</>, 64, 20)}</div>
+            <div className="stat-sub">{sk(range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`, 150, 10)}</div>
           </div>
         </div>
 
@@ -200,6 +216,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                 <div className="chart-sub">{isAdmin ? 'All PICs combined' : 'Your sales'}</div>
               </div>
               <div className="segmented" role="group" aria-label="Chart metric">
+                <SegmentPill />
                 {(['profit', 'revenue', 'cost'] as const).map(k => (
                   <button key={k} type="button" aria-pressed={chartMetric === k} onClick={() => setChartMetric(k)} style={{ textTransform: 'capitalize' }}>{k}</button>
                 ))}
@@ -251,13 +268,13 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             {pipeline.map((s, i) => (
               <button key={s.label} type="button" className="pipe-stage" onClick={() => onNav(s.screen)}>
                 <span className="stat-label">{s.label}</span>
-                <span className="stat-value">{s.count.toLocaleString()}</span>
+                <span className="stat-value">{sk(s.count.toLocaleString(), 56, 20)}</span>
                 <span className="stat-sub">{s.note}</span>
                 {i > 0 && (
                   <span className="pipe-rate">
-                    {s.rate === null || s.rate === undefined
+                    {sk(s.rate === null || s.rate === undefined
                       ? `No new ${s.from} ${dateRange.toLowerCase()}`
-                      : `${Math.round(s.rate)}% of new ${s.from} moved on`}
+                      : `${Math.round(s.rate)}% of new ${s.from} moved on`, 150, 11)}
                   </span>
                 )}
               </button>
@@ -284,14 +301,14 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
 
           <section className="chart-card" aria-labelledby="dash-cat">
             <h2 className="chart-title" id="dash-cat">Units sold by category</h2>
-            <div className="chart-sub">{dateRange} · {categoryUnits.toLocaleString()} units</div>
-            {categoryData.length === 0 && <div className="empty-line">No sales {dateRange.toLowerCase()}</div>}
+            <div className="chart-sub">{dateRange} · {sk(`${categoryUnits.toLocaleString()} units`, 52, 10)}</div>
+            {categoryData.length === 0 && <div className="empty-line">{sk(`No sales ${dateRange.toLowerCase()}`, 120)}</div>}
             {categoryData.map(d => {
               const share = categoryUnits > 0 ? Math.round((Number(d.value) / categoryUnits) * 100) : 0
               return (
                 <div key={d.name} className="bar-row" title={`${d.value} units`}>
-                  <span className="bar-label">{d.name}</span>
-                  <span className="bar-num">{d.value} <span className="muted">· {share}%</span></span>
+                  <span className="bar-label">{sk(d.name, 80, 11)}</span>
+                  <span className="bar-num">{sk(<>{d.value} <span className="muted">· {share}%</span></>, 44, 11)}</span>
                   <span className="bar-track"><span style={{ width: `${share}%`, background: 'var(--brand)' }} /></span>
                 </div>
               )
@@ -332,14 +349,14 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
               <thead><tr><th style={{ width: 48 }}>Rank</th><th>Company</th><th className="r">Units</th><th className="r">Profit</th></tr></thead>
               <tbody>
                 {topCustomers.length === 0 && (
-                  <tr><td colSpan={4} className="empty-line" style={{ textAlign: 'center', padding: 18 }}>No sales {dateRange.toLowerCase()}</td></tr>
+                  <tr><td colSpan={4} className="empty-line" style={{ textAlign: 'center', padding: 18 }}>{sk(`No sales ${dateRange.toLowerCase()}`, 120)}</td></tr>
                 )}
                 {topCustomers.map((row, idx) => (
                   <tr key={row.id}>
                     <td><RankBadge index={idx} /></td>
-                    <td style={{ fontWeight: 500, color: 'var(--t1)' }}>{row.co}</td>
-                    <td className="r">{row.units.toLocaleString()}</td>
-                    <td className="r profit-cell">{usd(row.profit)}</td>
+                    <td style={{ fontWeight: 500, color: 'var(--t1)' }}>{sk(row.co, '60%')}</td>
+                    <td className="r">{sk(row.units.toLocaleString(), 32)}</td>
+                    <td className="r profit-cell">{sk(usd(row.profit), 56)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -355,23 +372,24 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                 </div>
                 <Btn variant="ghost" sm onClick={() => onNav('pic-performance')}>Details</Btn>
               </div>
-              {PIC_DATA.length === 0 && <div className="empty-line" style={{ padding: '0 18px 18px' }}>No sales {dateRange.toLowerCase()}</div>}
+              {PIC_DATA.length === 0 && <div className="empty-line" style={{ padding: '0 18px 18px' }}>{sk(`No sales ${dateRange.toLowerCase()}`, 120)}</div>}
               {PIC_DATA.map(p => (
                 <div key={p.name} className="list-row">
                   <span className="avatar" aria-hidden="true">{p.initials}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="meter-head">
-                      <span className="list-title">{p.name.split(' ')[0]}</span>
-                      <span className="profit-cell">{usd(p.profit)}</span>
+                      <span className="list-title">{sk(p.name.split(' ')[0], 64)}</span>
+                      <span className="profit-cell">{sk(usd(p.profit), 56)}</span>
                     </div>
                     <Prog pct={((p.profit || 0) / picMaxProfit) * 100} color="var(--t1)" />
-                    <div className="list-sub" style={{ marginTop: 4 }}>{p.sales} sales · {p.units} units</div>
+                    <div className="list-sub" style={{ marginTop: 4 }}>{sk(`${p.sales} sales · ${p.units} units`, 96, 10)}</div>
                   </div>
                 </div>
               ))}
             </section>
           )}
         </div>
+        </>}
       </div>
     </div>
   )

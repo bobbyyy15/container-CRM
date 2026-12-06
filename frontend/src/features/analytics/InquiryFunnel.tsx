@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useInquiries } from '../../hooks/useInquiries'
+import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
 const INQUIRY_FUNNEL_STAGES = [
   { statuses: ['Under Review'], label: 'Under Review', color: '#315EF6' },
@@ -33,6 +34,12 @@ const InquiryFunnel = () => {
         </div>
       </div>
       <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {inquiries.loading && inquiries.length === 0 ? (
+          <>
+            <StatStripSkeleton count={3} sub={false} />
+            <ChartSkeleton rows={6} />
+          </>
+        ) : <>
         <div className="stat-strip" aria-label="Funnel totals">
           <div className="stat-cell"><div className="stat-label">Tracked inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
           <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{stageCounts[stageCounts.length - 1].count.toLocaleString()}</div></div>
@@ -57,6 +64,7 @@ const InquiryFunnel = () => {
             )
           })}
         </section>
+        </>}
       </div>
     </div>
   )

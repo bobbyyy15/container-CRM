@@ -13,6 +13,7 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { NewManualSaleDialog, SaleDialog, type QuotationOption } from '../pipeline/PipelineDialogs'
 import { useSales } from '../../hooks/useSales'
 import { useQuotations } from '../../hooks/useQuotations'
+import SegmentPill from '../../components/ui/SegmentPill'
 
 const SalesTracker = () => {
   const [revision, setRevision] = useState(0)
@@ -131,6 +132,7 @@ const SalesTracker = () => {
         <select className="sel" aria-label="PIC" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{salesPics.map(p => <option key={p} value={p}>{p}</option>)}</select>
         <select className="sel" aria-label="Category" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{salesCategories.map(c => <option key={c} value={c}>{c}</option>)}</select>
         <div className="segmented" role="group" aria-label="Date range">
+          <SegmentPill />
           {['This Month', 'Last Month', 'All Time'].map(r => (
             <button key={r} type="button" className={dateRange === r ? 'on' : ''} aria-pressed={dateRange === r} onClick={() => setDateRange(r)}>
               {r === 'This Month' ? 'This month' : r === 'Last Month' ? 'Last month' : 'All time'}
@@ -151,7 +153,7 @@ const SalesTracker = () => {
           {SALES.loading && filteredSales.length === 0 ? (
             <TableSkeleton rows={8} cols={16} asTable={true} />
           ) : (
-            <tbody>
+            <tbody key={`${dateRange}|${picFilter}|${categoryFilter}`}>
               {filteredSales.length === 0 && (
                 <EmptyTableState
                   colSpan={16}

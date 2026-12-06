@@ -7,6 +7,7 @@ import { Badge, ChipPIC, RankBadge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useCustomers } from '../../hooks/useCustomers'
+import { TableSkeleton } from '../../components/ui/SkeletonLoader'
 
 const BestClients = () => {
   const [search, setSearch] = useState('')
@@ -37,6 +38,7 @@ const BestClients = () => {
             <th className="r">Sales</th><th className="r">Units</th><th className="r">Revenue</th>
             <th className="r">Gross profit</th><th>Last purchase</th><th>Status</th>
           </tr></thead>
+          {customers.loading && ranked.length === 0 ? <TableSkeleton rows={10} cols={10} /> : (
           <tbody>
             {ranked.map((c, i) => (
               <tr key={c.id}>
@@ -56,6 +58,7 @@ const BestClients = () => {
               <tr><td colSpan={10} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)' }}>No customers with a purchase history yet.</td></tr>
             )}
           </tbody>
+          )}
         </table>
       </div>
     </div>

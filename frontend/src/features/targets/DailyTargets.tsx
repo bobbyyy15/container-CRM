@@ -6,6 +6,7 @@ import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
+import { DashPageSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
 
 const TARGET_FIELDS: { key: string; label: string; section: string }[] = [
   { key: 'monthly_gross_profit_target', label: 'Monthly Gross Profit Target ($)', section: 'Monthly Targets' },
@@ -42,7 +43,7 @@ const DailyTargets = () => {
     }
   }
 
-  if (loading) return <div className="loading-row"><span className="spinner" />Loading targets…</div>
+  if (loading) return <DashPageSkeleton><ListSkeleton rows={7} /></DashPageSkeleton>
 
   let lastSection = ''
   return (

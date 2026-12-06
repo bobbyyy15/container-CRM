@@ -10,6 +10,8 @@ export type ListResult<T> = T[] & {
   data: T[]
   loading: boolean
   meta?: ListMeta
+  /** True while a different filter loads and the rows on screen are the old filter's. */
+  stale?: boolean
 }
 
 export const useProspects = (revision = 0, status: 'active' | 'converted' | 'removed' | 'all' = 'active', enabled = true, pic?: string): ListResult<any> => {
@@ -22,6 +24,10 @@ export const useProspects = (revision = 0, status: 'active' | 'converted' | 'rem
   })
   const [meta, setMeta] = useState<ListMeta | undefined>(() => getFromCache<any>(cacheKey)?.meta)
   const [loading, setLoading] = useState<boolean>(() => !getFromCache(cacheKey))
+  // Which filters the rows on screen belong to. While a different filter loads,
+  // `stale` is true so the screen can show skeleton rows instead of old ones.
+  const filterKey = cacheKey
+  const [dataFilterKey, setDataFilterKey] = useState<string | null>(() => getFromCache(cacheKey) ? filterKey : null)
   const isFirstMount = useRef(true)
   const prevRevision = useRef(revision)
   const prevLiveRevision = useRef(liveRevision)
@@ -35,7 +41,7 @@ export const useProspects = (revision = 0, status: 'active' | 'converted' | 'rem
     prevLiveRevision.current = liveRevision
 
     const cached = getFromCache<any[]>(cacheKey)
-    if (cached && !shouldBypass) { setProspects(cached.map(mapPipelineRow)); setMeta((cached as any).meta) }
+    if (cached && !shouldBypass) { setProspects(cached.map(mapPipelineRow)); setMeta((cached as any).meta); setDataFilterKey(filterKey) }
     if (!cached && !shouldBypass) setLoading(true)
 
     fetchCached(
@@ -46,6 +52,7 @@ export const useProspects = (revision = 0, status: 'active' | 'converted' | 'rem
     )
       .then(raw => {
         if (!cancelled) {
+          setDataFilterKey(filterKey)
           setProspects((raw || []).map(mapPipelineRow))
           setMeta((raw as any)?.meta)
           setLoading(false)
@@ -53,10 +60,10 @@ export const useProspects = (revision = 0, status: 'active' | 'converted' | 'rem
       })
       .catch(e => {
         console.error("Failed to fetch API data", e)
-        if (!cancelled) setLoading(false)
+        if (!cancelled) { setLoading(false); setDataFilterKey(filterKey) }
       })
     return () => { cancelled = true }
   }, [revision, liveRevision, status, enabled, pic])
 
-  return Object.assign([...prospects], { data: prospects, loading, meta })
+  return Object.assign([...prospects], { data: prospects, loading, meta, stale: loading && dataFilterKey !== null && dataFilterKey !== filterKey })
 }

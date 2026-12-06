@@ -90,7 +90,7 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
             <th className="r">Gross profit</th><th>Last purchase</th><th>Status</th>
             <th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
-          {customers.loading && filtered.length === 0 ? (
+          {(customers.loading && filtered.length === 0) || customers.stale ? (
             <TableSkeleton rows={8} cols={11} asTable={true} />
           ) : (
             <tbody>

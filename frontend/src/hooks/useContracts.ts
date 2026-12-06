@@ -18,6 +18,10 @@ export const useContracts = (
     return cached ? cached.map(mapContractRow) : []
   })
   const [loading, setLoading] = useState<boolean>(() => !getFromCache(cacheKey))
+  // Which filters the rows on screen belong to. While a different filter loads,
+  // `stale` is true so the screen can show skeleton rows instead of old ones.
+  const filterKey = `${status}:${pickStatus}`
+  const [dataFilterKey, setDataFilterKey] = useState<string | null>(() => getFromCache(cacheKey) ? filterKey : null)
   const isFirstMount = useRef(true)
   const prevRevision = useRef(revision)
   const prevLiveRevision = useRef(liveRevision)
@@ -40,16 +44,17 @@ export const useContracts = (
     )
       .then(raw => {
         if (!cancelled) {
+          setDataFilterKey(filterKey)
           setData((raw || []).map(mapContractRow))
           setLoading(false)
         }
       })
       .catch(err => {
         console.error("Failed to fetch contracts", err)
-        if (!cancelled) setLoading(false)
+        if (!cancelled) { setLoading(false); setDataFilterKey(filterKey) }
       })
     return () => { cancelled = true }
   }, [status, pickStatus, search, revision, liveRevision])
 
-  return Object.assign([...data], { data, loading })
+  return Object.assign([...data], { data, loading, stale: loading && dataFilterKey !== null && dataFilterKey !== filterKey })
 }

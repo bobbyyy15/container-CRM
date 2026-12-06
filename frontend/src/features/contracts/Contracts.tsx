@@ -90,7 +90,7 @@ const Contracts = ({ role }: { role?: string }) => {
             <th className="r">Value</th><th>Pickup date</th><th>Pickup status</th>
             <th>Status</th><th>PIC</th><th>Source sale</th><th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
-          {contracts.loading && contracts.length === 0 ? (
+          {(contracts.loading && contracts.length === 0) || contracts.stale ? (
             <TableSkeleton rows={8} cols={11} asTable={true} />
           ) : (
             <tbody>

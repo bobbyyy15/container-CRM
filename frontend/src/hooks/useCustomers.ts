@@ -20,6 +20,10 @@ export const useCustomers = (
     return cached ? cached.map(mapCustomerRow) : []
   })
   const [loading, setLoading] = useState<boolean>(() => !getFromCache(cacheKey))
+  // Which filters the rows on screen belong to. While a different filter loads,
+  // `stale` is true so the screen can show skeleton rows instead of old ones.
+  const filterKey = `${scope ?? 'default'}:${picId ?? 'all'}:${status}:${limit ?? 'all'}`
+  const [dataFilterKey, setDataFilterKey] = useState<string | null>(() => getFromCache(cacheKey) ? filterKey : null)
   const isFirstMount = useRef(true)
   const prevRevision = useRef(revision)
   const prevLiveRevision = useRef(liveRevision)
@@ -51,16 +55,17 @@ export const useCustomers = (
     )
       .then(raw => {
         if (!cancelled) {
+          setDataFilterKey(filterKey)
           setData((raw || []).map(mapCustomerRow))
           setLoading(false)
         }
       })
       .catch(err => {
         console.error("Failed to fetch customers", err)
-        if (!cancelled) setLoading(false)
+        if (!cancelled) { setLoading(false); setDataFilterKey(filterKey) }
       })
     return () => { cancelled = true }
   }, [status, search, revision, liveRevision, limit, scope, picId])
 
-  return Object.assign([...data], { data, loading })
+  return Object.assign([...data], { data, loading, stale: loading && dataFilterKey !== null && dataFilterKey !== filterKey })
 }

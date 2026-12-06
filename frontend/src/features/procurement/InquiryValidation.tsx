@@ -10,6 +10,7 @@ import { useInquiryBoard } from '../../hooks/useInquiryBoard'
 import { useCatalogList } from '../../hooks/useCatalogList'
 import { useInventorySummary } from '../../hooks/useInventory'
 import type { AlternativeOffer } from '../../app/types'
+import { Skeleton } from '../../components/ui/SkeletonLoader'
 
 const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
   ticketRef: string
@@ -398,7 +399,14 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
                 <span className="count-pill">{queue.length}</span>
               </div>
               <div className="validation-queue-list">
-                {loading && tickets.length === 0 ? <div className="validation-empty"><Ic n={I.sync} size={22} /><strong>Loading tickets…</strong></div> : queue.map((ticket: any) => (
+                {loading && tickets.length === 0 ? Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="validation-queue-item" aria-hidden="true" style={{ cursor: 'default' }}>
+                    <div className="validation-queue-topline"><Skeleton width={84} height={10} /><Skeleton width={56} height={10} /></div>
+                    <Skeleton width={`${54 + (i * 13) % 30}%`} height={13} style={{ marginBottom: 8 }} />
+                    <Skeleton width={`${40 + (i * 17) % 30}%`} height={10} style={{ marginBottom: 8 }} />
+                    <Skeleton width="62%" height={10} />
+                  </div>
+                )) : queue.map((ticket: any) => (
                   <ValidationQueueItem key={ticket.id} ticket={ticket} active={ticket.id === selectedId} onSelect={() => setSelectedId(ticket.id)} />
                 ))}
                 {!loading && queue.length === 0 && (

@@ -8,6 +8,7 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import type { PicPerformanceRow } from '../../app/types'
+import { ChartSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
 
 const PICPerformance = () => {
   const analytics = useAnalytics();
@@ -26,6 +27,12 @@ const PICPerformance = () => {
       </div>
     </div>
     <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {!analytics ? (
+          <>
+            <ChartSkeleton rows={4} />
+            <ListSkeleton rows={5} />
+          </>
+        ) : <>
       <section className="chart-card">
         <div className="chart-header">
           <div>
@@ -75,6 +82,7 @@ const PICPerformance = () => {
           </table>
         </div>
       </section>
+        </>}
     </div>
   </div>
   );

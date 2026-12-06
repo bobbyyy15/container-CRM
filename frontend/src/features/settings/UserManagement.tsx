@@ -95,8 +95,6 @@ export const UserManagement = () => {
     }
   };
 
-  if (loading) return <div className="loading-row"><span className="spinner" />Loading users…</div>;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="page-header">

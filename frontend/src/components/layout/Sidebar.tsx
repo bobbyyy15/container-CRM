@@ -1,21 +1,10 @@
 import React from 'react'
 import { Ic, I } from '../ui/icons'
+import LogoSymbol from '../ui/Logo'
 import { NAV } from '../../app/navigation'
 import type { Screen } from '../../app/types'
 
-/** Stack C symbol from brand/logo-kit (small-size cut), in Container Blue. */
-export const LogoSymbol = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
-    <path fill="#315EF6" d="M96 40H212A10 10 0 0 1 222 50V80A10 10 0 0 1 212 90H46V90A50 50 0 0 1 96 40ZM46 108H84A2 2 0 0 1 86 110V146A2 2 0 0 1 84 148H46ZM46 166H212A10 10 0 0 1 222 176V206A10 10 0 0 1 212 216H96A50 50 0 0 1 46 166Z" />
-  </svg>
-)
-
-const ROLE_WORKSPACE: Record<string, string> = {
-  admin: 'Admin workspace',
-  sales_manager: 'Sales workspace',
-  procurement: 'Procurement workspace',
-  operations: 'Operations workspace',
-}
+export { LogoSymbol }
 
 const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role, floating }: {
   active: Screen; onNav: (s: Screen) => void; expanded: boolean;
@@ -34,11 +23,12 @@ const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role, floating 
   return (
     <aside className={`sidebar${expanded ? ' expanded' : ''}${floating ? ' floating' : ''}`} aria-label="Main navigation">
       <div className="sb-logo">
-        <span className="sb-logo-icon"><LogoSymbol /></span>
-        <span className="sb-logo-text">
-          <b>Container CRM</b>
-          <small>{ROLE_WORKSPACE[role ?? ''] ?? 'Workspace'}</small>
-        </span>
+        {/* One horizontal lockup (brand/logo-kit) in both states. Its symbol never
+            moves; collapsing clips the wordmark away and expanding reveals it, on the
+            same curve and duration as the sidebar width. The signed-in role is shown
+            on the account button in the top bar. */}
+        <img className="sb-lockup" src="/brand/containercrm-horizontal.svg" alt="Container CRM" width={122} height={29} />
+        <img className="sb-lockup reversed" src="/brand/containercrm-horizontal-reversed.svg" alt="" aria-hidden="true" width={122} height={29} />
       </div>
 
       <nav className="sb-nav">

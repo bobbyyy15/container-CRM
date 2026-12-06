@@ -5,6 +5,7 @@ import { Prog } from '../../components/ui/primitives'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import { useInquiries } from '../../hooks/useInquiries'
 import type { LossReasonRow } from '../../app/types'
+import { StatStripSkeleton, ChartSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
 
 const InquiryDashboard = () => {
   const analytics = useAnalytics();
@@ -27,6 +28,12 @@ const InquiryDashboard = () => {
       </div>
     </div>
     <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {!analytics ? (
+          <>
+            <StatStripSkeleton count={5} sub={false} />
+            <div className="dash-row dash-row-2"><ChartSkeleton rows={3} /><ListSkeleton rows={5} /></div>
+          </>
+        ) : <>
       <div className="stat-strip" aria-label="Inquiry counts">
         {[
           { label: 'Total inquiries', val: total, tone: '' },
@@ -73,6 +80,7 @@ const InquiryDashboard = () => {
           {LOSS_REASONS.length === 0 && <div className="list-row"><span className="empty-line">No lost inquiries yet.</span></div>}
         </section>
       </div>
+        </>}
     </div>
   </div>
   );

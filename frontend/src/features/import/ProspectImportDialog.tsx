@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import { Ic, I } from '../../components/ui/icons'
 import { api } from '../../lib/api'
 import {
   parseProspectFile,
@@ -109,25 +110,25 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Import prospects" style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(15,23,42,.52)', display: 'grid', placeItems: 'center', padding: 24 }}>
-      <div className="card" style={{ width: 'min(760px, 96vw)', maxHeight: '90vh', overflow: 'auto', background: 'var(--ws)', boxShadow: '0 24px 80px rgba(15,23,42,.28)' }}>
-        <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Import prospects" onClick={onClose}>
+      <div className="modal" style={{ width: 760, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
           <div>
-            <div className="page-title" style={{ fontSize: 18 }}>Import prospect data</div>
-            <div className="page-desc">Preview and validate before anything is written to the CRM.</div>
+            <h2 className="modal-title">Import prospects</h2>
+            <div className="modal-desc">Check the preview first. Nothing is saved until you import.</div>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={onClose}><Ic n={I.x} size={14} /></button>
         </div>
 
-        <div style={{ padding: 20 }}>
+        <div className="modal-body" style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
           <div className="tabs" style={{ padding: 0, marginBottom: 16 }}>
-            <button className={`tab${mode === 'file' ? ' active' : ''}`} onClick={() => { setMode('file'); setParsed(empty) }}>Excel / CSV file</button>
-            <button className={`tab${mode === 'paste' ? ' active' : ''}`} onClick={() => { setMode('paste'); setParsed(empty) }}>Paste from sheet</button>
+            <button type="button" className={`tab${mode === 'file' ? ' active' : ''}`} onClick={() => { setMode('file'); setParsed(empty) }}>Excel / CSV file</button>
+            <button type="button" className={`tab${mode === 'paste' ? ' active' : ''}`} onClick={() => { setMode('paste'); setParsed(empty) }}>Paste from sheet</button>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12, fontSize: 12, color: 'var(--t3)' }}>
-            <span>Columns may be shuffled and headers may start lower in the sheet. A labeled vertical prospect form is also normalized automatically.</span>
-            <button className="btn btn-ghost btn-sm" onClick={downloadProspectTemplate}>Download CRM template</button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12, fontSize: 13, color: 'var(--t3)', lineHeight: 1.45 }}>
+            <span>Columns can be in any order and the header row doesn't have to be first. A vertical, labelled prospect form works too.</span>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ flexShrink: 0 }} onClick={downloadProspectTemplate}><Ic n={I.export} size={13} /> Template</button>
           </div>
 
           {mode === 'file' ? (
@@ -141,24 +142,19 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
                 const droppedFile = e.dataTransfer.files?.[0]
                 if (droppedFile) chooseFile(droppedFile)
               }}
-              style={{
-                border: isDragging ? '2px dashed var(--brand)' : '1.5px dashed var(--border)',
-                borderRadius: 12,
-                padding: 28,
-                textAlign: 'center',
-                cursor: 'pointer',
-                background: isDragging ? 'var(--brand-bg)' : 'var(--s2)',
-                transition: 'all 0.15s ease',
-              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click() } }}
+              className={`dropzone${isDragging ? ' dragging' : ''}`}
             >
               <input ref={inputRef} type="file" accept=".xls,.xlsx,.csv" hidden onChange={event => chooseFile(event.target.files?.[0])} />
-              <div style={{ fontWeight: 700, color: isDragging ? 'var(--brand)' : 'var(--t1)' }}>{filename ?? (isDragging ? 'Drop file to import' : 'Choose or drop .xls, .xlsx, or .csv')}</div>
-              <div style={{ color: 'var(--t3)', fontSize: 12, marginTop: 5 }}>All worksheets are scanned for recognizable prospect fields.</div>
+              <div className="dropzone-title">{filename ?? (isDragging ? 'Drop to preview' : 'Choose a file or drop it here')}</div>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>.xls, .xlsx or .csv. Every worksheet is checked for prospect columns.</div>
             </div>
           ) : (
             <div>
-              <textarea className="inp" rows={9} value={paste} onChange={event => setPaste(event.target.value)} placeholder="Copy the header and rows from Excel or Google Sheets, then paste here…" style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }} />
-              <button className="btn btn-secondary btn-sm" onClick={parsePaste} style={{ marginTop: 8 }}>Preview pasted rows</button>
+              <textarea className="inp" rows={9} value={paste} onChange={event => setPaste(event.target.value)} placeholder="Copy the header row and data from Excel or Google Sheets and paste it here" aria-label="Pasted rows" style={{ width: '100%', height: 'auto', padding: '10px 12px', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12.5 }} />
+              <button type="button" className="btn btn-secondary btn-sm" onClick={parsePaste} style={{ marginTop: 8 }}>Preview rows</button>
             </div>
           )}
 
@@ -166,27 +162,27 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
             const issues = parsed.errors.filter(note => note.kind === 'issue')
             const skipped = parsed.errors.filter(note => note.kind === 'skipped')
             return (
-              <div style={{ marginTop: 16, border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
-                <div style={{ padding: '10px 12px', background: 'var(--s2)', display: 'flex', gap: 18, fontSize: 12 }}>
-                  <span><b>{parsed.sourceRows}</b> source rows</span>
-                  <span style={{ color: 'var(--green)' }}><b>{parsed.rows.length}</b> ready</span>
-                  <span style={{ color: 'var(--t3)' }}><b>{skipped.length}</b> skipped (incomplete source data)</span>
-                  {issues.length > 0 && <span style={{ color: 'var(--red)' }}><b>{issues.length}</b> need attention</span>}
+              <div className="import-result">
+                <div className="stat-strip">
+                  <div className="stat-cell"><div className="stat-label">Rows found</div><div className="stat-value">{parsed.sourceRows}</div></div>
+                  <div className="stat-cell"><div className="stat-label"><span className="status ok">Ready</span></div><div className="stat-value">{parsed.rows.length}</div></div>
+                  <div className="stat-cell"><div className="stat-label"><span className="status off">Skipped</span></div><div className="stat-value">{skipped.length}</div></div>
+                  <div className="stat-cell"><div className="stat-label"><span className={`status ${issues.length ? 'bad' : 'off'}`}>Need attention</span></div><div className="stat-value">{issues.length}</div></div>
                 </div>
                 {parsed.rows.length > 0 && (
-                  <div style={{ padding: 12, fontSize: 12, color: 'var(--t2)' }}>
-                    Preview: {parsed.rows.slice(0, 3).map(row => `${row.company_name} — ${row.contact_person || 'no contact yet'}`).join(' · ')}
+                  <div className="import-note">
+                    <span className="muted">First rows: </span>{parsed.rows.slice(0, 3).map(row => `${row.company_name} (${row.contact_person || 'no contact yet'})`).join(', ')}
                   </div>
                 )}
                 {issues.length > 0 && (
-                  <div style={{ padding: 12, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12, borderTop: skipped.length ? undefined : '1px solid var(--border)' }}>
+                  <div className="import-note bad">
                     {issues.slice(0, 8).map(note => <div key={note.message}>{note.message}</div>)}
                     {issues.length > 8 && <div>…and {issues.length - 8} more.</div>}
                   </div>
                 )}
                 {skipped.length > 0 && (
-                  <div style={{ padding: 12, background: 'var(--s2)', color: 'var(--t3)', fontSize: 12, borderTop: '1px solid var(--border)' }}>
-                    <div style={{ fontWeight: 600, color: 'var(--t2)', marginBottom: 4 }}>Skipped — normal for incomplete source rows, nothing to fix</div>
+                  <div className="import-note">
+                    <div style={{ fontWeight: 500, color: 'var(--t2)', marginBottom: 4 }}>Skipped rows were incomplete in the source. Nothing to fix.</div>
                     {skipped.slice(0, 8).map(note => <div key={note.message}>{note.message}</div>)}
                     {skipped.length > 8 && <div>…and {skipped.length - 8} more.</div>}
                   </div>
@@ -196,21 +192,21 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
           })()}
 
           {message && (
-            <div style={{ marginTop: 14, padding: 10, borderRadius: 8, background: 'var(--brand-bg)', color: 'var(--t1)', fontSize: 12 }}>
+            <div className="import-message">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                 <span>{message}</span>
-                <button className="btn btn-ghost btn-sm" onClick={loadRecorded} disabled={loadingRecorded}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={loadRecorded} disabled={loadingRecorded}>
                   {loadingRecorded ? 'Loading…' : 'View recorded rows'}
                 </button>
               </div>
               {recorded && (
-                <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 10, maxHeight: 220, overflow: 'auto' }}>
+                <div style={{ marginTop: 10, borderTop: '1px solid var(--border-s)', paddingTop: 10, maxHeight: 220, overflow: 'auto' }}>
                   {recorded.length === 0
                     ? <div style={{ color: 'var(--t3)' }}>No rows are currently recorded for review.</div>
                     : recorded.map(row => (
                       <div key={row.id} style={{ marginBottom: 8 }}>
-                        <div style={{ fontWeight: 600 }}>{row.reason ?? 'Recorded for review'}</div>
-                        <div style={{ color: 'var(--t3)', fontFamily: 'var(--mono)', fontSize: 11 }}>
+                        <div style={{ fontWeight: 500 }}>{row.reason ?? 'Recorded for review'}</div>
+                        <div style={{ color: 'var(--t3)', fontSize: 12 }}>
                           {Object.entries(row.raw_data ?? {}).filter(([, value]) => value).map(([k, v]) => `${k}: ${v}`).join(' · ') || '(no data captured)'}
                         </div>
                       </div>
@@ -220,16 +216,16 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-            <button className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary btn-sm" disabled={working || !parsed.submitRows.length} onClick={importRows}>
+        </div>
+        <div className="modal-footer">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={working || !parsed.submitRows.length} onClick={importRows}>
               {working
                 ? 'Importing…'
                 : parsed.submitRows.length > parsed.rows.length
-                  ? `Import ${parsed.rows.length} as prospects (+${parsed.submitRows.length - parsed.rows.length} recorded for review)`
-                  : `Import ${parsed.rows.length} valid rows`}
+                  ? `Import ${parsed.rows.length} rows, flag ${parsed.submitRows.length - parsed.rows.length} for review`
+                  : parsed.rows.length ? `Import ${parsed.rows.length} rows` : 'Import'}
             </button>
-          </div>
         </div>
       </div>
     </div>

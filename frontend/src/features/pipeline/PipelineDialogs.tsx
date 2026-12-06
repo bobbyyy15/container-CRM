@@ -3,6 +3,7 @@ import { api } from '../../lib/api'
 import { fetchCached, getFromCache } from '../../lib/dataCache'
 import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
 import SuggestInput from '../../components/ui/SuggestInput'
+import { Ic, I } from '../../components/ui/icons'
 import {
   COUNTRY_OPTIONS,
   STATE_PROVINCE_OPTIONS,
@@ -62,10 +63,10 @@ const Modal = ({ title, description, onClose, children }: {
     <div className="modal" style={{ width: 520 }} onClick={event => event.stopPropagation()}>
       <div className="modal-header">
         <div>
-          <div className="modal-title">{title}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3 }}>{description}</div>
+          <h2 className="modal-title">{title}</h2>
+          <div className="modal-desc">{description}</div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+        <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={onClose}><Ic n={I.x} size={14} /></button>
       </div>
       {children}
     </div>
@@ -73,16 +74,15 @@ const Modal = ({ title, description, onClose, children }: {
 )
 
 const ErrorMessage = ({ message }: { message: string }) => message
-  ? <div style={{ padding: '9px 11px', borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12 }}>{message}</div>
+  ? <div className="inline-error" role="alert" style={{ margin: 0 }}>{message}</div>
   : null
 
 const apiError = (error: any) => error.response?.data?.error?.message ?? error.message ?? 'The operation failed.'
 
-const FieldLabel = ({ label, required, optional, style }: { label: string; required?: boolean; optional?: boolean; style?: React.CSSProperties }) => (
-  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6, ...style }}>
+const FieldLabel = ({ label, required, style }: { label: string; required?: boolean; optional?: boolean; style?: React.CSSProperties }) => (
+  <label className="form-label" style={style}>
     {label}
-    {required && <span style={{ color: 'var(--red, #DC2626)', marginLeft: 3, fontWeight: 700 }} title="Required">*</span>}
-    {optional && <span style={{ color: 'var(--t4)', fontWeight: 400, fontSize: 11, marginLeft: 4 }}>(optional)</span>}
+    {required && <span className="req" aria-hidden="true">*</span>}
   </label>
 )
 
@@ -224,12 +224,12 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
   }
 
   return (
-    <Modal title="Create inquiry" description="Start from a Warm Lead or record a direct customer inquiry with automatic client lookup." onClose={onClose}>
+    <Modal title="Create inquiry" description="Start from a warm lead, or log a direct inquiry and look up the client." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="modal-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="tabs" style={{ gridColumn: '1 / -1', padding: 0 }}>
-            <button type="button" className={`tab${source === 'warmLead' ? ' active' : ''}`} onClick={() => setSource('warmLead')}>From Warm Lead</button>
-            <button type="button" className={`tab${source === 'manual' ? ' active' : ''}`} onClick={() => setSource('manual')}>Direct Inquiry (Fast Lookup)</button>
+            <button type="button" className={`tab${source === 'warmLead' ? ' active' : ''}`} onClick={() => setSource('warmLead')}>From a warm lead</button>
+            <button type="button" className={`tab${source === 'manual' ? ' active' : ''}`} onClick={() => setSource('manual')}>Direct inquiry</button>
           </div>
 
           {source === 'warmLead' ? (
@@ -243,62 +243,40 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
                 </div>
               </>
             ) : (
-              <div style={{ gridColumn: '1 / -1', padding: 12, background: 'var(--brand-bg)', borderRadius: 8, fontSize: 12 }}>
-                There are no active warm leads. Convert a Prospect, add a Warm Lead directly, or switch to "Direct Inquiry".
+              <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>
+                There are no active warm leads. Convert a prospect, add a warm lead, or switch to Direct inquiry.
               </div>
             )
           ) : (
             <>
               {/* Quick Client Lookup Card */}
-              <div style={{
-                gridColumn: '1 / -1',
-                padding: '12px 14px',
-                borderRadius: 8,
-                border: '1px solid var(--border-s, #E5E7EB)',
-                background: 'var(--surface-subtle, rgba(0,0,0,0.02))',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6
-              }}>
+              <div className="lookup-card" style={{ gridColumn: '1 / -1' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <span>⚡ Quick Client Auto-Lookup</span>
-                  </div>
+                  <label className="form-label" style={{ margin: 0 }} htmlFor="client-lookup">Find an existing client</label>
                   {identity && (
-                    <button
-                      type="button"
-                      onClick={clearLookup}
-                      style={{ fontSize: 11, background: 'none', border: 'none', color: 'var(--t4)', cursor: 'pointer', textDecoration: 'underline' }}
-                    >
-                      Clear & Search Again
-                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={clearLookup}>Clear</button>
                   )}
                 </div>
                 <input
                   className="inp"
                   value={identity}
                   onChange={event => setIdentity(event.target.value)}
-                  placeholder="Enter client email, phone number, or company name…"
+                  id="client-lookup"
+                  placeholder="Email, phone or company name"
                   autoFocus
                 />
-                <div style={{ fontSize: 11.5, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div className="lookup-status" aria-live="polite">
                   {lookupState === 'searching' && (
-                    <span style={{ color: 'var(--brand, #2563EB)' }}>🔍 Searching records across CRM…</span>
+                    <span className="muted">Searching…</span>
                   )}
                   {lookupState === 'found' && (
-                    <span style={{ color: 'var(--green, #16A34A)', fontWeight: 600 }}>
-                      ✓ Existing client record found ({matchedStage?.replace('_', ' ')}). Details auto-filled below!
-                    </span>
+                    <span className="status ok">Found an existing client ({matchedStage?.replace('_', ' ')}). Their details are filled in below.</span>
                   )}
                   {lookupState === 'notfound' && (
-                    <span style={{ color: 'var(--amber, #D97706)' }}>
-                      ℹ️ No existing record found. Fill in Company Name below to create a new client.
-                    </span>
+                    <span className="muted">No match. Enter the company below to add a new client.</span>
                   )}
                   {lookupState === 'idle' && (
-                    <span style={{ color: 'var(--t4)' }}>
-                      💡 Enter an email or phone to auto-pull all customer & PIC details without re-typing.
-                    </span>
+                    <span className="muted">Type an email or phone number to fill in the client and PIC for you.</span>
                   )}
                 </div>
               </div>
@@ -310,33 +288,20 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
                     className="inp"
                     value={companyName}
                     onChange={event => setCompanyName(event.target.value)}
-                    placeholder="Company Name"
+                    placeholder="Company name"
                     required
                   />
                   {lookupState === 'found' && companyName && (
-                    <span style={{
-                      position: 'absolute',
-                      right: 10,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      fontSize: 10,
-                      fontWeight: 600,
-                      color: 'var(--green, #16A34A)',
-                      background: 'rgba(22, 163, 74, 0.1)',
-                      padding: '2px 6px',
-                      borderRadius: 4
-                    }}>
-                      Auto-filled
-                    </span>
+                    <span className="autofill-tag">Filled in</span>
                   )}
                 </div>
               </div>
               <div>
                 <FieldLabel label="Contact person" optional />
-                <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full Name" />
+                <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
               </div>
               <div>
-                <FieldLabel label="PIC (Account Owner)" optional />
+                <FieldLabel label="PIC (account owner)" optional />
                 <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
                   <option value="">Unassigned</option>
                   {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
@@ -374,7 +339,7 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
                 }}
                 onBlur={() => setCountry(formatCountryAbbr(country))}
                 options={getCountrySuggestOptions()}
-                placeholder="Type country (e.g. US, CA)..."
+                placeholder="e.g. US, CA"
               />
             </div>
             <div>
@@ -393,7 +358,7 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
                   if (inferred && (!country || country !== inferred)) setCountry(inferred)
                 }}
                 options={getStateSuggestOptions(country)}
-                placeholder="Type state (e.g. TX, CA, ON)..."
+                placeholder="e.g. TX, CA, ON"
               />
             </div>
             <div>
@@ -441,7 +406,7 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, onClos
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !canSubmit}>{working ? 'Creating…' : 'Create Inquiry'}</button>
+          <button className="btn btn-primary" disabled={working || !canSubmit}>{working ? 'Creating…' : 'Create inquiry'}</button>
         </div>
       </form>
     </Modal>
@@ -549,59 +514,37 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
   }
 
   return (
-    <Modal title="New warm lead" description="Record a warm lead with optional automatic client lookup." onClose={onClose}>
+    <Modal title="New warm lead" description="Add a warm lead. Look up the client first to skip retyping their details." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="modal-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           {/* Quick Client Lookup Card */}
-          <div style={{
-            gridColumn: '1 / -1',
-            padding: '12px 14px',
-            borderRadius: 8,
-            border: '1px solid var(--border-s, #E5E7EB)',
-            background: 'var(--surface-subtle, rgba(0,0,0,0.02))',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6
-          }}>
+          <div className="lookup-card" style={{ gridColumn: '1 / -1' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--t1)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span>⚡ Quick Client Auto-Lookup</span>
-              </div>
+              <label className="form-label" style={{ margin: 0 }} htmlFor="client-lookup">Find an existing client</label>
               {identity && (
-                <button
-                  type="button"
-                  onClick={clearLookup}
-                  style={{ fontSize: 11, background: 'none', border: 'none', color: 'var(--t4)', cursor: 'pointer', textDecoration: 'underline' }}
-                >
-                  Clear & Search Again
-                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={clearLookup}>Clear</button>
               )}
             </div>
             <input
               className="inp"
               value={identity}
               onChange={event => setIdentity(event.target.value)}
-              placeholder="Enter client email, phone number, or company name…"
+              id="client-lookup"
+              placeholder="Email, phone or company name"
               autoFocus
             />
-            <div style={{ fontSize: 11.5, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="lookup-status" aria-live="polite">
               {lookupState === 'searching' && (
-                <span style={{ color: 'var(--brand, #2563EB)' }}>🔍 Searching records across CRM…</span>
+                <span className="muted">Searching…</span>
               )}
               {lookupState === 'found' && (
-                <span style={{ color: 'var(--green, #16A34A)', fontWeight: 600 }}>
-                  ✓ Existing client record found ({matchedStage?.replace('_', ' ')}). Details auto-filled below!
-                </span>
+                <span className="status ok">Found an existing client ({matchedStage?.replace('_', ' ')}). Their details are filled in below.</span>
               )}
               {lookupState === 'notfound' && (
-                <span style={{ color: 'var(--amber, #D97706)' }}>
-                  ℹ️ No existing record found. Fill in Company Name below to create a new client.
-                </span>
+                <span className="muted">No match. Enter the company below to add a new client.</span>
               )}
               {lookupState === 'idle' && (
-                <span style={{ color: 'var(--t4)' }}>
-                  💡 Enter an email or phone to auto-pull all customer & PIC details without re-typing.
-                </span>
+                <span className="muted">Type an email or phone number to fill in the client and PIC for you.</span>
               )}
             </div>
           </div>
@@ -613,34 +556,21 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
                 className="inp"
                 value={companyName}
                 onChange={event => setCompanyName(event.target.value)}
-                placeholder="Company Name"
+                placeholder="Company name"
                 required
               />
               {lookupState === 'found' && companyName && (
-                <span style={{
-                  position: 'absolute',
-                  right: 10,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: 'var(--green, #16A34A)',
-                  background: 'rgba(22, 163, 74, 0.1)',
-                  padding: '2px 6px',
-                  borderRadius: 4
-                }}>
-                  Auto-filled
-                </span>
+                <span className="autofill-tag">Filled in</span>
               )}
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--t4)', marginTop: -6 }}>Add at least a contact person, phone, or email so this lead can be identified without a Prospect record.</div>
           <div>
             <FieldLabel label="Contact person" optional />
-            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full Name" />
+            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
           </div>
           <div>
-            <FieldLabel label="PIC (Account Owner)" optional />
+            <FieldLabel label="PIC (account owner)" optional />
             <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
               <option value="">Unassigned</option>
               {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
@@ -674,7 +604,7 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
               }}
               onBlur={() => setCountry(formatCountryAbbr(country))}
               options={getCountrySuggestOptions()}
-              placeholder="Type country (e.g. US, CA)..."
+              placeholder="e.g. US, CA"
             />
           </div>
           <div>
@@ -693,7 +623,7 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
                 if (inferred && (!country || country !== inferred)) setCountry(inferred)
               }}
               options={getStateSuggestOptions(country)}
-              placeholder="Type state (e.g. TX, CA, ON)..."
+              placeholder="e.g. TX, CA, ON"
             />
           </div>
           <div>
@@ -720,7 +650,7 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !companyName.trim() || (!contactPerson.trim() && !phone.trim() && !email.trim())}>{working ? 'Creating…' : 'Create Warm Lead'}</button>
+          <button className="btn btn-primary" disabled={working || !companyName.trim() || (!contactPerson.trim() && !phone.trim() && !email.trim())}>{working ? 'Creating…' : 'Create warm lead'}</button>
         </div>
       </form>
     </Modal>
@@ -838,16 +768,16 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
   }
 
   return (
-    <Modal title="New prospect" description="Manually add a prospect that isn't from a spreadsheet import." onClose={onClose}>
+    <Modal title="New prospect" description="Add a single prospect by hand, outside a spreadsheet import." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="modal-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <FieldLabel label="Company" required />
-            <input className="inp" value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Company Name" required />
+            <input className="inp" value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Company name" required />
           </div>
           <div>
             <FieldLabel label="Contact person" optional />
-            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full Name" />
+            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
           </div>
           <div>
             <FieldLabel label="Date added" optional />
@@ -882,7 +812,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
             </select>
           </div>
           <div>
-            <FieldLabel label="SMS Deliverability" optional />
+            <FieldLabel label="SMS deliverability" optional />
             <select className="inp" value={smsDeliverability} onChange={event => setSmsDeliverability(event.target.value as typeof smsDeliverability)}>
               <option value="">Unknown</option>
               <option value="Call/Text">Call/Text</option>
@@ -905,7 +835,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
           )}
           <div>
             <FieldLabel label="Service location" optional />
-            <input className="inp" value={serviceLocation} onChange={event => setServiceLocation(event.target.value)} placeholder="Location or Yard" />
+            <input className="inp" value={serviceLocation} onChange={event => setServiceLocation(event.target.value)} placeholder="Location or yard" />
           </div>
           <div>
             <FieldLabel label="Country" optional />
@@ -914,7 +844,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
               onChange={val => handleCountryChange(val)}
               onBlur={handleCountryBlur}
               options={getCountrySuggestOptions()}
-              placeholder="Type country (e.g. US, CA)..."
+              placeholder="e.g. US, CA"
             />
           </div>
           <div>
@@ -924,7 +854,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
               onChange={val => handleStateChange(val)}
               onBlur={handleStateBlur}
               options={getStateSuggestOptions(country)}
-              placeholder="Type state (e.g. TX, CA, ON)..."
+              placeholder="e.g. TX, CA, ON"
             />
           </div>
           <div>
@@ -941,7 +871,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !companyName.trim()}>{working ? 'Creating…' : 'Create Prospect'}</button>
+          <button className="btn btn-primary" disabled={working || !companyName.trim()}>{working ? 'Creating…' : 'Create prospect'}</button>
         </div>
       </form>
     </Modal>
@@ -1014,16 +944,16 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
   }
 
   return (
-    <Modal title="Record sale manually" description="For a sale that didn't go through a Quotation." onClose={onClose}>
+    <Modal title="Record sale manually" description="For a sale that didn't start from a quotation." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="modal-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <FieldLabel label="Company" required />
-            <input className="inp" value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Company Name" required />
+            <input className="inp" value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Company name" required />
           </div>
           <div>
             <FieldLabel label="Contact person" optional />
-            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full Name" />
+            <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
           </div>
           <div>
             <FieldLabel label="PIC" optional />
@@ -1060,7 +990,7 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
               }}
               onBlur={() => setCountry(formatCountryAbbr(country))}
               options={getCountrySuggestOptions()}
-              placeholder="Type country (e.g. US, CA)..."
+              placeholder="e.g. US, CA"
             />
           </div>
           <div>
@@ -1079,7 +1009,7 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
                 if (inferred && (!country || country !== inferred)) setCountry(inferred)
               }}
               options={getStateSuggestOptions(country)}
-              placeholder="Type state (e.g. TX, CA, ON)..."
+              placeholder="e.g. TX, CA, ON"
             />
           </div>
           <div>
@@ -1087,32 +1017,32 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
             <input className="inp" type="number" min="1" value={totalUnits} onChange={event => setTotalUnits(Number(event.target.value))} required />
           </div>
           <div>
-            <FieldLabel label="Tracking Buy / unit ($)" required />
+            <FieldLabel label="Tracking buy per unit ($)" required />
             <input className="inp" type="number" min="0" step="1" value={buyPerUnit || ''} onChange={event => setBuyPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
           </div>
           <div>
-            <FieldLabel label="Tracking Sell / unit ($)" required />
+            <FieldLabel label="Tracking sell per unit ($)" required />
             <input className="inp" type="number" min="0" step="1" value={sellPerUnit || ''} onChange={event => setSellPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
           </div>
-          <div style={{ gridColumn: '1 / -1', padding: 12, borderRadius: 8, background: 'var(--s2)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          <div className="summary-box" style={{ gridColumn: '1 / -1' }}>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 2 }}>Total buying cost</div>
-              <div style={{ fontWeight: 700, fontFamily: 'var(--mono)' }}>${buyingCost.toLocaleString()}</div>
+              <div className="stat-label">Total buying cost</div>
+              <div className="summary-num">${buyingCost.toLocaleString()}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 2 }}>Revenue</div>
-              <div style={{ fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--brand)' }}>${revenue.toLocaleString()}</div>
+              <div className="stat-label">Revenue</div>
+              <div className="summary-num">${revenue.toLocaleString()}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 2 }}>Gross profit</div>
-              <div style={{ fontWeight: 800, fontFamily: 'var(--mono)', color: grossProfit >= 0 ? 'var(--green)' : 'var(--red)' }}>${grossProfit.toLocaleString()}</div>
+              <div className="stat-label">Gross profit</div>
+              <div className="summary-num" style={{ color: grossProfit < 0 ? 'var(--red-text)' : undefined }}>${grossProfit.toLocaleString()}</div>
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !companyName.trim()}>{working ? 'Recording…' : 'Record Sale'}</button>
+          <button className="btn btn-primary" disabled={working || !companyName.trim()}>{working ? 'Recording…' : 'Record sale'}</button>
         </div>
       </form>
     </Modal>
@@ -1181,12 +1111,12 @@ export const QuotationDialog = ({ inquiries, initialId, onClose, onSaved }: {
               <input className="inp" type="date" value={validUntil} onChange={event => setValidUntil(event.target.value)} />
             </div>
             <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', fontWeight: 700 }}>Quotation total: ${(quantity * unitPrice).toLocaleString()}</div>
-          </> : <div style={{ gridColumn: '1 / -1', padding: 12, background: 'var(--brand-bg)', borderRadius: 8, fontSize: 12 }}>There are no active inquiries available for quotation.</div>}
+          </> : <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>There are no active inquiries available for quotation.</div>}
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !inquiryId || !description.trim()}>{working ? 'Creating…' : 'Create Quotation'}</button>
+          <button className="btn btn-primary" disabled={working || !inquiryId || !description.trim()}>{working ? 'Creating…' : 'Create quotation'}</button>
         </div>
       </form>
     </Modal>
@@ -1260,13 +1190,13 @@ export const SaleDialog = ({ quotations, initialId, onClose, onSaved }: {
               <FieldLabel label="Revenue total ($)" required />
               <input className="inp" type="number" min="0" step="1" value={revenue || ''} onChange={event => setRevenue(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
             </div>
-            <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', color: revenue - buyingCost >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>Gross profit: ${(revenue - buyingCost).toLocaleString()}</div>
-          </> : <div style={{ gridColumn: '1 / -1', padding: 12, background: 'var(--brand-bg)', borderRadius: 8, fontSize: 12 }}>No accepted quotations are available. Open Quotations and accept one first.</div>}
+            <div className="summary-box" style={{ gridColumn: '1 / -1', gridTemplateColumns: '1fr' }}><div><div className="stat-label">Gross profit</div><div className="summary-num" style={{ color: revenue - buyingCost < 0 ? 'var(--red-text)' : undefined }}>${(revenue - buyingCost).toLocaleString()}</div></div></div>
+          </> : <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>No accepted quotations are available. Open Quotations and accept one first.</div>}
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={working || !quotationId}>{working ? 'Recording…' : 'Record Sale'}</button>
+          <button className="btn btn-primary" disabled={working || !quotationId}>{working ? 'Recording…' : 'Record sale'}</button>
         </div>
       </form>
     </Modal>
@@ -1378,7 +1308,7 @@ export const NewContractDialog = ({ sales, onClose, onSaved }: {
         <div className="modal-footer">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={submitting}>Cancel</button>
           <button className="btn btn-primary" disabled={submitting || !saleId || !inventoryId || quantity < 1}>
-            {submitting ? 'Generating…' : 'Generate Contract'}
+            {submitting ? 'Generating…' : 'Generate contract'}
           </button>
         </div>
       </form>

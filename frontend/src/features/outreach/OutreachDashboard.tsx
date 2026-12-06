@@ -8,6 +8,7 @@ import { Trend, Prog } from '../../components/ui/primitives'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import { useProspects } from '../../hooks/useProspects'
 import { downloadPdfDocument } from '../../lib/exporters'
+import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
 const OutreachDashboard = () => {
   const analytics = useAnalytics()
@@ -59,40 +60,27 @@ const OutreachDashboard = () => {
 
   const pctLabel = (done: number, tgt: number) => noTarget(tgt) ? '—' : `${safePct(done, tgt)}%`
 
-  const [dateRange, setDateRange] = useState('This month')
-  const [showDateMenu, setShowDateMenu] = useState(false)
-  const rangePrefixMap: Record<string, string> = { 'This month': 'Monthly', 'This quarter': 'Quarterly', 'This year': 'Annual', 'All time': 'All Time' }
-  const prefix = rangePrefixMap[dateRange] || 'Monthly'
+  // Every figure here is month-to-date (outreach counts, run rate, targets scaled by
+  // working days). A range picker used to relabel these as quarterly or annual
+  // without changing the data, so the page states its one real period instead.
+  const dateRange = 'This month'
+  const toneFor = (label: string) => label === 'No target set' ? 'off'
+    : label === 'Below Target' ? 'warn'
+    : label === 'Completed' || label === 'Target Achieved' ? 'ok'
+    : 'info'
 
   const dateOptions: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric' };
   const todayStr = new Date().toLocaleDateString('en-US', dateOptions);
 
   return (
     <div className="page-scroll">
-      <div className="greeting-bar">
+      <div className="page-header">
         <div>
-          <p className="greeting-title">Outreach Dashboard</p>
-          <p className="greeting-sub">Daily targets, outreach completion, and profit progress — {todayStr}</p>
+          <h1 className="page-title">Outreach progress</h1>
+          <div className="page-desc">Month-to-date outreach and profit against your targets · {todayStr}</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
-          <div className="date-range" onClick={() => setShowDateMenu(!showDateMenu)}>
-            <Ic n={I.calendar} size={13} />
-            <span>{dateRange}</span>
-            <Ic n={I.chevDown} size={12} />
-          </div>
-          {showDateMenu && (
-            <>
-              <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowDateMenu(false)} />
-              <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, width: 160, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 8, padding: 4, zIndex: 100, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-                {['This month', 'This quarter', 'This year', 'All time'].map(opt => (
-                  <div key={opt} onClick={() => { setDateRange(opt); setShowDateMenu(false); }} style={{ padding: '8px 12px', borderRadius: 4, cursor: 'pointer', background: dateRange === opt ? 'var(--s2)' : 'transparent', color: dateRange === opt ? 'var(--brand)' : 'var(--t2)', fontSize: 13, fontWeight: 500 }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = dateRange === opt ? 'var(--s2)' : 'transparent'}>
-                    {opt}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <Btn variant="ghost" sm onClick={() => void downloadPdfDocument({
+        <div className="page-actions">
+          <Btn variant="secondary" sm onClick={() => void downloadPdfDocument({
             title: 'OUTREACH PERFORMANCE REPORT',
             scope: `Container CRM | ${dateRange}`,
             filename: 'outreach-performance',
@@ -116,156 +104,97 @@ const OutreachDashboard = () => {
           })}><Ic n={I.export} size={13} /> Export PDF</Btn>
         </div>
       </div>
-      <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-        {/* Monthly profit */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr', gap: 12 }}>
-          <div className="kpi-featured" style={{ background: 'linear-gradient(145deg,#059669,#10B981)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 12, opacity: 0.85, fontWeight: 500 }}>{prefix} Gross Profit</span>
-            </div>
-            <div>
-              <div style={{ fontSize: 30, fontWeight: 800, marginBottom: 5 }}>${profitDone.toLocaleString()}</div>
-              <Trend val="0" white />
-              <div style={{ fontSize: 11, opacity: 0.7, marginTop: 6 }}>Target: ${profitTarget.toLocaleString()} · {safePct(profitDone, profitTarget)}%</div>
-              <div style={{ marginTop: 10, height: 5, background: 'rgba(255,255,255,0.25)', borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.min(100, safePct(profitDone, profitTarget))}%`, background: 'rgba(255,255,255,0.85)', borderRadius: 99 }} />
-              </div>
-              <div style={{ marginTop: 6, fontSize: 11, opacity: 0.7 }}>Remaining: ${(profitTarget-profitDone > 0 ? profitTarget-profitDone : 0).toLocaleString()}</div>
-            </div>
+      <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {!analytics ? (
+          <>
+            <StatStripSkeleton count={4} />
+            <div className="dash-row dash-row-3"><ChartSkeleton rows={3} /><ChartSkeleton rows={3} /><ChartSkeleton rows={3} /></div>
+          </>
+        ) : <>
+        <div className="stat-strip" aria-label="Profit this month">
+          <div className="stat-cell">
+            <div className="stat-label">Gross profit this month</div>
+            <div className="stat-value">${Math.round(profitDone).toLocaleString()}</div>
+            {profitTarget > 0
+              ? <><div className="stat-sub">{safePct(profitDone, profitTarget)}% of ${profitTarget.toLocaleString()} target</div><div style={{ marginTop: 8 }}><Prog pct={safePct(profitDone, profitTarget)} color="var(--t1)" /></div></>
+              : <div className="stat-sub">No profit target set</div>}
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Projected Period-End</div>
-            <div className="kpi-value" style={{ fontSize: 22, color: 'var(--green)' }}>${projectedProfit.toLocaleString()}</div>
-            <div className="kpi-sub">Based on current pace</div>
-            <span className={`badge ${projectedPct >= 100 ? 'b-green' : 'b-amber'}`} style={{ marginTop: 8 }}>{projectedPct}% of target</span>
+          <div className="stat-cell">
+            <div className="stat-label">Projected by month end</div>
+            <div className="stat-value">${projectedProfit.toLocaleString()}</div>
+            <div className="stat-sub">{profitTarget > 0 ? <span className={`status ${projectedPct >= 100 ? 'ok' : 'warn'}`}>{projectedPct}% of target at this pace</span> : 'At the current daily pace'}</div>
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Units Sold — {prefix.replace('ly', '')}</div>
-            <div className="kpi-value" style={{ fontSize: 22 }}>{m.total_units || 0}</div>
-            <Trend val="0"/><div className="kpi-sub">vs previous {dateRange.replace('This ', '')}</div>
+          <div className="stat-cell">
+            <div className="stat-label">Still needed</div>
+            <div className="stat-value">{profitTarget > 0 ? `$${Math.max(0, profitTarget - profitDone).toLocaleString()}` : '—'}</div>
+            <div className="stat-sub">to reach the profit target</div>
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Eligible Contacts</div>
-            <div className="kpi-value" style={{ fontSize: 22 }}>{eligibleContacts}</div>
-            <div className="kpi-sub">For email, call, or text</div>
-            <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>{excludedContacts} excluded (Removed)</div>
+          <div className="stat-cell">
+            <div className="stat-label">Units sold</div>
+            <div className="stat-value">{(m.total_units || 0).toLocaleString()}</div>
+            <div className="stat-sub">this month</div>
           </div>
         </div>
 
-        {/* Daily targets */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+        <div className="dash-row dash-row-3">
           {[
             {
-              label: 'Email Target', icon: I.mail, color: '#315EF6', done: emailDone, target: emailTarget,
+              label: 'Email', done: emailDone, target: emailTarget,
               details: [
-                { k: 'Remaining', v: remaining(emailDone, emailTarget), color: 'var(--amber)' },
-                { k: 'Completion', v: pctLabel(emailDone, emailTarget), color: 'var(--brand)' },
-                { k: 'Valid Available', v: eligibleContacts, color: 'var(--green)' },
-                { k: 'Excluded', v: excludedContacts, color: 'var(--red)' },
+                { k: 'Remaining', v: remaining(emailDone, emailTarget) },
+                { k: 'Replies', v: outreach.email_replies || 0 },
+                { k: 'Eligible contacts', v: eligibleContacts },
+                { k: 'Opted out', v: excludedContacts },
               ],
               ...targetStatus(emailDone, emailTarget, 'Completed', 'On Track'),
-              statusCls: 'b-blue',
             },
             {
-              label: 'Call Target', icon: I.phone, color: '#0D9488', done: callsDone, target: callsPref,
+              label: 'Calls', done: callsDone, target: callsPref,
               details: [
-                { k: 'Answered', v: outreach.calls_answered || 0, color: 'var(--green)' },
-                { k: 'No Answer', v: outreach.calls_unanswered || 0, color: 'var(--amber)' },
-                { k: 'Remaining', v: remaining(callsDone, callsPref), color: 'var(--brand)' },
-                { k: 'Completion', v: pctLabel(callsDone, callsPref), color: 'var(--green)' },
+                { k: 'Answered', v: outreach.calls_answered || 0 },
+                { k: 'No answer', v: outreach.calls_unanswered || 0 },
+                { k: 'Remaining', v: remaining(callsDone, callsPref) },
+                { k: 'Minimum', v: callsMin > 0 ? callsMin.toLocaleString() : '—' },
               ],
-              // 'Min Achieved' never checked a minimum -- it was the fallback for
-              // anything under 100%, so it showed even at zero calls. Compared
-              // against the configured minimum now, with preferred as the target.
+              // Compared against the configured minimum, with preferred as the target.
               ...(noTarget(callsPref)
-                ? { badgeLabel: 'No target set', badgeCls: 'b-gray' }
-                : safePct(callsDone, callsPref) >= 100 ? { badgeLabel: 'Target Achieved', badgeCls: null }
-                : callsMin > 0 && callsDone >= callsMin ? { badgeLabel: 'Min Achieved', badgeCls: null }
-                : { badgeLabel: 'Below Target', badgeCls: 'b-amber' }),
-              statusCls: 'b-green',
+                ? { badgeLabel: 'No target set' }
+                : safePct(callsDone, callsPref) >= 100 ? { badgeLabel: 'Target Achieved' }
+                : callsMin > 0 && callsDone >= callsMin ? { badgeLabel: 'Min Achieved' }
+                : { badgeLabel: 'Below Target' }),
             },
             {
-              label: 'Text / SMS Target', icon: I.inquiry, color: '#7C3AED', done: textsDone, target: textsTarget,
+              label: 'Texts', done: textsDone, target: textsTarget,
               details: [
-                { k: 'Remaining', v: remaining(textsDone, textsTarget), color: 'var(--amber)' },
-                { k: 'Replies', v: outreach.text_replies || 0, color: 'var(--green)' },
-                { k: 'Completion', v: pctLabel(textsDone, textsTarget), color: 'var(--brand)' },
-                { k: 'Valid Available', v: eligibleContacts, color: 'var(--purple)' },
+                { k: 'Remaining', v: remaining(textsDone, textsTarget) },
+                { k: 'Replies', v: outreach.text_replies || 0 },
+                { k: 'Eligible contacts', v: eligibleContacts },
+                { k: 'Opted out', v: excludedContacts },
               ],
               ...targetStatus(textsDone, textsTarget, 'Completed', 'On Track'),
-              statusCls: 'b-teal',
             },
           ].map(t => (
-            <div key={t.label} className="chart-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 9, background: `${t.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Ic n={t.icon} size={15} style={{ color: t.color }} />
-                  </div>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{t.label}</span>
-                </div>
-                <span className={`badge ${t.badgeCls ?? t.statusCls}`}>{t.badgeLabel}</span>
+            <section key={t.label} className="chart-card">
+              <div className="chart-header" style={{ marginBottom: 10 }}>
+                <h2 className="chart-title">{t.label}</h2>
+                <span className={`status ${toneFor(t.badgeLabel)}`}>{t.badgeLabel === 'Min Achieved' ? 'Minimum reached' : t.badgeLabel === 'Target Achieved' ? 'Target reached' : t.badgeLabel === 'On Track' ? 'In progress' : t.badgeLabel === 'Below Target' ? 'Below target' : t.badgeLabel}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-                {/* The big number is the month-to-date count, not the target the
-                    card is named after -- it read as "the target is 1500". */}
-                <span style={{ fontSize: 32, fontWeight: 800, color: 'var(--t1)', fontFamily: 'var(--mono)' }}>{t.done}</span>
-                <span style={{ fontSize: 13, color: 'var(--t4)' }}>
-                  {noTarget(t.target) ? 'logged this month' : `of ${t.target.toLocaleString()} this month`}
-                </span>
+              {/* The big number is the month-to-date count, not the target. */}
+              <div className="meter-figure">
+                <span className="stat-value" style={{ margin: 0 }}>{t.done.toLocaleString()}</span>
+                <span className="muted">{noTarget(t.target) ? 'logged this month' : `of ${t.target.toLocaleString()} · ${safePct(t.done, t.target)}%`}</span>
               </div>
-              <Prog pct={noTarget(t.target) ? 0 : (t.done / t.target) * 100} color={t.color} tall />
-              {noTarget(t.target) && (
-                <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6 }}>
-                  No target configured — set one in Configuration → Daily Targets.
-                </div>
-              )}
-              <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <Prog pct={noTarget(t.target) ? 0 : (t.done / t.target) * 100} color="var(--t1)" />
+              {noTarget(t.target) && <div className="empty-line" style={{ marginTop: 8, fontSize: 12.5 }}>No target set. Add one on Daily targets.</div>}
+              <dl className="detail-grid">
                 {t.details.map(d => (
-                  <div key={d.k} style={{ background: 'var(--s2)', borderRadius: 8, padding: '8px 10px' }}>
-                    <div style={{ fontSize: 10.5, color: 'var(--t4)', marginBottom: 2 }}>{d.k}</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: d.color, fontFamily: 'var(--mono)' }}>{d.v}</div>
-                  </div>
+                  <div key={d.k}><dt>{d.k}</dt><dd>{d.v}</dd></div>
                 ))}
-              </div>
-            </div>
+              </dl>
+            </section>
           ))}
         </div>
-
-        {/* Combined summary table */}
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border-s)' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>Combined Outreach Summary — {dateRange}</span>
-          </div>
-          <table className="crm">
-            <thead><tr><th>Channel</th><th>Target</th><th className="r">Completed</th><th className="r">Remaining</th><th>Progress</th><th>Status</th></tr></thead>
-            <tbody>
-              {[
-                // Same unset-target problem as the cards above: 'Nearly Complete'
-                // was the fallback for anything under 100%, so it showed at zero.
-                { ch: 'Email', target: noTarget(emailTarget) ? 'Not set' : emailTarget.toLocaleString(), done: emailDone, rem: remaining(emailDone, emailTarget), pct: safePct(emailDone, emailTarget), ...targetStatus(emailDone, emailTarget, 'Completed', 'In Progress'), cls2: 'b-blue' },
-                { ch: 'Calls', target: noTarget(callsPref) ? 'Not set' : `${callsPref.toLocaleString()} pref`, done: callsDone, rem: remaining(callsDone, callsPref), pct: safePct(callsDone, callsPref), ...(noTarget(callsPref) ? { badgeLabel: 'No target set', badgeCls: 'b-gray' } : safePct(callsDone, callsPref) >= 100 ? { badgeLabel: 'Completed', badgeCls: null } : callsMin > 0 && callsDone >= callsMin ? { badgeLabel: 'Min Achieved', badgeCls: null } : { badgeLabel: 'Below Target', badgeCls: 'b-amber' }), cls2: 'b-green' },
-                { ch: 'Texts (SMS)', target: noTarget(textsTarget) ? 'Not set' : textsTarget.toLocaleString(), done: textsDone, rem: remaining(textsDone, textsTarget), pct: safePct(textsDone, textsTarget), ...targetStatus(textsDone, textsTarget, 'Completed', 'In Progress'), cls2: 'b-teal' },
-              ].map(r => (
-                <tr key={r.ch}>
-                  <td style={{ fontWeight: 600 }}>{r.ch}</td>
-                  <td className="mono">{r.target}</td>
-                  <td className="r mono bold">{r.done}</td>
-                  <td className="r mono" style={{ color: 'var(--amber)' }}>{r.rem}</td>
-                  <td style={{ minWidth: 140 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ flex: 1 }}><Prog pct={r.pct} /></div>
-                      <span className="mono" style={{ fontSize: 11.5, fontWeight: 700 }}>{r.badgeLabel === 'No target set' ? '—' : `${r.pct}%`}</span>
-                    </div>
-                  </td>
-                  <td><span className={`badge ${r.badgeCls ?? r.cls2}`}>{r.badgeLabel}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
+        </>}
       </div>
     </div>
   )
