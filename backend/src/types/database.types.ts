@@ -1950,7 +1950,7 @@ export type Database = {
     }
     Functions: {
       apply_inquiry_alternative: {
-        Args: { p_actor_id: string; p_inquiry_id: string }
+        Args: { p_actor_id: string | null; p_inquiry_id: string | null }
         Returns: {
           alt_asking_price: number | null
           alt_container_condition_id: string | null
@@ -1992,10 +1992,10 @@ export type Database = {
       }
       bulk_add_removed_entries: {
         Args: {
-          p_actor_id: string
-          p_block_company?: boolean
-          p_identifiers: string[]
-          p_reason: string
+          p_actor_id: string | null
+          p_block_company?: boolean | null
+          p_identifiers: string[] | null
+          p_reason: string | null
         }
         Returns: {
           company_name: string
@@ -2007,15 +2007,15 @@ export type Database = {
         }[]
       }
       bulk_insert_inventory: {
-        Args: { p_actor_id: string; p_rows: Json }
+        Args: { p_actor_id: string | null; p_rows: Json | null }
         Returns: Json
       }
       convert_prospect_to_warm_lead: {
         Args: {
-          p_actor_id: string
-          p_channel?: string
-          p_prospect_id: string
-          p_reason?: string
+          p_actor_id: string | null
+          p_channel?: string | null
+          p_prospect_id: string | null
+          p_reason?: string | null
         }
         Returns: {
           company_id: string
@@ -2047,15 +2047,15 @@ export type Database = {
       }
       convert_quotation_to_sale: {
         Args: {
-          p_actor_id: string
-          p_buying_cost: number
-          p_client_code?: string
-          p_customer_account_id?: string
-          p_first_transaction?: boolean
-          p_quotation_id: string
-          p_revenue: number
-          p_sale_date?: string
-          p_total_units: number
+          p_actor_id: string | null
+          p_buying_cost: number | null
+          p_client_code?: string | null
+          p_customer_account_id?: string | null
+          p_first_transaction?: boolean | null
+          p_quotation_id: string | null
+          p_revenue: number | null
+          p_sale_date?: string | null
+          p_total_units: number | null
         }
         Returns: {
           buying_cost: number
@@ -2086,11 +2086,11 @@ export type Database = {
       }
       create_contract_with_inventory: {
         Args: {
-          p_actor_id: string
-          p_inventory_id: string
-          p_pickup_date: string
-          p_quantity: number
-          p_sale_id: string
+          p_actor_id: string | null
+          p_inventory_id: string | null
+          p_pickup_date: string | null
+          p_quantity: number | null
+          p_sale_id: string | null
         }
         Returns: {
           company_id: string
@@ -2113,19 +2113,19 @@ export type Database = {
       }
       create_inquiry_from_warm_lead: {
         Args: {
-          p_actor_id: string
-          p_asking_price?: number
-          p_container_condition_id: string
-          p_container_size_id: string
-          p_country?: string
-          p_follow_up_date?: string
-          p_needed_by_date?: string
-          p_quantity: number
-          p_remarks?: string
-          p_requirements?: string
-          p_special_requirements?: string
-          p_state_province?: string
-          p_warm_lead_id: string
+          p_actor_id: string | null
+          p_asking_price?: number | null
+          p_container_condition_id: string | null
+          p_container_size_id: string | null
+          p_country?: string | null
+          p_follow_up_date?: string | null
+          p_needed_by_date?: string | null
+          p_quantity: number | null
+          p_remarks?: string | null
+          p_requirements?: string | null
+          p_special_requirements?: string | null
+          p_state_province?: string | null
+          p_warm_lead_id: string | null
         }
         Returns: {
           alt_asking_price: number | null
@@ -2168,25 +2168,25 @@ export type Database = {
       }
       create_manual_inquiry: {
         Args: {
-          p_actor_id: string
-          p_asking_price?: number
-          p_city?: string
-          p_company_name?: string
-          p_contact_person?: string
-          p_container_condition_id?: string
-          p_container_size_id?: string
-          p_country?: string
-          p_email?: string
-          p_follow_up_date?: string
-          p_needed_by_date?: string
-          p_phone?: string
-          p_pic_id?: string
-          p_quantity?: number
-          p_remarks?: string
-          p_requirements?: string
-          p_special_requirements?: string
-          p_state_province?: string
-          p_warm_lead_id?: string
+          p_actor_id: string | null
+          p_asking_price?: number | null
+          p_city?: string | null
+          p_company_name?: string | null
+          p_contact_person?: string | null
+          p_container_condition_id?: string | null
+          p_container_size_id?: string | null
+          p_country?: string | null
+          p_email?: string | null
+          p_follow_up_date?: string | null
+          p_needed_by_date?: string | null
+          p_phone?: string | null
+          p_pic_id?: string | null
+          p_quantity?: number | null
+          p_remarks?: string | null
+          p_requirements?: string | null
+          p_special_requirements?: string | null
+          p_state_province?: string | null
+          p_warm_lead_id?: string | null
         }
         Returns: {
           alt_asking_price: number | null
@@ -2229,20 +2229,20 @@ export type Database = {
       }
       create_manual_prospect: {
         Args: {
-          p_actor_id: string
-          p_category?: string
-          p_city?: string
-          p_company_name: string
-          p_contact_person?: string
-          p_country?: string
-          p_date_added?: string
-          p_email?: string
-          p_industry?: string
-          p_phone?: string
-          p_pic_id?: string
-          p_service_location?: string
-          p_sms_deliverability?: string
-          p_state_province?: string
+          p_actor_id: string | null
+          p_category?: string | null
+          p_city?: string | null
+          p_company_name: string | null
+          p_contact_person?: string | null
+          p_country?: string | null
+          p_date_added?: string | null
+          p_email?: string | null
+          p_industry?: string | null
+          p_phone?: string | null
+          p_pic_id?: string | null
+          p_service_location?: string | null
+          p_sms_deliverability?: string | null
+          p_state_province?: string | null
         }
         Returns: {
           category: string
@@ -2268,28 +2268,28 @@ export type Database = {
       }
       create_manual_sale: {
         Args: {
-          p_actor_id: string
-          p_buying_cost?: number
-          p_city?: string
-          p_client_code?: string
-          p_company_name: string
-          p_contact_person?: string
-          p_container_category_id?: string
-          p_container_condition_id?: string
-          p_container_size_id?: string
-          p_country?: string
-          p_customer_account_id?: string
-          p_email?: string
-          p_first_transaction?: boolean
-          p_invoice_number?: string
-          p_phone?: string
-          p_pic_id?: string
-          p_revenue?: number
-          p_sale_date?: string
-          p_sale_number?: string
-          p_state_province?: string
-          p_status?: string
-          p_total_units?: number
+          p_actor_id: string | null
+          p_buying_cost?: number | null
+          p_city?: string | null
+          p_client_code?: string | null
+          p_company_name: string | null
+          p_contact_person?: string | null
+          p_container_category_id?: string | null
+          p_container_condition_id?: string | null
+          p_container_size_id?: string | null
+          p_country?: string | null
+          p_customer_account_id?: string | null
+          p_email?: string | null
+          p_first_transaction?: boolean | null
+          p_invoice_number?: string | null
+          p_phone?: string | null
+          p_pic_id?: string | null
+          p_revenue?: number | null
+          p_sale_date?: string | null
+          p_sale_number?: string | null
+          p_state_province?: string | null
+          p_status?: string | null
+          p_total_units?: number | null
         }
         Returns: {
           buying_cost: number
@@ -2320,19 +2320,19 @@ export type Database = {
       }
       create_manual_warm_lead: {
         Args: {
-          p_actor_id: string
-          p_company_name: string
-          p_contact_person?: string
-          p_country?: string
-          p_email?: string
-          p_follow_up_date?: string
-          p_follow_up_notes?: string
-          p_notes?: string
-          p_phone?: string
-          p_pic_id?: string
-          p_previous_inquiry_indicator?: boolean
-          p_source?: string
-          p_state_province?: string
+          p_actor_id: string | null
+          p_company_name: string | null
+          p_contact_person?: string | null
+          p_country?: string | null
+          p_email?: string | null
+          p_follow_up_date?: string | null
+          p_follow_up_notes?: string | null
+          p_notes?: string | null
+          p_phone?: string | null
+          p_pic_id?: string | null
+          p_previous_inquiry_indicator?: boolean | null
+          p_source?: string | null
+          p_state_province?: string | null
         }
         Returns: {
           company_id: string
@@ -2364,11 +2364,11 @@ export type Database = {
       }
       create_quotation_from_inquiry: {
         Args: {
-          p_actor_id: string
-          p_inquiry_id: string
-          p_items: Json
-          p_notes?: string
-          p_valid_until?: string
+          p_actor_id: string | null
+          p_inquiry_id: string | null
+          p_items: Json | null
+          p_notes?: string | null
+          p_valid_until?: string | null
         }
         Returns: {
           company_id: string
@@ -2391,7 +2391,7 @@ export type Database = {
         }
       }
       create_warm_lead_from_inquiry: {
-        Args: { p_actor_id: string; p_inquiry_id: string }
+        Args: { p_actor_id: string | null; p_inquiry_id: string | null }
         Returns: {
           company_id: string
           contact_id: string
@@ -2421,28 +2421,28 @@ export type Database = {
         }
       }
       dedupe_pipeline_by_contact: {
-        Args: { p_pic_id?: string }
+        Args: { p_pic_id?: string | null }
         Returns: {
           deleted: number
           stage: string
         }[]
       }
-      dedupe_prospect_clients: { Args: { p_pic_id?: string }; Returns: number }
+      dedupe_prospect_clients: { Args: { p_pic_id?: string | null }; Returns: number }
       delete_contract: {
-        Args: { p_actor_id: string; p_contract_id: string }
+        Args: { p_actor_id: string | null; p_contract_id: string | null }
         Returns: undefined
       }
       delete_pipeline_entries: {
         Args: {
-          p_actor_pic_id: string
-          p_ids: string[]
-          p_is_admin?: boolean
-          p_stage: string
+          p_actor_pic_id: string | null
+          p_ids: string[] | null
+          p_is_admin?: boolean | null
+          p_stage: string | null
         }
         Returns: Json
       }
       find_customer_account_by_contact: {
-        Args: { p_email: string; p_phone: string }
+        Args: { p_email: string | null; p_phone: string | null }
         Returns: {
           client_code: string
           company_id: string
@@ -2462,42 +2462,42 @@ export type Database = {
       }
       find_or_create_company_contact: {
         Args: {
-          p_company_name: string
-          p_contact_person: string
-          p_country: string
-          p_email: string
-          p_phone: string
-          p_state_province: string
+          p_company_name: string | null
+          p_contact_person: string | null
+          p_country: string | null
+          p_email: string | null
+          p_phone: string | null
+          p_state_province: string | null
         }
         Returns: Record<string, unknown>
       }
-      get_dashboard_charts: { Args: { p_pic_id?: string }; Returns: Json }
+      get_dashboard_charts: { Args: { p_pic_id?: string | null }; Returns: Json }
       get_monthly_report: {
-        Args: { p_month_start: string; p_pic_id?: string }
+        Args: { p_month_start: string | null; p_pic_id?: string | null }
         Returns: Json
       }
-      get_pic_id: { Args: { p_profile_id: string }; Returns: string }
+      get_pic_id: { Args: { p_profile_id: string | null }; Returns: string }
       get_stock_for_spec: {
-        Args: { p_container_condition: string; p_container_size: string }
+        Args: { p_container_condition: string | null; p_container_size: string | null }
         Returns: Json
       }
       is_pipeline_identity_removed: {
         Args: {
-          p_company_id: string
-          p_contact_id: string
-          p_email_1?: string
-          p_email_2?: string
-          p_phone_1?: string
-          p_phone_2?: string
+          p_company_id: string | null
+          p_contact_id: string | null
+          p_email_1?: string | null
+          p_email_2?: string | null
+          p_phone_1?: string | null
+          p_phone_2?: string | null
         }
         Returns: boolean
       }
       log_auto_email: {
-        Args: { p_actor_id?: string; p_pic_id: string }
+        Args: { p_actor_id?: string | null; p_pic_id: string | null }
         Returns: undefined
       }
       lookup_client_by_identity: {
-        Args: { p_identity: string }
+        Args: { p_identity: string | null }
         Returns: {
           company_id: string
           company_name: string
@@ -2513,7 +2513,7 @@ export type Database = {
         }[]
       }
       lookup_customer_accounts: {
-        Args: { p_limit?: number; p_pic_id?: string; p_query: string }
+        Args: { p_limit?: number | null; p_pic_id?: string | null; p_query: string | null }
         Returns: {
           client_code: string
           company_id: string
@@ -2532,7 +2532,7 @@ export type Database = {
         }[]
       }
       mark_inquiry_lost: {
-        Args: { p_actor_id: string; p_inquiry_id: string; p_reason: string }
+        Args: { p_actor_id: string | null; p_inquiry_id: string | null; p_reason: string | null }
         Returns: {
           alt_asking_price: number | null
           alt_container_condition_id: string | null
@@ -2573,14 +2573,14 @@ export type Database = {
         }
       }
       next_client_code: { Args: Record<PropertyKey, never>; Returns: string }
-      next_document_number: { Args: { p_prefix: string }; Returns: string }
+      next_document_number: { Args: { p_prefix: string | null }; Returns: string }
       next_wave_sale_number: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
-      normalize_email: { Args: { p_value: string }; Returns: string }
-      normalize_identity_text: { Args: { p_value: string }; Returns: string }
-      normalize_phone: { Args: { p_value: string }; Returns: string }
+      normalize_email: { Args: { p_value: string | null }; Returns: string }
+      normalize_identity_text: { Args: { p_value: string | null }; Returns: string }
+      normalize_phone: { Args: { p_value: string | null }; Returns: string }
       notify_procurement_of_new_ticket: {
         Args: {
           p_inquiry: Omit<
@@ -2592,24 +2592,24 @@ export type Database = {
       }
       process_prospect_import_batch: {
         Args: {
-          p_actor_id: string
-          p_batch_id?: string
-          p_filename?: string
-          p_rows: Json
+          p_actor_id: string | null
+          p_batch_id?: string | null
+          p_filename?: string | null
+          p_rows: Json | null
         }
         Returns: Json
       }
       recompute_company_account_owner: {
-        Args: { p_company_id: string }
+        Args: { p_company_id: string | null }
         Returns: string
       }
       remove_pipeline_entry: {
         Args: {
-          p_actor_id: string
-          p_block_company?: boolean
-          p_entity_id: string
-          p_reason: string
-          p_stage: string
+          p_actor_id: string | null
+          p_block_company?: boolean | null
+          p_entity_id: string | null
+          p_reason: string | null
+          p_stage: string | null
         }
         Returns: {
           company_id: string | null
@@ -2631,12 +2631,12 @@ export type Database = {
       }
       resolve_sale_customer_account: {
         Args: {
-          p_client_code: string
-          p_company_id: string
-          p_customer_account_id: string
-          p_first_transaction: boolean
-          p_first_transaction_date: string
-          p_owner_pic_id: string
+          p_client_code: string | null
+          p_company_id: string | null
+          p_customer_account_id: string | null
+          p_first_transaction: boolean | null
+          p_first_transaction_date: string | null
+          p_owner_pic_id: string | null
         }
         Returns: {
           client_code: string
@@ -2656,17 +2656,17 @@ export type Database = {
         }
       }
       restore_removed_entry: {
-        Args: { p_actor_id: string; p_removed_id: string }
+        Args: { p_actor_id: string | null; p_removed_id: string | null }
         Returns: Json
       }
       update_contract_lifecycle: {
         Args: {
-          p_actor_id: string
-          p_contract_id: string
-          p_pickup_date?: string
-          p_pickup_status?: string
-          p_set_pickup_date?: boolean
-          p_status?: string
+          p_actor_id: string | null
+          p_contract_id: string | null
+          p_pickup_date?: string | null
+          p_pickup_status?: string | null
+          p_set_pickup_date?: boolean | null
+          p_status?: string | null
         }
         Returns: {
           company_id: string
@@ -2688,7 +2688,7 @@ export type Database = {
         }
       }
       update_quotation_status: {
-        Args: { p_actor_id: string; p_quotation_id: string; p_status: string }
+        Args: { p_actor_id: string | null; p_quotation_id: string | null; p_status: string | null }
         Returns: {
           company_id: string
           contact_id: string
@@ -2711,19 +2711,19 @@ export type Database = {
       }
       upsert_daily_activity: {
         Args: {
-          p_actor_id?: string
-          p_calls_answered?: number
-          p_calls_completed?: number
-          p_calls_unanswered?: number
-          p_email_replies?: number
-          p_emails_bounced?: number
-          p_emails_completed?: number
-          p_entry_date: string
-          p_notes?: string
-          p_pic_id: string
-          p_text_replies?: number
-          p_texts_completed?: number
-          p_texts_opted_out?: number
+          p_actor_id?: string | null
+          p_calls_answered?: number | null
+          p_calls_completed?: number | null
+          p_calls_unanswered?: number | null
+          p_email_replies?: number | null
+          p_emails_bounced?: number | null
+          p_emails_completed?: number | null
+          p_entry_date: string | null
+          p_notes?: string | null
+          p_pic_id: string | null
+          p_text_replies?: number | null
+          p_texts_completed?: number | null
+          p_texts_opted_out?: number | null
         }
         Returns: {
           calls_answered: number
@@ -2752,18 +2752,18 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      user_has_pipeline_access: { Args: { p_pic_id: string }; Returns: boolean }
+      user_has_pipeline_access: { Args: { p_pic_id: string | null }; Returns: boolean }
       validate_inquiry_ticket: {
         Args: {
-          p_actor_id: string
-          p_alt_asking_price?: number
-          p_alt_container_condition_id?: string
-          p_alt_container_size_id?: string
-          p_alt_notes?: string
-          p_alt_quantity?: number
-          p_approved: boolean
-          p_inquiry_id: string
-          p_rejection_reason?: string
+          p_actor_id: string | null
+          p_alt_asking_price?: number | null
+          p_alt_container_condition_id?: string | null
+          p_alt_container_size_id?: string | null
+          p_alt_notes?: string | null
+          p_alt_quantity?: number | null
+          p_approved: boolean | null
+          p_inquiry_id: string | null
+          p_rejection_reason?: string | null
         }
         Returns: {
           alt_asking_price: number | null

@@ -111,7 +111,7 @@ export class SettingsService {
     const dayStart = `${entryDate}T00:00:00.000Z`;
     const dayEnd   = `${entryDate}T23:59:59.999Z`;
 
-    const countFor = async (table: string) => {
+    const countFor = async (table: 'warm_leads' | 'inquiries' | 'quotations' | 'sales') => {
       const { count, error } = await supabaseAdmin
         .from(table)
         .select('*', { count: 'exact', head: true })

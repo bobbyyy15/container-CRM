@@ -1,4 +1,5 @@
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
+import type { TablesUpdate } from '../types/database.types';
 import { mapSalesSheet, normalizeEmail, normalizePhone, planBlankFill, resolveCustomerAccounts, type AccountIdentity } from './sales-import';
 import { findConditionId, findSizeId, type CatalogEntry } from './container-catalog';
 import { saleTotalsColumns } from './sale-financials';
@@ -71,7 +72,7 @@ export class DealService {
     const buyingRate = payload.buyingRate ?? currentBuyingRate;
     const sellingPrice = payload.sellingPrice ?? currentSellingPrice;
 
-    const update: Record<string, unknown> = {
+    const update: TablesUpdate<'sales'> = {
       ...DealService.recalculate(units, buyingRate, sellingPrice),
       total_units: units,
       updated_at: new Date().toISOString(),
@@ -197,7 +198,8 @@ export class DealService {
         // since the preview is never overwritten.
         let wrote = false;
         for (const [column, value] of Object.entries(row.fill.columns)) {
-          const { data: updated, error } = await supabaseAdmin
+          // The column comes from the sales import's own list of fillable columns.
+          const { data: updated, error } = await supabaseDynamic
             .from('sales')
             .update({ [column]: value, updated_at: new Date().toISOString() })
             .eq('id', row.fill.saleId)

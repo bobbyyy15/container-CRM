@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
 import {
   DeleteError,
   STAGES,
@@ -38,7 +38,7 @@ const assertOwnership = (actor: Actor, rowPicId: string | null, label: string) =
 
 /** Counts rows pointing at `id`, so the caller can refuse with a useful message. */
 const countDependents = async (dep: Dependent, id: string): Promise<number> => {
-  const { count, error } = await supabaseAdmin
+  const { count, error } = await supabaseDynamic
     .from(dep.table)
     .select('id', { count: 'exact', head: true })
     .eq(dep.column, id);
@@ -60,7 +60,7 @@ export class DeleteService {
   static async deletePipelineEntry(stage: DeletableStage, id: string, actor: Actor) {
     const { table, label, dependents } = STAGES[stage];
 
-    const { data: existing, error } = await supabaseAdmin
+    const { data: existing, error } = await supabaseDynamic
       .from(table)
       .select('id, pic_id')
       .eq('id', id)
@@ -71,7 +71,7 @@ export class DeleteService {
     assertOwnership(actor, (existing as { pic_id: string | null }).pic_id, label);
     await blockIfLinked(dependents, id, label);
 
-    const { error: deleteError } = await supabaseAdmin.from(table).delete().eq('id', id);
+    const { error: deleteError } = await supabaseDynamic.from(table).delete().eq('id', id);
     if (deleteError) throw deleteError;
 
     return { message: `${label} deleted successfully.` };

@@ -99,7 +99,7 @@ const run = async () => {
   });
   ids.inquiry = inquiry.data.id;
 
-  await supabaseAdmin.rpc('validate_inquiry_ticket', { p_inquiry_id: ids.inquiry, p_actor_id: ids.user, p_approved: true }).single();
+  await supabaseAdmin.rpc('validate_inquiry_ticket', { p_inquiry_id: ids.inquiry!, p_actor_id: ids.user!, p_approved: true }).single();
 
   const quotation = await request(token, '/deals/quotations', {
     method: 'POST',

@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
 
 type DashboardRange = 'month' | 'quarter' | 'year' | 'all';
 const RANGES: DashboardRange[] = ['month', 'quarter', 'year', 'all'];
@@ -187,8 +187,8 @@ export class AnalyticsController {
           ? q.gte('created_at', current.from.toISOString()).lt('created_at', current.to.toISOString())
           : q;
         const [entered, advanced] = await Promise.all([
-          created(scope(supabaseAdmin.from(table).select('id', { count: 'exact', head: true }) as any)),
-          created(scope(supabaseAdmin.from(table).select(`id, ${childEmbed}!inner(id)`, { count: 'exact', head: true }) as any)),
+          created(scope(supabaseDynamic.from(table).select('id', { count: 'exact', head: true }) as any)),
+          created(scope(supabaseDynamic.from(table).select(`id, ${childEmbed}!inner(id)`, { count: 'exact', head: true }) as any)),
         ]);
         if (entered.error) throw entered.error;
         if (advanced.error) throw advanced.error;
@@ -272,7 +272,7 @@ export class AnalyticsController {
             inquiry_to_quotation: inquiryToQuote,
             quotation_to_sale: quoteToSale,
           },
-          charts: { ...(rpcCharts || {}), profitChartData },
+          charts: { ...((rpcCharts as Record<string, unknown> | null) || {}), profitChartData },
           topClients,
         },
       });

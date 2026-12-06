@@ -60,10 +60,10 @@ const getCachedRemovedEntries = async () => {
   if (removedError) throw removedError;
 
   cachedRemoved = {
-    companies: new Set((removed ?? []).filter(row => row.identity_type === 'company' && !row.contact_id).map(row => row.company_id).filter(Boolean)),
-    contacts: new Set((removed ?? []).map(row => row.contact_id).filter(Boolean)),
-    emails: new Set((removed ?? []).filter(row => row.identity_type === 'email').map(row => row.normalized_value)),
-    phones: new Set((removed ?? []).filter(row => row.identity_type === 'phone').map(row => row.normalized_value)),
+    companies: new Set((removed ?? []).filter(row => row.identity_type === 'company' && !row.contact_id).map(row => row.company_id).filter((v): v is string => Boolean(v))),
+    contacts: new Set((removed ?? []).map(row => row.contact_id).filter((v): v is string => Boolean(v))),
+    emails: new Set((removed ?? []).filter(row => row.identity_type === 'email').map(row => row.normalized_value).filter((v): v is string => Boolean(v))),
+    phones: new Set((removed ?? []).filter(row => row.identity_type === 'phone').map(row => row.normalized_value).filter((v): v is string => Boolean(v))),
     timestamp: now,
   };
   return cachedRemoved;

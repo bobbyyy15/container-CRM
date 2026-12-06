@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
+import type { Json, TablesUpdate } from '../types/database.types';
 import { CreateInquiryPayload, CreateManualWarmLeadPayload, CreateManualInquiryPayload, CreateManualProspectPayload } from '../schemas/lead.schema';
 import { formatPhoneNumber } from '../utils/formatters';
 import { formatCountryAbbr, formatStateAbbr, formatCityTitleCase } from '../utils/places';
@@ -290,8 +291,11 @@ export class LeadService {
       supabaseAdmin.from('prospect_clients').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
       supabaseAdmin.from('warm_leads').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
       supabaseAdmin.from('inquiries').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
-      supabaseAdmin.from('sales').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
+      // sales has no contact_id: a buyer's contact is on their customer account (migration 072).
+      // The old query here read sales.contact_id, failed silently, and so never suppressed them.
+      supabaseAdmin.from('customer_accounts').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
     ]);
+    for (const res of [ccRes, pcRes, wlRes, inqRes, sRes]) if (res.error) throw res.error;
 
     for (const r of (ccRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
     for (const r of (pcRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
@@ -720,21 +724,21 @@ export class LeadService {
       }
     } else if (field === 'sms') {
       if (stage === 'prospect') {
-        const sourceData = (row.source_data as Record<string, any>) || {};
+        const sourceData: { [key: string]: Json | undefined } = { ...((('source_data' in row && row.source_data) || {}) as Record<string, Json | undefined>) };
         sourceData.sms_deliverability = value;
         const { error } = await supabaseAdmin.from('prospect_clients').update({ source_data: sourceData }).eq('id', entityId);
         if (error) throw error;
       }
     } else if (field === 'email') {
       if (stage === 'prospect') {
-        const sourceData = (row.source_data as Record<string, any>) || {};
+        const sourceData: { [key: string]: Json | undefined } = { ...((('source_data' in row && row.source_data) || {}) as Record<string, Json | undefined>) };
         sourceData.email_deliverability = value;
         const { error } = await supabaseAdmin.from('prospect_clients').update({ source_data: sourceData }).eq('id', entityId);
         if (error) throw error;
       }
     } else if (field === 'territory') {
       if (stage === 'prospect') {
-        const sourceData = (row.source_data as Record<string, any>) || {};
+        const sourceData: { [key: string]: Json | undefined } = { ...((('source_data' in row && row.source_data) || {}) as Record<string, Json | undefined>) };
         sourceData.service_locations = value;
         const { error } = await supabaseAdmin.from('prospect_clients').update({ source_data: sourceData }).eq('id', entityId);
         if (error) throw error;
@@ -754,7 +758,7 @@ export class LeadService {
       if (error) throw error;
     } else if (['contact', 'phone', 'phone2', 'emailAddr', 'email2'].includes(field)) {
       if (row.contact_id) {
-        const contactUpdates: Record<string, any> = {};
+        const contactUpdates: TablesUpdate<'contacts'> = {};
         if (field === 'contact') {
           if (value) {
             const parts = value.split(' ');

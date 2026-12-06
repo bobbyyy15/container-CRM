@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
+import type { Json } from '../types/database.types';
 import { LeadService } from './lead.service';
 import { findOutcome, matchKeys, parseValues, type DeliverabilityOutcome } from './deliverability.rules';
 
@@ -89,7 +90,7 @@ const updateProspects = async (outcome: DeliverabilityOutcome, values: string[],
   const sourceKey = effect.kind === 'sms' ? 'sms_deliverability' : 'email_deliverability';
   const updatedIds = new Set<string>();
   for (const prospect of prospects) {
-    const sourceData = { ...((prospect.source_data as Record<string, unknown>) ?? {}), [sourceKey]: effect.value };
+    const sourceData: Json = { ...((prospect.source_data as Record<string, Json | undefined>) ?? {}), [sourceKey]: effect.value };
     const { error } = await supabaseAdmin.from('prospect_clients').update({ source_data: sourceData }).eq('id', prospect.id);
     if (error) throw error;
     updatedIds.add(prospect.id);

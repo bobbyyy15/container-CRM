@@ -1,4 +1,5 @@
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
+import type { Json, TablesUpdate } from '../types/database.types';
 import { ImportRow } from '../schemas/import.schema';
 import { formatPhoneNumber } from '../utils/formatters';
 import { formatCountryAbbr, formatStateAbbr, formatCityTitleCase } from '../utils/places';
@@ -66,10 +67,10 @@ const FIELD_LABELS: Record<ImportField, string> = {
  * company fields to the company, contact fields to the contact, the rest to the prospect.
  */
 const applyChanges = async (prospect: any, changes: PlannedChange[], actorId: string) => {
-  const company: Record<string, string | null> = {};
-  const contact: Record<string, string | null> = {};
-  const prospectUpdate: Record<string, unknown> = {};
-  const sourceData = { ...(prospect.source_data ?? {}) };
+  const company: TablesUpdate<'companies'> = {};
+  const contact: TablesUpdate<'contacts'> = {};
+  const prospectUpdate: TablesUpdate<'prospect_clients'> = {};
+  const sourceData: { [key: string]: Json | undefined } = { ...(prospect.source_data ?? {}) };
   let sourceChanged = false;
 
   for (const { field, value } of changes) {
@@ -245,7 +246,9 @@ export class ImportModesService {
     let historyError: string | undefined;
     if (history) {
       const entries = historyEntries(results, rows as Record<string, unknown>[]);
-      const { error } = await supabaseAdmin.rpc('record_prospect_update_batch', {
+      // supabaseDynamic until migration 075 is applied and the types are regenerated;
+      // then switch back to supabaseAdmin so the arguments are checked.
+      const { error } = await supabaseDynamic.rpc('record_prospect_update_batch', {
         p_batch_id: history.batchId,
         p_actor_id: actor.userId,
         p_mode: mode,

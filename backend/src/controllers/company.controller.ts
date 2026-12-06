@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import type { TablesInsert } from '../types/database.types';
 import { CreateCompanySchema, UpdateCompanySchema } from '../schemas/company.schema';
 
 export class CompanyController {
@@ -42,7 +43,8 @@ export class CompanyController {
 
       const { data, error } = await supabaseAdmin
         .from('companies')
-        .insert(validatedData)
+        // name_normalized is filled in by a trigger (migration 009), so it is not sent.
+        .insert(validatedData as TablesInsert<'companies'>)
         .select()
         .single();
 

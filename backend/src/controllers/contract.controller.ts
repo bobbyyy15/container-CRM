@@ -27,7 +27,7 @@ export class ContractController {
         .from('contracts_view')
         .select('*');
 
-      if (!seesAllContracts) dbQuery = dbQuery.eq('pic_id', picId);
+      if (!seesAllContracts) dbQuery = dbQuery.eq('pic_id', picId!);
 
       // 2. STATUS FILTERING
       if (status && status !== 'All Statuses') {
@@ -110,7 +110,7 @@ export class ContractController {
 
   static async updateContract(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = String(req.params.id);
       const payload = UpdateContractSchema.parse(req.body);
 
       // Verify the contract exists and belongs to the user

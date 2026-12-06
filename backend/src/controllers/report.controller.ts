@@ -22,7 +22,7 @@ export class ReportController {
       });
       if (error) throw error;
 
-      res.json({ success: true, data: { ...data, scope: isAdmin ? 'organization' : 'personal' } });
+      res.json({ success: true, data: { ...(data as Record<string, unknown> | null), scope: isAdmin ? 'organization' : 'personal' } });
     } catch (err: any) {
       res.status(500).json({ success: false, error: { message: err.message } });
     }

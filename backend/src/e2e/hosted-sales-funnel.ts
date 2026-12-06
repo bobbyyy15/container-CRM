@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
 
 if (process.env.ALLOW_HOSTED_E2E !== 'true') {
   throw new Error('Refusing hosted writes. Set ALLOW_HOSTED_E2E=true for an intentional disposable test.');
@@ -44,7 +44,7 @@ const request = async (token: string, path: string, init: RequestInit = {}) => {
 const deleteWhereIn = async (table: string, column: string, values: (string | undefined)[]) => {
   const present = values.filter((value): value is string => Boolean(value));
   if (!present.length) return;
-  const { error } = await supabaseAdmin.from(table).delete().in(column, present);
+  const { error } = await supabaseDynamic.from(table).delete().in(column, present);
   if (error) throw new Error(`Cleanup ${table}: ${error.message}`);
 };
 
@@ -364,7 +364,7 @@ const run = async () => {
   if (quoteWhilePendingRejected.ok) throw new Error('Quoting an inquiry still Pending Validation was not rejected');
 
   const { data: approved, error: approveError } = await supabaseAdmin
-    .rpc('validate_inquiry_ticket', { p_inquiry_id: ids.inquiry, p_actor_id: ids.user, p_approved: true })
+    .rpc('validate_inquiry_ticket', { p_inquiry_id: ids.inquiry!, p_actor_id: ids.user!, p_approved: true })
     .single();
   if (approveError || (approved as any)?.status !== 'Under Review') {
     throw new Error(`Ticket approval did not transition to Under Review: ${JSON.stringify(approveError ?? approved)}`);

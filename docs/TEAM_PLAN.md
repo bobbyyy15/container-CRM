@@ -25,7 +25,7 @@ The split is fair by effort, not by item count:
 | # | Item | Size | Lane | Notes |
 |---|---|---|---|---|
 | 1 | Import history for Update, Replace and Fill-empty imports | M | A | **Code done.** Migration 075 is written but not yet run locally (needs Docker). Drex tests it (HANDOFF task 3), then it is pushed to production with the team's agreement. |
-| 2 | Type the backend Supabase client (`createClient<Database>`) | M | A | Touches every service, so it stays in the backend lane. Expect real column-name bugs. |
+| 2 | Type the backend Supabase client (`createClient<Database>`) | M | A | **Done.** Found one real bug: blocking a company never suppressed its customer-account contacts. |
 | 3 | Browser QA of every screen, every role, phone width | M | C | Nothing has been clicked through since the big merge. File bugs; do not fix other lanes' files. |
 | 4 | pgTAP tests: `mark_inquiry_lost` (074) first, then the import function, then RLS | M | C | 074 reached production without a local run. |
 | 5 | Two-way Google Sheets sync | L | A | Only the one-way export exists. Do it after items 1 and 2. |

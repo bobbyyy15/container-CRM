@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
 import { CATALOG, isCatalogKind, cleanCatalogName, describeUsage } from '../services/catalog.rules';
 
 export class CatalogController {
@@ -82,7 +82,7 @@ export class CatalogAdminController {
       if (!entry) return res.status(404).json({ success: false, error: { message: `That ${config.label} no longer exists.` } });
 
       const counts = await Promise.all(config.references.map(async ref => {
-        const { count, error } = await supabaseAdmin
+        const { count, error } = await supabaseDynamic
           .from(ref.table)
           .select('id', { count: 'exact', head: true })
           .eq(ref.column, ref.kind === 'id' ? entry.id : entry.name);

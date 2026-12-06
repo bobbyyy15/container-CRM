@@ -22,7 +22,7 @@ export class NotificationController {
       const { data, error } = await supabaseAdmin
         .from('notifications')
         .update({ read: true })
-        .eq('id', req.params.id)
+        .eq('id', String(req.params.id))
         .eq('profile_id', req.auth!.user.id)
         .select('*')
         .maybeSingle();
