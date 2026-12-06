@@ -2068,6 +2068,12 @@ export type Database = {
         Args: { p_actor_id: string | null; p_rows: Json | null }
         Returns: Json
       }
+      company_ids_for_pic: {
+        Args: { p_pic_id: string | null }
+        Returns: {
+          company_id: string
+        }[]
+      }
       convert_prospect_to_warm_lead: {
         Args: {
           p_actor_id: string | null
@@ -2549,6 +2555,26 @@ export type Database = {
           p_phone_2?: string | null
         }
         Returns: boolean
+      }
+      list_companies_for_actor: {
+        Args: {
+          p_is_admin: boolean | null
+          p_limit?: number | null
+          p_offset?: number | null
+          p_pic_id: string | null
+          p_search?: string | null
+        }
+        Returns: Json
+      }
+      list_contacts_for_actor: {
+        Args: {
+          p_is_admin: boolean | null
+          p_limit?: number | null
+          p_offset?: number | null
+          p_pic_id: string | null
+          p_search?: string | null
+        }
+        Returns: Json
       }
       log_auto_email: {
         Args: { p_actor_id?: string | null; p_pic_id: string | null }

@@ -30,7 +30,7 @@ The split is fair by effort, not by item count:
 | 4 | pgTAP tests: `mark_inquiry_lost` (074) first, then the import function, then RLS | M | C | 074 reached production without a local run. |
 | 5 | Two-way Google Sheets sync | L | A | **Code done** (Prospects → Google Sheet → Sync now; CRM wins conflicts and lists them). Migration 076 is in production; needs one real test with a Google account. |
 | 6 | Deployment checklist (`DEPLOYMENT.md` §5), real Daily Targets values | S | C | The dashboards look empty until targets are set. |
-| 7 | Companies and Contacts screens | M | A, then B | **Code done** (Lists → Companies, Contacts). Needs migration 077 in production; Denrei may restyle the new screens in `features/directory/`. |
+| 7 | Companies and Contacts screens | M | A, then B | **Done** (Lists → Companies, Contacts; migration 077 in production). Needs a browser check; Denrei may restyle the new screens in `features/directory/`. |
 | 8 | Split `PipelineDialogs.tsx` (1522 lines) and `ProspectSheet.tsx` (1380 lines) into smaller files | M | B | These two files cause most conflicts. Split them only when nobody has open work in them. |
 | 9 | Confirm whether `frontend/pnpm-lock.yaml` is still needed (Figma Make) | S | B | npm is the real package manager. Delete the file if Figma Make does not need it. |
 | 10 | Old `App.tsx:NNN` line references in `SYSTEM_FLOW.md` | S | B | 17 references point at the pre-split `App.tsx`. Replace them with the `features/` file. |

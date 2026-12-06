@@ -95,7 +95,7 @@ expected — mention it so it doesn't read as a bug during first testing.
 - [x] Run the migrations against whichever Supabase project production points at
       (`npx supabase db push --linked` — confirm `npx supabase migration list --linked` shows
       no pending migrations first). Done 2026-12-06: the linked project
-      (`endbsqasjwvsmdpvszze`) is at migration 076 with nothing pending. Re-check after every
+      (`endbsqasjwvsmdpvszze`) is at migration 077 with nothing pending. Re-check after every
       new migration; CI does it automatically once its Supabase secrets are added.
 - [ ] After a migration, run `npm --prefix backend run db:types` and commit the regenerated
       `backend/src/types/database.types.ts`

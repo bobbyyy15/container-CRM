@@ -3,7 +3,7 @@
 Living document. Tracks what is actually built and verified, the business rules the team has
 settled, and what is still open. Update it whenever the flow changes.
 
-Last updated: 2026-12-06. Production database: migration 076, nothing pending.
+Last updated: 2026-12-06. Production database: migration 077, nothing pending.
 
 ---
 
@@ -101,7 +101,7 @@ or flag its email with a warning.
 | Pipeline: prospects, warm leads, inquiries, quotations, sales | Built, hosted e2e tests | `features/prospects`, `inquiries`, `quotations`, `sales` |
 | Spreadsheet grid on Prospects / Warm Leads | Built: multi-cell select, copy, paste and fill, clear, type-to-edit, Enter/Tab, resize, sort, column filters, frozen columns | `features/prospects/ProspectSheet.tsx`, `sheetGrid.ts` |
 | Imports | Built: chunked append with import history; Update matching, Replace existing and Fill empty only (matched by email or phone); sales import | `features/import`, `services/import-modes.*`, `sales-import.ts` |
-| Companies and Contacts | Built (needs migration 077): directory of the companies and contacts your PIC works (admin: all); company detail with contacts and your own pipeline records; edit by admin or account owner | `features/directory`, `services/directory.service.ts` |
+| Companies and Contacts | Built: directory of the companies and contacts your PIC works (admin: all); company detail with contacts and your own pipeline records; edit by admin or account owner | `features/directory`, `services/directory.service.ts` |
 | Inquiry validation (ticketing) | Built, hosted e2e tests | `features/procurement` |
 | Inventory | Built, hosted e2e tests | `features/inventory`, `docs/OPERATIONS_MODULE.md` |
 | Container catalog | Built: admins add entries and delete unused ones (no rename: stock matches by name) | `features/catalog`, `services/catalog.rules.ts` |
@@ -131,7 +131,7 @@ or flag its email with a warning.
 
 - **Needs a product decision:** RingCentral access scope (`docs/RINGCENTRAL_INTEGRATION.md`);
   whether to adopt the spec's longer inquiry and quotation status lists.
-- **Applied without a local test:** migrations 074, 075 and 076 went to production on 2026-12-06
+- **Applied without a local test:** migrations 074 to 077 went to production on 2026-12-06 and 2026-12-07
   with the team's agreement but no local Docker run. Drex's pgTAP tests cover them first.
 - **Testing:** no pgTAP / RLS tests yet. See `docs/HANDOFF.md`. (The backend client is typed
   with the generated database types since 2026-12-06.)
@@ -160,3 +160,4 @@ or flag its email with a warning.
 | 074 | `mark_inquiry_lost`. |
 | 075 | Import history for the Update, Replace and Fill-empty import modes (`record_prospect_update_batch`). |
 | 076 | `google_sheet_links`: two-way Google Sheets sync for Prospects. |
+| 077 | Company and contact directory functions for the Companies and Contacts screens. |

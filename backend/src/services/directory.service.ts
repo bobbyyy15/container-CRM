@@ -1,4 +1,4 @@
-import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
+import { supabaseAdmin } from '../config/supabase';
 import type { TablesUpdate } from '../types/database.types';
 import { formatPhoneNumber } from '../utils/formatters';
 import { formatCityTitleCase, formatCountryAbbr, formatStateAbbr } from '../utils/places';
@@ -11,9 +11,6 @@ import { OwnershipError } from './ownership';
  * sales manager sees only the companies and contacts their PIC works, and only their own
  * PIC's pipeline records inside a company. They may edit a company, and its contacts,
  * only when their PIC owns the company's account.
- *
- * The three migration 077 functions are called through supabaseDynamic until 077 is applied
- * and the database types are regenerated; then switch them to supabaseAdmin.
  */
 
 export type DirectoryActor = { picId: string | null; isAdmin: boolean };
@@ -23,7 +20,7 @@ const notFound = (what: string) => new OwnershipError(`${what} not found.`, 404)
 const isVisibleCompany = async (actor: DirectoryActor, companyId: string) => {
   if (actor.isAdmin) return true;
   if (!actor.picId) return false;
-  const { data, error } = await supabaseDynamic
+  const { data, error } = await supabaseAdmin
     .rpc('company_ids_for_pic', { p_pic_id: actor.picId })
     .eq('company_id', companyId)
     .limit(1);
@@ -53,7 +50,7 @@ const blankToNull = (value: string | undefined) => (value === undefined ? undefi
 
 export class DirectoryService {
   static async listCompanies(actor: DirectoryActor, search: string, limit: number, offset: number) {
-    const { data, error } = await supabaseDynamic.rpc('list_companies_for_actor', {
+    const { data, error } = await supabaseAdmin.rpc('list_companies_for_actor', {
       p_pic_id: actor.picId, p_is_admin: actor.isAdmin, p_search: search || null, p_limit: limit, p_offset: offset,
     });
     if (error) throw error;
@@ -61,7 +58,7 @@ export class DirectoryService {
   }
 
   static async listContacts(actor: DirectoryActor, search: string, limit: number, offset: number) {
-    const { data, error } = await supabaseDynamic.rpc('list_contacts_for_actor', {
+    const { data, error } = await supabaseAdmin.rpc('list_contacts_for_actor', {
       p_pic_id: actor.picId, p_is_admin: actor.isAdmin, p_search: search || null, p_limit: limit, p_offset: offset,
     });
     if (error) throw error;
