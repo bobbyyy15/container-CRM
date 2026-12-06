@@ -9,6 +9,9 @@ Four roles: **admin**, **sales_manager**, **procurement** (inquiry validation), 
 daily targets, service territories, monthly reporting, notifications, imports, and a shared
 outreach suppression list.
 
+New to the project? Start with [`docs/HANDOFF.md`](docs/HANDOFF.md): setup, the rules the code
+follows, and the open task list.
+
 See [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for current business rules and what's been
 built and verified. The Inventory module and Inquiry ticketing are both **built and covered by
 hosted e2e tests** (see §8 there).
