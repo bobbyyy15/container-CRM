@@ -195,12 +195,16 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
     try {
       const totals: Record<string, number> = {}
       const listed: UpdateRow[] = []
+      // One batch id for the whole sheet, as Append does, so import history has one entry per file.
+      const batchId = crypto.randomUUID()
+      let historyError = ''
       for (let index = 0; index < rows.length; index += UPDATE_CHUNK_SIZE) {
         setProgress({ done: index, total: rows.length })
         const response = await api.post('/data/imports', {
-          rows: rows.slice(index, index + UPDATE_CHUNK_SIZE), filename, mode: importMode, row_offset: index,
+          rows: rows.slice(index, index + UPDATE_CHUNK_SIZE), filename, mode: importMode, row_offset: index, batch_id: batchId,
         })
         const data = response.data.data ?? {}
+        if (data.historyError) historyError = data.historyError
         for (const key of ['updatedCount', 'unchangedCount', 'unmatchedCount', 'conflictCount', 'skippedCount', 'errorCount']) {
           totals[key] = (totals[key] ?? 0) + (data[key] ?? 0)
         }
@@ -220,7 +224,7 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
       setParsed(empty)
       setPaste('')
       setFilename(undefined)
-      setMessage(summary)
+      setMessage(historyError ? `${summary}. ${historyError}` : summary)
       setUpdateRows(listed)
       toast(summary, (totals.conflictCount ?? 0) + (totals.errorCount ?? 0) > 0 ? 'error' : 'success')
     } catch (error: any) {

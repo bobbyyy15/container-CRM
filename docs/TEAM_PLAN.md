@@ -11,7 +11,7 @@ are almost never editing the same file at the same time. That is what keeps merg
 |---|---|---|---|
 | **A. Backend and database** | Bree (Ken branch) | `backend/src/**` except test files, `supabase/migrations/**` | Items 1, 2, 5, 7 below |
 | **B. Screens and styling** | Denrei | `frontend/src/index.css`, `frontend/src/components/**`, the look of every `frontend/src/features/**` screen | Items 8, 9, 10 below, and the UI bugs from QA |
-| **C. Quality and release** | New groupmate | `supabase/tests/**`, new `*.test.ts` files, `docs/DEPLOYMENT.md`, the bug list | Items 3, 4, 6 below ([HANDOFF.md](HANDOFF.md) tasks 1 to 4) |
+| **C. Quality and release** | Drex | `supabase/tests/**`, new `*.test.ts` files, `docs/DEPLOYMENT.md`, the bug list | Items 3, 4, 6 below ([HANDOFF.md](HANDOFF.md) tasks 1 to 4) |
 
 The split is fair by effort, not by item count:
 
@@ -24,7 +24,7 @@ The split is fair by effort, not by item count:
 
 | # | Item | Size | Lane | Notes |
 |---|---|---|---|---|
-| 1 | Import history for Update, Replace and Fill-empty imports | M | A | Needs migration 075 to allow their statuses. Test locally first. |
+| 1 | Import history for Update, Replace and Fill-empty imports | M | A | **Code done.** Migration 075 is written but not yet run locally (needs Docker). Drex tests it (HANDOFF task 3), then it is pushed to production with the team's agreement. |
 | 2 | Type the backend Supabase client (`createClient<Database>`) | M | A | Touches every service, so it stays in the backend lane. Expect real column-name bugs. |
 | 3 | Browser QA of every screen, every role, phone width | M | C | Nothing has been clicked through since the big merge. File bugs; do not fix other lanes' files. |
 | 4 | pgTAP tests: `mark_inquiry_lost` (074) first, then the import function, then RLS | M | C | 074 reached production without a local run. |

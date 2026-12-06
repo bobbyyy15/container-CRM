@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { contactMatchKeys, planRowChanges, rowMatchKeys } from './import-modes.rules';
+import { contactMatchKeys, historyEntries, planRowChanges, rowMatchKeys } from './import-modes.rules';
 
 const current = {
   company: 'Acme Containers', contact: 'Jo Smith', phone: '(206) 555-0101', phone2: '',
@@ -45,4 +45,23 @@ test('an email without @ is ignored rather than written', () => {
   const plan = planRowChanges({ email_2: 'not-an-email' }, current, 'update_matching');
   assert.equal(plan.changes.length, 0);
   assert.equal(plan.ignored[0].reason, 'not an email address');
+});
+
+test('import history counts every row but stores only the ones worth reviewing', () => {
+  const sheet = [{ company_name: 'A' }, { company_name: 'B' }, { company_name: 'C' }, { company_name: 'D' }];
+  const { rows, counts } = historyEntries([
+    { row: 501, outcome: 'updated', detail: 'Phone.', prospectId: 'p1' },
+    { row: 502, outcome: 'unchanged', detail: 'Already up to date.', prospectId: 'p2' },
+    { row: 503, outcome: 'unmatched', detail: 'No prospect in this list has that email or phone' },
+    { row: 504, outcome: 'conflict', detail: '' },
+  ], sheet);
+
+  assert.deepEqual(counts, { total: 4, updated: 1, unchanged: 1, unmatched: 1, conflict: 1, skipped: 0, error: 0 });
+  assert.deepEqual(rows.map(r => [r.row_number, r.status]), [[501, 'updated'], [503, 'unmatched'], [504, 'conflict']]);
+  // Each stored row keeps its own sheet data and sheet row number, even after an offset chunk.
+  assert.deepEqual(rows[1].raw_data, { company_name: 'C' });
+  assert.equal(rows[0].prospect_id, 'p1');
+  assert.equal(rows[1].prospect_id, null);
+  // An empty detail is stored as no reason, not an empty string.
+  assert.equal(rows[2].reason, null);
 });

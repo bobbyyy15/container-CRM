@@ -3,6 +3,7 @@ import { BulkImportPayloadSchema } from '../schemas/import.schema';
 import { ImportService } from '../services/import.service';
 import { ImportModesService } from '../services/import-modes.service';
 import { supabaseAdmin } from '../config/supabase';
+import { randomUUID } from 'node:crypto';
 
 export class ImportController {
   static async processImport(req: Request, res: Response) {
@@ -14,7 +15,11 @@ export class ImportController {
           userId: req.auth!.user.id,
           picId: req.auth?.profile.pic_id ?? null,
           isAdmin: req.auth?.profile.role === 'admin',
-        }, payload.row_offset ?? 0);
+        }, payload.row_offset ?? 0, {
+          // The browser sends one id for every chunk of a sheet, so history shows one entry per file.
+          batchId: payload.batch_id ?? randomUUID(),
+          filename: payload.filename,
+        });
         res.json({ success: true, data });
         return;
       }

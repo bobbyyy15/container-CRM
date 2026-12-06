@@ -140,3 +140,40 @@ export const planRowChanges = (
 
   return { changes, ignored }
 }
+
+export type UpdateOutcome = 'updated' | 'unchanged' | 'unmatched' | 'conflict' | 'skipped' | 'error'
+
+export type HistoryRow = {
+  row_number: number
+  status: Exclude<UpdateOutcome, 'unchanged'>
+  reason: string | null
+  prospect_id: string | null
+  raw_data: Record<string, unknown>
+}
+
+export type HistoryCounts = Record<'total' | UpdateOutcome, number>
+
+/**
+ * What an update-mode chunk writes to import history (record_prospect_update_batch,
+ * migration 075). Every row is counted; unchanged rows are not stored, because they are
+ * the bulk of a re-import and leave nothing to review.
+ */
+export const historyEntries = (
+  results: { row: number; outcome: UpdateOutcome; detail: string; prospectId?: string | null }[],
+  rows: Record<string, unknown>[],
+): { rows: HistoryRow[]; counts: HistoryCounts } => {
+  const counts: HistoryCounts = { total: results.length, updated: 0, unchanged: 0, unmatched: 0, conflict: 0, skipped: 0, error: 0 }
+  const stored: HistoryRow[] = []
+  results.forEach((result, i) => {
+    counts[result.outcome] += 1
+    if (result.outcome === 'unchanged') return
+    stored.push({
+      row_number: result.row,
+      status: result.outcome,
+      reason: result.detail || null,
+      prospect_id: result.prospectId ?? null,
+      raw_data: rows[i] ?? {},
+    })
+  })
+  return { rows: stored, counts }
+}

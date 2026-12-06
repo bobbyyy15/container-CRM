@@ -4,20 +4,24 @@ import { formatPhoneNumber } from '../utils/formatters';
 import { formatCountryAbbr, formatStateAbbr, formatCityTitleCase } from '../utils/places';
 import {
   contactMatchKeys,
+  historyEntries,
   ImportField,
   PlannedChange,
   planRowChanges,
   rowMatchKeys,
   UpdateMode,
+  UpdateOutcome,
 } from './import-modes.rules';
 
-type RowOutcome = 'updated' | 'unchanged' | 'unmatched' | 'conflict' | 'skipped' | 'error';
+type RowOutcome = UpdateOutcome;
 
 export type UpdateRowResult = {
   row: number;
   outcome: RowOutcome;
   company: string;
   detail: string;
+  /** For import history only; not sent to the browser. */
+  prospectId?: string | null;
 };
 
 const PAGE = 1000;
@@ -132,6 +136,7 @@ export class ImportModesService {
     mode: UpdateMode,
     actor: { userId: string; picId: string | null; isAdmin: boolean },
     rowOffset = 0,
+    history: { batchId: string; filename?: string } | null = null,
   ) {
     if (!actor.picId) {
       throw new Error('Your account is not linked to an active PIC, so there are no prospects of yours to update. Ask an admin to link your profile to a PIC first.');
@@ -201,6 +206,7 @@ export class ImportModesService {
       }
       const prospectId = [...matches][0];
       const prospect = prospects.get(prospectId);
+      results[i].prospectId = prospectId;
       results[i].company = prospect.companies?.name ?? results[i].company;
       if (claimed.has(prospectId)) {
         results[i].outcome = 'conflict';
@@ -234,9 +240,27 @@ export class ImportModesService {
       }));
     }
 
+    // Record the chunk in import history. The changes are already saved, so a failure here
+    // is reported alongside the result instead of failing the import.
+    let historyError: string | undefined;
+    if (history) {
+      const entries = historyEntries(results, rows as Record<string, unknown>[]);
+      const { error } = await supabaseAdmin.rpc('record_prospect_update_batch', {
+        p_batch_id: history.batchId,
+        p_actor_id: actor.userId,
+        p_mode: mode,
+        p_filename: history.filename ?? null,
+        p_rows: entries.rows,
+        p_counts: entries.counts,
+      });
+      if (error) historyError = `The changes were saved, but import history could not record them: ${error.message}`;
+    }
+
     const count = (outcome: RowOutcome) => results.filter(r => r.outcome === outcome).length;
     return {
       mode,
+      batchId: history?.batchId,
+      historyError,
       totalCount: rows.length,
       updatedCount: count('updated'),
       unchangedCount: count('unchanged'),
@@ -245,7 +269,7 @@ export class ImportModesService {
       skippedCount: count('skipped'),
       errorCount: count('error'),
       // Every row except the ones left as they were, so the dialog can list what happened.
-      rows: results.filter(r => r.outcome !== 'unchanged'),
+      rows: results.filter(r => r.outcome !== 'unchanged').map(({ prospectId: _prospectId, ...rest }) => rest),
     };
   }
 }

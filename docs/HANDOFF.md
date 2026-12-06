@@ -1,6 +1,6 @@
 # Handoff: joining the Container CRM work
 
-Written 2026-12-06 for the new groupmate. It covers how the system fits together, the rules the code
+Written 2026-12-06 for Drex, the new groupmate. It covers how the system fits together, the rules the code
 follows, and the tasks assigned to you. Read sections 1 to 3 once. Section 4 is your work list.
 
 ## 1. Get it running
@@ -122,9 +122,12 @@ There are only two SQL smoke files in `supabase/tests`. Add **pgTAP** tests that
    Lost or Converted; it closes the inquiry's open quotations as Rejected; and it writes an
    `inquiry_lost` domain event. Migration 074 went to production on 2026-12-06 without a local
    Docker run, so test it first.
-2. **`process_prospect_import_batch`**. It handles duplicates for the same PIC, rows marked Removed,
+2. **`record_prospect_update_batch`** (migration 075, not yet in production). Chunks that share a
+   batch id add up into one batch; a batch id owned by another user or another mode is refused;
+   unknown statuses are refused; and a repeated row number replaces its earlier row.
+3. **`process_prospect_import_batch`**. It handles duplicates for the same PIC, rows marked Removed,
    conflicts across several companies, and chunked batches that share one batch id.
-3. **RLS policies** on the pipeline tables, for a user who is not the record's owner.
+4. **RLS policies** on the pipeline tables, for a user who is not the record's owner.
 
 Add a CI job for them once they pass locally.
 
@@ -149,6 +152,7 @@ The frontend has 25 vitest tests, all on pure modules. Good next targets are
 
 ## 6. Known gaps (not yours unless you are assigned one)
 
-- Import's Update, Replace and Fill-empty runs are not written to import history: the history table
-  only accepts Append's statuses. Recording them needs a migration.
+- Migration 075 (import history for the Update, Replace and Fill-empty modes) is in the repo but has
+  not been run against any database yet. Until it reaches production, those imports still save
+  their changes and show a note that history could not be recorded.
 - Two-way Google Sheets sync has not been started; the one-way export works.
