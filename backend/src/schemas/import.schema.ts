@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IMPORT_MODES } from '../services/import-modes.rules';
 
 const optString = z.preprocess(
   val => (val === null || val === undefined ? undefined : String(val).trim() || undefined),
@@ -34,6 +35,10 @@ export const BulkImportPayloadSchema = z.object({
   rows: z.array(ImportRowSchema).min(1).max(5000),
   batch_id: z.string().uuid().optional(),
   filename: z.string().trim().max(255).optional(),
+  // Append adds new prospects; the other modes change prospects that already exist.
+  mode: z.enum(IMPORT_MODES).default('append'),
+  // For the update modes: rows already sent in earlier chunks, so row numbers stay true to the sheet.
+  row_offset: z.number().int().min(0).optional(),
 });
 
 export type ImportRow = z.infer<typeof ImportRowSchema>;

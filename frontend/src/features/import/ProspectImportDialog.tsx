@@ -28,6 +28,24 @@ const empty: ParsedProspectImport = { rows: [], submitRows: [], errors: [], sour
  */
 const CHUNK_SIZE = 1000
 
+/** Rows per request when updating existing prospects: each matched row is several writes. */
+const UPDATE_CHUNK_SIZE = 500
+
+type ImportMode = 'append' | 'update_matching' | 'replace_existing' | 'fill_empty'
+
+const IMPORT_MODES: { key: ImportMode; label: string; help: string }[] = [
+  { key: 'append', label: 'Append new', help: 'Adds rows as new prospects. Rows already in your list are reported as duplicates and left alone.' },
+  { key: 'update_matching', label: 'Update matching', help: 'Finds your existing prospects by email or phone and overwrites them with every value the sheet fills in. Blank cells change nothing. Nothing new is added.' },
+  { key: 'replace_existing', label: 'Replace existing', help: 'Finds your existing prospects by email or phone and makes them match the sheet exactly: a blank cell empties that field (company name and category are always kept). Nothing new is added.' },
+  { key: 'fill_empty', label: 'Fill empty only', help: 'Finds your existing prospects by email or phone and fills in only the fields that are empty on the record. Nothing is overwritten and nothing new is added.' },
+]
+
+type UpdateRow = { row: number; outcome: string; company: string; detail: string }
+
+const OUTCOME_COLOR: Record<string, string> = {
+  updated: 'var(--green)', unmatched: 'var(--t3)', conflict: 'var(--amber)', skipped: 'var(--t3)', error: 'var(--red)',
+}
+
 /** Adds up the per-chunk summaries into the one the dialog reports. */
 const addTotals = (a: Record<string, number>, b: Record<string, number>) => {
   const out = { ...a }
@@ -49,6 +67,8 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
   const [reading, setReading] = useState(false)
   const [loadingRecorded, setLoadingRecorded] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [importMode, setImportMode] = useState<ImportMode>('append')
+  const [updateRows, setUpdateRows] = useState<UpdateRow[] | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Auto-parse pasted text when it changes so the Import button is immediately active
@@ -107,6 +127,11 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
     setWorking(true)
     setMessage('')
     setRecorded(null)
+    setUpdateRows(null)
+    if (importMode !== 'append') {
+      await updateExisting(currentSubmit)
+      return
+    }
     try {
       // Submit every parsed row, not just the "ready" ones -- a row missing a company name
       // or contact still gets recorded in import history with a specific reason instead of
@@ -163,6 +188,49 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
     }
   }
 
+  // The update modes change prospects that already exist; nothing is added, and the
+  // result lists each row that did not simply match and update.
+  const updateExisting = async (rows: any[]) => {
+    const modeLabel = IMPORT_MODES.find(m => m.key === importMode)!.label
+    try {
+      const totals: Record<string, number> = {}
+      const listed: UpdateRow[] = []
+      for (let index = 0; index < rows.length; index += UPDATE_CHUNK_SIZE) {
+        setProgress({ done: index, total: rows.length })
+        const response = await api.post('/data/imports', {
+          rows: rows.slice(index, index + UPDATE_CHUNK_SIZE), filename, mode: importMode, row_offset: index,
+        })
+        const data = response.data.data ?? {}
+        for (const key of ['updatedCount', 'unchangedCount', 'unmatchedCount', 'conflictCount', 'skippedCount', 'errorCount']) {
+          totals[key] = (totals[key] ?? 0) + (data[key] ?? 0)
+        }
+        listed.push(...(data.rows ?? []))
+      }
+      setProgress(null)
+      const part = (count: number | undefined, text: string) => count ? [`${count} ${text}`] : []
+      const summary = [
+        `${modeLabel}: ${totals.updatedCount ?? 0} updated`,
+        ...part(totals.unchangedCount, 'already up to date'),
+        ...part(totals.unmatchedCount, 'not found in your prospects'),
+        ...part(totals.conflictCount, 'conflicts'),
+        ...part(totals.skippedCount, 'without an email or phone'),
+        ...part(totals.errorCount, 'failed'),
+      ].join(' · ')
+      if (totals.updatedCount) onImported()
+      setParsed(empty)
+      setPaste('')
+      setFilename(undefined)
+      setMessage(summary)
+      setUpdateRows(listed)
+      toast(summary, (totals.conflictCount ?? 0) + (totals.errorCount ?? 0) > 0 ? 'error' : 'success')
+    } catch (error: any) {
+      setProgress(null)
+      setMessage(error.response?.data?.error?.message ?? error.message ?? 'Import failed.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
   const loadRecorded = async () => {
     setLoadingRecorded(true)
     try {
@@ -190,6 +258,24 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
           <div className="tabs" style={{ padding: 0, marginBottom: 16 }}>
             <button className={`tab${mode === 'file' ? ' active' : ''}`} onClick={() => { setMode('file'); setParsed(empty) }}>Excel / CSV file</button>
             <button className={`tab${mode === 'paste' ? ' active' : ''}`} onClick={() => { setMode('paste'); setParsed(empty) }}>Paste from sheet</button>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--t2)', marginBottom: 6 }}>What should the sheet do?</div>
+            <div role="radiogroup" aria-label="Import mode" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {IMPORT_MODES.map(m => (
+                <button
+                  key={m.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={importMode === m.key}
+                  className={`btn btn-sm ${importMode === m.key ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => { setImportMode(m.key); setUpdateRows(null) }}
+                  disabled={working}
+                >{m.label}</button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>{IMPORT_MODES.find(m => m.key === importMode)!.help}</div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12, fontSize: 12, color: 'var(--t3)' }}>
@@ -270,10 +356,25 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
             <div style={{ marginTop: 14, padding: 10, borderRadius: 8, background: 'var(--brand-bg)', color: 'var(--t1)', fontSize: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                 <span>{message}</span>
+                {!updateRows && (
                 <button className="btn btn-ghost btn-sm" onClick={loadRecorded} disabled={loadingRecorded}>
                   {loadingRecorded ? 'Loading…' : 'View conflicts / recorded rows'}
                 </button>
+                )}
               </div>
+              {updateRows && updateRows.length > 0 && (
+                <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 10, maxHeight: 240, overflow: 'auto' }}>
+                  {updateRows.slice(0, 300).map(row => (
+                    <div key={row.row} style={{ marginBottom: 6 }}>
+                      <span style={{ color: OUTCOME_COLOR[row.outcome] ?? 'var(--t3)', textTransform: 'uppercase', fontSize: 10, fontWeight: 700, marginRight: 6 }}>{row.outcome}</span>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--t4)', marginRight: 6 }}>row {row.row}</span>
+                      <span style={{ fontWeight: 600 }}>{row.company || '—'}</span>
+                      <span style={{ color: 'var(--t3)' }}> — {row.detail}</span>
+                    </div>
+                  ))}
+                  {updateRows.length > 300 && <div style={{ color: 'var(--t3)' }}>…and {updateRows.length - 300} more.</div>}
+                </div>
+              )}
               {recorded && (
                 <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 10, maxHeight: 220, overflow: 'auto' }}>
                   {recorded.length === 0
@@ -301,9 +402,11 @@ export default function ProspectImportDialog({ open, initialMode, onClose, onImp
             {(parsed.submitRows.length > 0 || working) && (
             <button className="btn btn-primary btn-sm" disabled={working || !parsed.submitRows.length} onClick={importRows}>
               {working
-                ? (progress && progress.total > CHUNK_SIZE
-                  ? `Importing ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}…`
-                  : 'Importing…')
+                ? (progress && progress.total > (importMode === 'append' ? CHUNK_SIZE : UPDATE_CHUNK_SIZE)
+                  ? `${importMode === 'append' ? 'Importing' : 'Updating'} ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}…`
+                  : importMode === 'append' ? 'Importing…' : 'Updating…')
+                : importMode !== 'append'
+                  ? `${IMPORT_MODES.find(m => m.key === importMode)!.label}: check ${parsed.submitRows.length} rows against your prospects`
                 : parsed.submitRows.length > parsed.rows.length
                   ? `Import ${parsed.rows.length} as prospects (+${parsed.submitRows.length - parsed.rows.length} recorded for review)`
                   : `Import ${parsed.rows.length} valid rows`}

@@ -1,13 +1,24 @@
 import { Request, Response } from 'express';
 import { BulkImportPayloadSchema } from '../schemas/import.schema';
 import { ImportService } from '../services/import.service';
+import { ImportModesService } from '../services/import-modes.service';
 import { supabaseAdmin } from '../config/supabase';
 
 export class ImportController {
   static async processImport(req: Request, res: Response) {
     try {
       const payload = BulkImportPayloadSchema.parse(req.body);
-      
+
+      if (payload.mode !== 'append') {
+        const data = await ImportModesService.applyToExisting(payload.rows, payload.mode, {
+          userId: req.auth!.user.id,
+          picId: req.auth?.profile.pic_id ?? null,
+          isAdmin: req.auth?.profile.role === 'admin',
+        }, payload.row_offset ?? 0);
+        res.json({ success: true, data });
+        return;
+      }
+
       const results = await ImportService.processBulkImport(
         payload.rows,
         req.auth!.user.id,
