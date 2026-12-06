@@ -32,7 +32,7 @@ api.interceptors.response.use(
     if (['post', 'put', 'patch', 'delete'].includes(method)) {
       const url = response.config.url || ''
       if (!url.startsWith('/auth') && !url.startsWith('/export') && !url.startsWith('http')) {
-        if (url.includes('/leads') || url.includes('/companies') || url.includes('/contacts') || url.includes('/data/imports')) {
+        if (url.includes('/leads') || url.includes('/companies') || url.includes('/contacts') || url.includes('/data/imports') || url.includes('/data/deliverability')) {
           broadcastCrmChange('leads', method.toUpperCase())
         }
         if (url.includes('/deals')) {
