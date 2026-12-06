@@ -71,12 +71,15 @@ export class SettingsService {
     return data;
   }
 
-  static async listRecentActivity(limit = 30) {
-    const { data, error } = await supabaseAdmin
+  // picId null = every PIC (admin); otherwise only that PIC's entries.
+  static async listRecentActivity(limit = 30, picId: string | null = null) {
+    let query = supabaseAdmin
       .from('daily_activity')
       .select('*, pics(name)')
       .order('entry_date', { ascending: false })
       .limit(limit);
+    if (picId) query = query.eq('pic_id', picId);
+    const { data, error } = await query;
     if (error) throw error;
     return data ?? [];
   }

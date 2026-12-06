@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { SettingsService } from '../services/settings.service';
+import { ownsRecord } from '../services/ownership';
 import {
   UpdateTargetsSchema,
   UpdateTerritoriesSchema,
@@ -60,6 +61,14 @@ export class SettingsController {
       const entryDate = String(req.query.entry_date ?? '');
       if (!picId || !entryDate) return fail(res, 400, 'pic_id and entry_date are required');
 
+      // Same rule as the write below: admins read any PIC's day, everyone else
+      // only their own. The Outreach Dashboard and PIC Performance get their
+      // totals from the analytics endpoints, not from here.
+      const { role, pic_id } = req.auth!.profile;
+      if (!ownsRecord({ role, picId: pic_id }, picId)) {
+        return fail(res, 403, 'You can only view activity for your own PIC identity.');
+      }
+
       const [activity, results] = await Promise.all([
         SettingsService.getDailyActivity(picId, entryDate),
         SettingsService.getDerivedResults(picId, entryDate),
@@ -74,7 +83,12 @@ export class SettingsController {
   static async listRecentActivity(req: Request, res: Response) {
     try {
       const limit = Math.min(Number(req.query.limit ?? 30) || 30, 200);
-      res.json({ success: true, data: await SettingsService.listRecentActivity(limit) });
+      // Admins see everyone's recent entries; everyone else only their own PIC's.
+      // A caller with no PIC identity has no entries to see.
+      const { role, pic_id } = req.auth!.profile;
+      if (role !== 'admin' && !pic_id) return res.json({ success: true, data: [] });
+      const scope = role === 'admin' ? null : pic_id!;
+      res.json({ success: true, data: await SettingsService.listRecentActivity(limit, scope) });
     } catch (err: any) {
       fail(res, 500, err.message);
     }

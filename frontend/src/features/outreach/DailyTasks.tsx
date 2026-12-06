@@ -40,6 +40,9 @@ const BLANK_ACTIVITY: Record<string, number> = Object.fromEntries(
 const DailyTasks = () => {
   const pics = usePics()
   const [picId, setPicId] = useState('')
+  // Only an admin may record or view another PIC's day; the API enforces this
+  // too, so for everyone else the picker is fixed to their own PIC.
+  const [isAdmin, setIsAdmin] = useState(false)
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [form, setForm] = useState<Record<string, number>>(BLANK_ACTIVITY)
   const [notes, setNotes] = useState('')
@@ -63,10 +66,14 @@ const DailyTasks = () => {
     if (picId || !pics.length) return
     api.get('/auth/me')
       .then(res => {
-        const mine = res.data.data?.pic_id
-        setPicId(pics.some(p => p.id === mine) ? mine : pics[0].id)
+        const me = res.data.data
+        const admin = me?.role === 'admin'
+        setIsAdmin(admin)
+        const mine = me?.pic_id
+        if (pics.some(p => p.id === mine)) setPicId(mine)
+        else if (admin) setPicId(pics[0].id)
       })
-      .catch(() => setPicId(pics[0].id))
+      .catch(() => {})
   }, [pics, picId])
 
   // Load whatever is already recorded for this PIC/date so the form edits rather
@@ -207,8 +214,10 @@ const DailyTasks = () => {
             </div>
             <div>
               <label className="form-label">PIC (Person In Charge)</label>
-              <select className="sel" style={{ width: '100%', height: 36 }} value={picId} onChange={e => setPicId(e.target.value)}>
-                {pics.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <select className="sel" style={{ width: '100%', height: 36 }} value={picId} onChange={e => setPicId(e.target.value)}
+                disabled={!isAdmin} title={isAdmin ? undefined : 'You record activity for your own PIC only.'}>
+                {!picId && <option value="">No PIC identity linked to your account</option>}
+                {pics.filter(p => isAdmin || p.id === picId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
           </div>
