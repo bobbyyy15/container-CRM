@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "db:types": "npx supabase gen types typescript --remote --schema public --workdir .. > src/types/database.types.ts",
     "test": "tsx --test src/**/*.test.ts",
     "test:e2e:hosted": "tsx src/e2e/hosted-sales-funnel.ts",
     "dev": "tsx watch src/index.ts",
