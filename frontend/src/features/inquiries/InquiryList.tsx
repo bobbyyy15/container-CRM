@@ -29,6 +29,7 @@ const InquiryList = ({ role }: { role?: string }) => {
   // These match the real inquiry.status values the backend actually sets (see
   // 031_inquiry_ticketing_and_notifications.sql) -- not a larger aspirational list.
   const tabs = ['All', 'Pending Validation', 'Under Review', 'Validation Rejected']
+  const TAB_LABEL: Record<string, string> = { 'Pending Validation': 'Pending validation', 'Under Review': 'Approved', 'Validation Rejected': 'Validation rejected' }
   const [channel, setChannel] = useState('')
   const [picFilter, setPicFilter] = useState('')
   const pics = [...new Set(INQUIRIES.map(r => r.pic).filter(Boolean))].sort() as string[]
@@ -98,37 +99,29 @@ const InquiryList = ({ role }: { role?: string }) => {
           onSaved={() => setRevision(value => value + 1)}
         />
       )}
-      {/* Lookup bar */}
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-s)', background: 'var(--ws)', flexShrink: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--t3)', marginBottom: 6 }}>Quick Contact Lookup</div>
-        <div style={{ display: 'flex', gap: 8, maxWidth: 480 }}>
-          <input className="inp sm" placeholder="Enter phone number, email, company or ref…" value={lookup} onChange={e => setLookup(e.target.value)} style={{ flex: 1 }} />
-          {lookup.trim() && <Btn variant="secondary" sm onClick={() => setLookup('')}><Ic n={I.x} size={13} /> Clear</Btn>}
-          <Btn variant="primary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.plus} size={13} /> New Inquiry</Btn>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Inquiries</h1>
+          <div className="page-desc">Look up a caller by phone, email or company before logging a new inquiry.</div>
         </div>
-        {lookup.trim() && (
-          <div style={{ fontSize: 11.5, color: 'var(--t4)', marginTop: 6 }}>
-            {filtered.length === 0 ? 'No inquiries match that contact.' : `${filtered.length} matching ${filtered.length === 1 ? 'inquiry' : 'inquiries'}`}
-          </div>
-        )}
+        <div className="page-actions">
+          <RefreshButton cacheKey="leads:inquiries" label="Inquiries" onRefresh={() => setRevision(v => v + 1)} />
+          <ExportMenu data={filtered} filename="inquiries" />
+          <Btn variant="primary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.plus} size={13} /> New inquiry</Btn>
+        </div>
       </div>
 
-      {/* Status cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, padding: '16px 20px', flexShrink: 0, background: 'var(--ws)', borderBottom: '1px solid var(--border-s)' }}>
+      <div className="stat-strip in-page" aria-label="Inquiry counts">
         {[
-          { label: 'Pending Validation', val: INQUIRIES.filter(r => r.status === 'Pending Validation').length, icon: I.warning, color: '#D97706' },
-          { label: 'Approved / Under Review', val: INQUIRIES.filter(r => r.status === 'Under Review').length, icon: I.check, color: '#315EF6' },
-          { label: 'Validation Rejected', val: INQUIRIES.filter(r => r.status === 'Validation Rejected').length, icon: I.x, color: '#DC2626' },
-          { label: 'Quotation Rejected', val: INQUIRIES.filter(r => r.status === 'Quotation Rejected').length, icon: I.x, color: '#EA580C' },
+          { label: 'Pending validation', val: INQUIRIES.filter(r => r.status === 'Pending Validation').length, tone: 'warn', sub: 'with Procurement' },
+          { label: 'Approved', val: INQUIRIES.filter(r => r.status === 'Under Review').length, tone: 'ok', sub: 'ready to quote' },
+          { label: 'Validation rejected', val: INQUIRIES.filter(r => r.status === 'Validation Rejected').length, tone: 'bad', sub: 'returned by Procurement' },
+          { label: 'Quotation rejected', val: INQUIRIES.filter(r => r.status === 'Quotation Rejected').length, tone: 'bad', sub: 'customer said no' },
         ].map(s => (
-          <div key={s.label} className="card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 11 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: `${s.color}15`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Ic n={s.icon} size={15} />
-            </div>
-            <div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--t1)' }}>{s.val}</div>
-              <div style={{ fontSize: 11, color: 'var(--t4)' }}>{s.label}</div>
-            </div>
+          <div key={s.label} className="stat-cell">
+            <div className="stat-label">{s.label}</div>
+            <div className="stat-value">{s.val.toLocaleString()}</div>
+            <div className="stat-sub"><span className={`status ${s.tone}`}>{s.sub}</span></div>
           </div>
         ))}
       </div>
@@ -136,7 +129,7 @@ const InquiryList = ({ role }: { role?: string }) => {
       {/* Tabs */}
       <div className="tabs">
         {tabs.map(t => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>{t}</button>
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>{TAB_LABEL[t] ?? t}</button>
         ))}
       </div>
 
@@ -144,17 +137,20 @@ const InquiryList = ({ role }: { role?: string }) => {
       <div className="toolbar">
         <div className="search-field">
           <Ic n={I.search} size={13} />
-          <input placeholder="Search inquiries…" value={lookup} onChange={e => setLookup(e.target.value)} />
+          <input placeholder="Phone, email, company or ref…" aria-label="Search inquiries" value={lookup} onChange={e => setLookup(e.target.value)} />
         </div>
-        <select className="sel" value={channel} onChange={e => setChannel(e.target.value)}><option value="">All Channels</option><option value="Email">Email</option><option value="Direct">Direct</option></select>
-        <select className="sel" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{pics.map(p => <option key={p} value={p}>{p}</option>)}</select>
-        <div className="toolbar-right">
-          <RefreshButton cacheKey="leads:inquiries" label="Inquiries" onRefresh={() => setRevision(v => v + 1)} />
-          <span className="count-label">{filtered.length} inquiries</span>
-          <ExportMenu data={filtered} filename="inquiries" />
-        </div>
+        <select className="sel" aria-label="Channel" value={channel} onChange={e => setChannel(e.target.value)}><option value="">All channels</option><option value="Email">Email</option><option value="Direct">Direct</option></select>
+        <select className="sel" aria-label="PIC" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{pics.map(p => <option key={p} value={p}>{p}</option>)}</select>
+        {lookup.trim() && (
+          <div className="toolbar-right">
+            <span className="count-label" role="status">
+              {filtered.length === 0 ? 'No inquiries match' : `${filtered.length} ${filtered.length === 1 ? 'match' : 'matches'}`}
+            </span>
+            <Btn variant="ghost" sm onClick={() => setLookup('')}><Ic n={I.x} size={13} /> Clear</Btn>
+          </div>
+        )}
       </div>
-      {actionError && <div style={{ margin: '0 20px 10px', padding: 9, borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12 }}>{actionError}</div>}
+      {actionError && <div role="alert" className="inline-error">{actionError}</div>}
 
       {/* Table */}
       <div className="table-wrap">
@@ -179,10 +175,10 @@ const InquiryList = ({ role }: { role?: string }) => {
             </div>
           </>
         )}
-        <table className="crm">
+        <table className="crm list">
           <thead>
             <tr>
-              <th>Inquiry #</th><th>Date / Time</th><th>Channel</th>
+              <th>Inquiry</th><th>Received</th><th>Channel</th>
               <th 
                 style={{ cursor: 'context-menu' }} 
                 title="Right-click to copy all companies"
@@ -199,8 +195,8 @@ const InquiryList = ({ role }: { role?: string }) => {
                   setContextMenu({ x: e.clientX, y: e.clientY, colField: 'contact', colLabel: 'Contacts' });
                 }}
               >Contact</th>
-              <th>Category</th><th>Size</th><th className="r">Qty</th><th>Needed By</th><th>Entry Path</th><th>Status</th><th>PIC</th>
-              <th className="col-actions">Actions</th>
+              <th>Category</th><th>Size</th><th className="r">Qty</th><th>Needed by</th><th>Entry path</th><th>Status</th><th>PIC</th>
+              <th className="col-actions"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           {INQUIRIES.loading && filtered.length === 0 ? (
@@ -215,7 +211,7 @@ const InquiryList = ({ role }: { role?: string }) => {
                   subtitle={lookup || channel || picFilter || tab !== 'All'
                     ? 'No inquiries match your filters. Try clearing the search or filter tab.'
                     : 'No inquiries have been raised yet.'}
-                  actionLabel="New Inquiry"
+                  actionLabel="New inquiry"
                   onAction={() => setShowNewInquiry(true)}
                 />
               )}
@@ -223,53 +219,41 @@ const InquiryList = ({ role }: { role?: string }) => {
               <tr key={row.ref}>
                 <td><span className="ref-id">{row.ref}</span></td>
                 <td>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)' }}>{row.date}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)', fontFamily: 'var(--mono)' }}>{row.time}</div>
+                  <div className="cell-main">{row.date}</div>
+                  <div className="cell-sub">{row.time}</div>
                 </td>
                 <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}>
-                    <Ic n={( { Phone: I.phone, Email: I.mail, SMS: I.inquiry, RingCentral: I.phone } as Record<string, string>)[String(row.channel)] || I.inquiry} size={12} style={{ color: 'var(--t3)' }} />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Ic n={( { Phone: I.phone, Email: I.mail, SMS: I.inquiry, RingCentral: I.phone } as Record<string, string>)[String(row.channel)] || I.inquiry} size={13} style={{ color: 'var(--t4)' }} />
                     {row.channel}
-                  </div>
-                </td>
-                <td style={{ fontWeight: 600, fontSize: 12.5 }}>{row.company}</td>
-                <td style={{ fontSize: 12.5 }}>{row.contact}</td>
-                <td style={{ fontSize: 12 }}>{row.category}</td>
-                <td className="mono">{row.size}</td>
-                <td className="r mono bold">{row.qty}</td>
-                <td className="mono">{row.neededBy}</td>
-                <td>
-                  <span style={{ fontSize: 11.5, color: row.entryOrigin === 'direct' ? 'var(--purple)' : 'var(--t3)', fontWeight: 600 }}>
-                    {row.entryOrigin === 'direct' ? 'Direct Inquiry' : 'From Warm Lead'}
                   </span>
                 </td>
+                <td className="trunc" title={row.company} style={{ fontWeight: 500, maxWidth: 240 }}>{row.company}</td>
+                <td>{row.contact || <span className="nil">—</span>}</td>
+                <td className="trunc" title={row.category}>{row.category}</td>
+                <td className="mono">{row.size}</td>
+                <td className="r">{row.qty}</td>
+                <td className="mono">{row.neededBy}</td>
+                <td className="muted">{row.entryOrigin === 'direct' ? 'Direct inquiry' : 'From warm lead'}</td>
                 <td><Badge status={row.status as BadgeStatus} /></td>
                 <td><ChipPIC label={row.pic} /></td>
                 <td className="col-actions">
                   <div className="row-actions">
                     <Btn variant="ghost" sm onClick={() => setViewRow(row)}>View</Btn>
                     {['Under Review', 'Quotation Rejected'].includes(row.status) && (
-                      <Btn variant="ghost" sm style={{ color: 'var(--purple)' }} onClick={() => setQuotationInquiryId(row.id)}>→ Quote</Btn>
+                      <Btn variant="ghost" sm onClick={() => setQuotationInquiryId(row.id)}>Quote</Btn>
                     )}
                     {row.status === 'Validation Rejected' && row.hasAlternative && (
-                      <Btn variant="ghost" sm style={{ color: 'var(--green)' }} onClick={() => applyAlternative(row.id)}>Use Alternative</Btn>
+                      <Btn variant="ghost" sm onClick={() => applyAlternative(row.id)}>Use alternative</Btn>
                     )}
                     {!row.sourceWarmLeadId && !row.backfilledWarmLeadId && (
-                      <Btn
-                        variant="ghost"
-                        sm
-                        disabled={addingWarmLeadId === row.id}
-                        style={{ color: 'var(--brand)' }}
-                        onClick={() => addToWarmLeads(row.id)}
-                      >
-                        {addingWarmLeadId === row.id ? 'Adding...' : '+ Warm Lead'}
+                      <Btn variant="ghost" sm disabled={addingWarmLeadId === row.id} onClick={() => addToWarmLeads(row.id)}>
+                        {addingWarmLeadId === row.id ? 'Adding…' : 'To warm lead'}
                       </Btn>
                     )}
-                    {row.backfilledWarmLeadId && (
-                      <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 600 }}>Warm Lead Added</span>
-                    )}
-                    <Btn variant="danger" sm onClick={() => handleDelete(row)} title="Permanently delete this inquiry">
-                      <Ic n={I.removed} size={12} /> Delete
+                    {row.backfilledWarmLeadId && <span className="status ok" style={{ fontSize: 12.5, padding: '0 6px' }}>In warm leads</span>}
+                    <Btn variant="ghost" sm className="icon-danger" title="Permanently delete this inquiry" ariaLabel={`Delete inquiry ${row.ref}`} onClick={() => handleDelete(row)}>
+                      <Ic n={I.removed} size={13} />
                     </Btn>
                   </div>
                 </td>
@@ -287,7 +271,7 @@ const InquiryList = ({ role }: { role?: string }) => {
             { label: 'Company', value: viewRow.company },
             { label: 'Contact', value: viewRow.contact },
             { label: 'Channel', value: viewRow.channel },
-            { label: 'Entry path', value: viewRow.entryOrigin === 'direct' ? 'Direct Inquiry' : 'From Warm Lead' },
+            { label: 'Entry path', value: viewRow.entryOrigin === 'direct' ? 'Direct inquiry' : 'From warm lead' },
             { label: 'Status', value: <Badge status={viewRow.status as BadgeStatus} /> },
             { label: 'Category', value: viewRow.category },
             { label: 'Container size', value: viewRow.size },

@@ -3,10 +3,24 @@ import { Ic, I } from '../ui/icons'
 import { NAV } from '../../app/navigation'
 import type { Screen } from '../../app/types'
 
-const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role }: {
+/** Stack C symbol from brand/logo-kit (small-size cut), in Container Blue. */
+export const LogoSymbol = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
+    <path fill="#315EF6" d="M96 40H212A10 10 0 0 1 222 50V80A10 10 0 0 1 212 90H46V90A50 50 0 0 1 96 40ZM46 108H84A2 2 0 0 1 86 110V146A2 2 0 0 1 84 148H46ZM46 166H212A10 10 0 0 1 222 176V206A10 10 0 0 1 212 216H96A50 50 0 0 1 46 166Z" />
+  </svg>
+)
+
+const ROLE_WORKSPACE: Record<string, string> = {
+  admin: 'Admin workspace',
+  sales_manager: 'Sales workspace',
+  procurement: 'Procurement workspace',
+  operations: 'Operations workspace',
+}
+
+const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role, floating }: {
   active: Screen; onNav: (s: Screen) => void; expanded: boolean;
   pinned: boolean; onTogglePin: () => void;
-  role?: string;
+  role?: string; floating?: boolean;
 }) => {
   // Administration (User Management) and individual items with a `roles` allowlist (e.g.
   // Inquiry Validation, Procurement-only) are access-controlled; everything else is visible
@@ -18,25 +32,19 @@ const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role }: {
     .filter(group => group.items.length > 0)
 
   return (
-    <aside className={`sidebar${expanded ? ' expanded' : ''}`}>
-      {/* Logo */}
+    <aside className={`sidebar${expanded ? ' expanded' : ''}${floating ? ' floating' : ''}`} aria-label="Main navigation">
       <div className="sb-logo">
-        <div className="sb-logo-icon">
-          <Ic n={I.container} size={17} style={{ color: 'white' }} />
-        </div>
-        {expanded && (
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: 'white', letterSpacing: '-0.02em', lineHeight: 1.2 }}>ContainerCRM</div>
-            <div style={{ fontSize: 10, color: 'var(--sb-text)', fontWeight: 500 }}>Enterprise</div>
-          </div>
-        )}
+        <span className="sb-logo-icon"><LogoSymbol /></span>
+        <span className="sb-logo-text">
+          <b>Container CRM</b>
+          <small>{ROLE_WORKSPACE[role ?? ''] ?? 'Workspace'}</small>
+        </span>
       </div>
 
-      {/* Nav */}
       <nav className="sb-nav">
         {visibleGroups.map(group => (
           <div key={group.label}>
-            <div className="sb-group-label">{group.label}</div>
+            <div className="sb-group-label">{group.label === 'Administration' ? 'Admin' : group.label}</div>
             {group.items.map(item => (
               <button
                 type="button"
@@ -44,13 +52,10 @@ const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role }: {
                 className={`sb-item${active === item.id ? ' active' : ''}`}
                 onClick={() => onNav(item.id)}
                 data-tooltip={item.label}
-                title={expanded ? undefined : item.label}
                 aria-current={active === item.id ? 'page' : undefined}
-                aria-label={item.label}
+                aria-label={expanded ? undefined : item.label}
               >
-                <div className="sb-icon-wrap">
-                  <Ic n={item.icon} size={16} style={{ color: active === item.id ? 'white' : 'var(--sb-icon)' }} />
-                </div>
+                <span className="sb-icon-wrap"><Ic n={item.icon} size={16} /></span>
                 <span className="sb-item-label">{item.label}</span>
               </button>
             ))}
@@ -58,26 +63,21 @@ const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role }: {
         ))}
       </nav>
 
-      {/* Bottom */}
       <div className="sb-bottom">
         <button
           type="button"
           className="sb-item"
-          data-tooltip={pinned ? 'Collapse Sidebar' : 'Pin Sidebar Open'}
-          title={pinned ? 'Collapse Sidebar' : 'Pin Sidebar Open'}
-          aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar open'}
+          data-tooltip={pinned ? 'Collapse sidebar' : 'Keep sidebar open'}
+          aria-label={pinned ? 'Collapse sidebar' : 'Keep sidebar open'}
           aria-pressed={pinned}
           onClick={onTogglePin}
         >
-          <div className="sb-icon-wrap">
-            <Ic n={pinned ? I.chevLeft : I.chevRight} size={16} style={{ color: 'var(--sb-icon)' }} />
-          </div>
-          <span className="sb-item-label">{pinned ? 'Collapse' : 'Pin Open'}</span>
+          <span className="sb-icon-wrap"><Ic n={pinned ? I.chevLeft : I.chevRight} size={16} /></span>
+          <span className="sb-item-label">{pinned ? 'Collapse' : 'Keep open'}</span>
         </button>
       </div>
     </aside>
   )
 }
-
 
 export default Sidebar

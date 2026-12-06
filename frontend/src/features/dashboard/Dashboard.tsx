@@ -10,64 +10,18 @@ import { useContracts } from '../../hooks/useContracts'
 import { downloadPdfDocument } from '../../lib/exporters'
 import type { Screen, ProfitChartPoint, ChartSlice, PicPerformanceRow, LossReasonRow } from '../../app/types'
 
-const INQUIRY_STATUS_COLORS: Record<string, string> = {
-  'Pending Validation': '#D97706',   // Amber
-  'Under Review': '#315EF6',         // Brand Blue
-  'Validation Rejected': '#DC2626',  // Red
-  'Quotation Created': '#7C3AED',    // Purple
-  'Quotation Rejected': '#EA580C',   // Deep Orange
-  'Converted to Sale': '#059669',    // Emerald Green
-  'New': '#2563EB',                  // Royal Blue
-  'Contacted': '#0D9488',            // Teal
-  'Quoting': '#8B5CF6',              // Indigo
-  'Lost': '#94A3B8',                 // Slate
-  'Removed': '#64748B',              // Gray
+// Inquiry statuses use the shared status tones (dot + text elsewhere in the app);
+// everything that isn't a warning, a failure or a win stays ink.
+const INQUIRY_TONE: Record<string, string> = {
+  'Pending Validation': 'var(--amber-dot)',
+  'Under Review': 'var(--amber-dot)',
+  'Validation Rejected': 'var(--red-dot)',
+  'Quotation Rejected': 'var(--red-dot)',
+  'Converted to Sale': 'var(--green-dot)',
+  'Removed': 'var(--t4)',
+  'Lost': 'var(--t4)',
 }
-
-const CATEGORY_PALETTE: Record<string, string> = {
-  '20ft': '#315EF6',     // Blue
-  '40ft': '#0D9488',     // Teal
-  '40HC': '#7C3AED',     // Purple
-  '40ft HC': '#7C3AED',  // Purple
-  '10ft': '#EA580C',     // Orange
-  '45ft': '#D97706',     // Amber
-  'Dry Van': '#059669',  // Emerald
-  'Reefer': '#0284C7',   // Sky Blue
-  'Specialized': '#EC4899', // Pink
-  'Others': '#8B5CF6',   // Violet
-  'Unknown': '#6366F1',  // Indigo
-}
-
-const VIBRANT_PALETTE = [
-  '#315EF6', // Brand Blue
-  '#0D9488', // Teal
-  '#7C3AED', // Purple
-  '#D97706', // Amber
-  '#059669', // Emerald
-  '#EA580C', // Orange
-  '#EC4899', // Pink
-  '#0284C7', // Sky Blue
-  '#8B5CF6', // Violet
-  '#10B981', // Mint Green
-]
-
-const isDullColor = (color?: string) => {
-  if (!color) return true
-  const c = color.toLowerCase().trim()
-  return ['#6b7280', '#9ca3af', '#4b5563', '#64748b', '#888', '#888888', '#999', '#777', 'gray', 'grey'].includes(c)
-}
-
-const getInquirySliceColor = (name: string, index: number, originalColor?: string) => {
-  if (INQUIRY_STATUS_COLORS[name]) return INQUIRY_STATUS_COLORS[name]
-  if (originalColor && !isDullColor(originalColor)) return originalColor
-  return VIBRANT_PALETTE[index % VIBRANT_PALETTE.length]
-}
-
-const getCategorySliceColor = (name: string, index: number, originalColor?: string) => {
-  if (CATEGORY_PALETTE[name]) return CATEGORY_PALETTE[name]
-  if (originalColor && !isDullColor(originalColor)) return originalColor
-  return VIBRANT_PALETTE[index % VIBRANT_PALETTE.length]
-}
+const inquiryTone = (name: string) => INQUIRY_TONE[name] ?? 'var(--brand)'
 
 const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; session?: any; role?: string }) => {
   const [userRole, setUserRole] = useState<string | undefined>(role)
@@ -85,7 +39,6 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   const isAdmin = userRole === 'admin'
 
   const [dateRange, setDateRange] = useState('This month')
-  const [showDateMenu, setShowDateMenu] = useState(false)
   const RANGE_PARAM: Record<string, DashboardRange> = {
     'This month': 'month',
     'This quarter': 'quarter',
@@ -126,47 +79,8 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
     return { contract: c.ref, co: c.co, days: diff > 0 ? diff : 1, qty: c.qty, size: c.size };
   });
   const [chartMetric, setChartMetric] = useState<'profit' | 'revenue' | 'cost'>('profit')
-  const chartColor = chartMetric === 'profit' ? '#315EF6' : chartMetric === 'revenue' ? '#059669' : '#6B7280'
 
-  const hour = new Date().getHours()
-  const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  const userName = session?.user?.user_metadata?.full_name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'User'
-
-  const rangePrefixMap: Record<string, string> = {
-    'This month': 'Monthly',
-    'This quarter': 'Quarterly',
-    'This year': 'Annual',
-    'All time': 'All Time'
-  }
-  const prefix = rangePrefixMap[dateRange] || 'Monthly'
-
-  return (
-    <div className="page-scroll">
-      {/* Greeting */}
-      <div className="greeting-bar">
-        <div>
-          <p className="greeting-title">{timeGreeting}, {userName}!</p>
-          <p className="greeting-sub">Here's what's happening across {isAdmin ? "the team's" : 'your'} sales pipeline {dateRange.toLowerCase()}.</p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
-          <div className="date-range" onClick={() => setShowDateMenu(!showDateMenu)}>
-            <Ic n={I.calendar} size={13} />
-            <span>{dateRange}</span>
-            <Ic n={I.chevDown} size={12} />
-          </div>
-          {showDateMenu && (
-            <>
-              <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowDateMenu(false)} />
-              <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, width: 160, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 8, padding: 4, zIndex: 100, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-                {['This month', 'This quarter', 'This year', 'All time'].map(opt => (
-                  <div key={opt} onClick={() => { setDateRange(opt); setShowDateMenu(false); }} style={{ padding: '8px 12px', borderRadius: 4, cursor: 'pointer', background: dateRange === opt ? 'var(--s2)' : 'transparent', color: dateRange === opt ? 'var(--brand)' : 'var(--t2)', fontSize: 13, fontWeight: 500 }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = dateRange === opt ? 'var(--s2)' : 'transparent'}>
-                    {opt}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <Btn variant="ghost" sm onClick={() => void downloadPdfDocument({
+  const exportPdf = () => void downloadPdfDocument({
             title: isAdmin ? 'EXECUTIVE OVERVIEW REPORT' : 'PERSONAL PERFORMANCE REPORT',
             scope: `Container CRM | ${dateRange}`,
             filename: isAdmin ? 'executive-overview' : 'personal-performance',
@@ -202,314 +116,265 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
               }] : []),
               { title: 'Inquiry Status', rows: inquiryStatusData.map(d => ({ Status: d.name, Count: d.value })) },
             ],
-          })}><Ic n={I.export} size={13} /> Export PDF</Btn>
+          })
+
+  const scopeWord = isAdmin ? 'Team' : 'Your'
+  // Whole dollars on the overview; record screens keep cents.
+  const usd = (v: number | null | undefined) => '$' + Math.round(Number(v) || 0).toLocaleString()
+  const pipeline = [
+    { label: 'Prospects', count: funnel.prospects || 0, note: 'open now', rate: undefined as number | null | undefined, from: '', screen: 'prospects' as Screen },
+    { label: 'Warm leads', count: funnel.warm_leads || 0, note: 'open now', rate: conv.prospect_to_warm_lead?.rate, from: 'prospects', screen: 'warm-leads' as Screen },
+    { label: 'Inquiries', count: funnel.inquiries || 0, note: 'open now', rate: conv.warm_lead_to_inquiry?.rate, from: 'warm leads', screen: 'inquiries' as Screen },
+    { label: 'Quotations', count: funnel.quotations || 0, note: 'open now', rate: conv.inquiry_to_quotation?.rate, from: 'inquiries', screen: 'quotations' as Screen },
+    { label: 'Sales', count: funnel.sales || 0, note: `won ${dateRange.toLowerCase()}`, rate: conv.quotation_to_sale?.rate, from: 'quotations', screen: 'sales-tracker' as Screen },
+  ]
+  const outreach = [
+    { label: 'Emails', done: analytics?.outreach?.emails || 0, target: (Number(analytics?.targets?.daily_email_target) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22) },
+    { label: 'Calls', done: analytics?.outreach?.calls || 0, target: (Number(analytics?.targets?.daily_call_target_preferred) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22) },
+    { label: 'Texts / SMS', done: analytics?.outreach?.texts || 0, target: (Number(analytics?.targets?.daily_text_target) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22) },
+  ]
+  const inquiryTotal = inquiryStatusData.reduce((n, d) => n + (Number(d.value) || 0), 0)
+  const picMaxProfit = Math.max(1, ...PIC_DATA.map(p => p.profit || 0))
+
+  return (
+    <div className="page-scroll">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Overview</h1>
+          <div className="page-desc">{scopeWord} pipeline and results, {dateRange.toLowerCase()}.</div>
+        </div>
+        <div className="page-actions">
+          <div className="segmented" role="group" aria-label="Period">
+            {['This month', 'This quarter', 'This year', 'All time'].map(opt => (
+              <button key={opt} type="button" aria-pressed={dateRange === opt} onClick={() => setDateRange(opt)}>{opt === 'All time' ? 'All time' : opt.replace('This ', '').replace(/^./, c => c.toUpperCase())}</button>
+            ))}
+          </div>
+          <Btn variant="secondary" sm onClick={exportPdf}><Ic n={I.export} size={13} /> Export PDF</Btn>
         </div>
       </div>
 
-      <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-        {/* ── Row 1: KPIs + Chart ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr 1fr 2fr', gap: 12, alignItems: 'stretch' }}>
-          {/* Featured KPI */}
-          <div className="kpi-featured" style={{ background: 'linear-gradient(145deg, #2D4FE0 0%, #4C6FFF 100%)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <span style={{ fontSize: 12, opacity: 0.8, fontWeight: 500 }}>{isAdmin ? `${prefix} Gross Profit` : `Your ${prefix} Gross Profit`}</span>
+      <div className="page-content dash">
+        {/* Results for the period. The target is monthly, so its bar only shows on the month view. */}
+        <div className="stat-strip" aria-label={`${scopeWord} results, ${dateRange.toLowerCase()}`}>
+          <div>
+            <div className="stat-label">Gross profit</div>
+            <div className="stat-value">{usd(m.total_gross_profit)} {changeTrend(changes?.total_gross_profit)}</div>
+            <div className="stat-sub">
+              {range !== 'month'
+                ? compareLabel
+                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set'}
             </div>
-            <div>
-              <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1, marginBottom: 6 }}>${m.total_gross_profit?.toLocaleString() || 0}</div>
-              {changeTrend(changes?.total_gross_profit, { white: true })}
-              {/* The target is monthly, so it is only meaningful against the month view. */}
-              <div style={{ fontSize: 11, opacity: 0.65, marginTop: 6 }}>
-                {range !== 'month'
-                  ? compareLabel
-                  : monthlyProfitTarget > 0 ? `Target: $${monthlyProfitTarget.toLocaleString()} · ${profitTargetPct}%` : 'No monthly target configured'}
+            {range === 'month' && monthlyProfitTarget > 0 && (
+              <div className="prog sm" style={{ marginTop: 8 }} role="progressbar" aria-label="Progress to monthly target" aria-valuenow={profitTargetPct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="prog-fill" style={{ width: `${Math.min(100, profitTargetPct)}%`, background: 'var(--brand)' }} />
               </div>
-              {range === 'month' && (
-                <div style={{ marginTop: 10, height: 5, background: 'rgba(255,255,255,0.2)', borderRadius: 99, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${Math.min(100, profitTargetPct)}%`, background: 'rgba(255,255,255,0.8)', borderRadius: 99 }} />
-                </div>
-              )}
-            </div>
+            )}
           </div>
-
-          {/* Secondary KPIs stacked */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="kpi-card" style={{ flex: 1 }}>
-              <div className="kpi-label">{isAdmin ? `${prefix} Revenue` : `Your ${prefix} Revenue`}</div>
-              <div className="kpi-value" style={{ fontSize: 22 }}>${m.total_revenue?.toLocaleString() || 0}</div>
-              {changeTrend(changes?.total_revenue)}
-              <div className="kpi-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
-            </div>
-            <div className="kpi-card" style={{ flex: 1 }}>
-              <div className="kpi-label">{isAdmin ? 'Units Sold' : 'Your Units Sold'}</div>
-              <div className="kpi-value" style={{ fontSize: 22 }}>{m.total_units || 0}</div>
-              {changeTrend(changes?.total_units)}
-              <div className="kpi-sub">containers {dateRange.toLowerCase()}</div>
-            </div>
+          <div>
+            <div className="stat-label">Revenue</div>
+            <div className="stat-value">{usd(m.total_revenue)} {changeTrend(changes?.total_revenue)}</div>
+            <div className="stat-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="kpi-card" style={{ flex: 1 }}>
-              <div className="kpi-label">{isAdmin ? 'Active Clients' : 'Your Active Clients'}</div>
-              <div className="kpi-value" style={{ fontSize: 22 }}>{m.active_clients || 0}</div>
-              {changeTrend(changes?.active_clients)}
-              <div className="kpi-sub">companies that bought {dateRange.toLowerCase()}</div>
-            </div>
-            <div className="kpi-card" style={{ flex: 1 }}>
-              <div className="kpi-label">{isAdmin ? `${prefix} Profit Margin` : `Your ${prefix} Profit Margin`}</div>
-              <div className="kpi-value" style={{ fontSize: 22 }}>{m.profit_margin?.toFixed(1) || 0}%</div>
-              {changeTrend(changes?.profit_margin, { points: true })}
-              <div className="kpi-sub">{range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`}</div>
-            </div>
+          <div>
+            <div className="stat-label">Units sold</div>
+            <div className="stat-value">{(m.total_units || 0).toLocaleString()} {changeTrend(changes?.total_units)}</div>
+            <div className="stat-sub">containers {dateRange.toLowerCase()}</div>
           </div>
+          <div>
+            <div className="stat-label">Active clients</div>
+            <div className="stat-value">{(m.active_clients || 0).toLocaleString()} {changeTrend(changes?.active_clients)}</div>
+            <div className="stat-sub">companies that bought {dateRange.toLowerCase()}</div>
+          </div>
+          <div>
+            <div className="stat-label">Profit margin</div>
+            <div className="stat-value">{m.profit_margin?.toFixed(1) || 0}% {changeTrend(changes?.profit_margin, { points: true })}</div>
+            <div className="stat-sub">{range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`}</div>
+          </div>
+        </div>
 
-          {/* Main chart */}
-          <div className="chart-card">
+        <div className="dash-row dash-row-2-1">
+          <section className="chart-card" aria-labelledby="dash-trend">
             <div className="chart-header">
               <div>
-                <div className="chart-title">{isAdmin ? 'Gross Profit Performance' : 'Your Gross Profit Performance'}</div>
-                <div className="chart-sub">{prefix} trend — {isAdmin ? 'all PICs combined' : 'your performance'}</div>
+                <h2 className="chart-title" id="dash-trend">{chartMetric === 'profit' ? 'Gross profit' : chartMetric === 'revenue' ? 'Revenue' : 'Cost'} by month</h2>
+                <div className="chart-sub">{isAdmin ? 'All PICs combined' : 'Your sales'}</div>
               </div>
-              <div style={{ display: 'flex', gap: 4 }}>
-                {(['profit', 'revenue', 'cost'] as const).map(m => (
-                  <button
-                    key={m}
-                    onClick={() => setChartMetric(m)}
-                    className={`btn btn-xs${chartMetric === m ? ' btn-primary' : ' btn-ghost'}`}
-                    style={{ textTransform: 'capitalize' }}
-                  >{m}</button>
+              <div className="segmented" role="group" aria-label="Chart metric">
+                {(['profit', 'revenue', 'cost'] as const).map(k => (
+                  <button key={k} type="button" aria-pressed={chartMetric === k} onClick={() => setChartMetric(k)} style={{ textTransform: 'capitalize' }}>{k}</button>
                 ))}
               </div>
             </div>
-            <ResponsiveContainer width="100%" height={160}>
-              <BarChart data={profitChartData} barCategoryGap="28%">
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-s)" vertical={false} />
-                <XAxis dataKey="m" tick={{ fontSize: 11, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={40} />
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={profitChartData} barCategoryGap="32%">
+                <CartesianGrid stroke="var(--border-s)" vertical={false} />
+                <XAxis dataKey="m" tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={44} />
                 <Tooltip
-                  contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12 }}
+                  cursor={{ fill: 'var(--s3)' }}
+                  contentStyle={{ background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 13, color: 'var(--t1)' }}
                   formatter={(v: any) => [`$${Number(v).toLocaleString()}`, chartMetric]}
                 />
-                <Bar dataKey={chartMetric} fill={chartColor} radius={[4, 4, 0, 0]} />
+                <Bar dataKey={chartMetric} fill={chartMetric === 'cost' ? 'var(--t4)' : 'var(--brand)'} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </section>
+
+          <section className="chart-card" aria-labelledby="dash-outreach">
+            <div className="chart-header">
+              <div>
+                <h2 className="chart-title" id="dash-outreach">Outreach this month</h2>
+                <div className="chart-sub">Logged in Daily log, against the monthly target</div>
+              </div>
+              <Btn variant="ghost" sm onClick={() => onNav('daily-tasks')}>Daily log</Btn>
+            </div>
+            {outreach.map(o => (
+              <div key={o.label} className="meter">
+                <div className="meter-head">
+                  <span>{o.label}</span>
+                  <span className="meter-num"><b>{o.done.toLocaleString()}</b> / {o.target > 0 ? o.target.toLocaleString() : 'no target'}</span>
+                </div>
+                <Prog pct={o.target > 0 ? (o.done / o.target) * 100 : 0} color="var(--t1)" />
+              </div>
+            ))}
+          </section>
         </div>
 
-        {/* ── Row 2: Pipeline ── */}
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '14px 20px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>Sales Pipeline</span>
-            <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>Click a stage to navigate</span>
+        <section className="chart-card flush" aria-labelledby="dash-pipeline">
+          <div className="card-head">
+            <div>
+              <h2 className="chart-title" id="dash-pipeline">Pipeline</h2>
+              <div className="chart-sub">Open records at each stage. Select a stage to open it.</div>
+            </div>
           </div>
-          <div className="pipeline-row">
-            {[
-              { label: 'Prospects', count: funnel.prospects || 0, note: 'open now', rate: undefined, from: '', screen: 'prospects' as Screen, color: '#315EF6' },
-              { label: 'Warm Leads', count: funnel.warm_leads || 0, note: 'open now', rate: conv.prospect_to_warm_lead?.rate, from: 'prospects', screen: 'warm-leads' as Screen, color: '#7C3AED' },
-              { label: 'Inquiries', count: funnel.inquiries || 0, note: 'open now', rate: conv.warm_lead_to_inquiry?.rate, from: 'warm leads', screen: 'inquiries' as Screen, color: '#D97706' },
-              { label: 'Quotations', count: funnel.quotations || 0, note: 'open now', rate: conv.inquiry_to_quotation?.rate, from: 'inquiries', screen: 'quotations' as Screen, color: '#EA580C' },
-              { label: 'Sales', count: funnel.sales || 0, note: `won ${dateRange.toLowerCase()}`, rate: conv.quotation_to_sale?.rate, from: 'quotations', screen: 'sales-tracker' as Screen, color: '#059669' },
-            ].map((s, i) => (
-              <div key={s.label} className="pipeline-stage" onClick={() => onNav(s.screen)}>
+          <div className="pipe-strip">
+            {pipeline.map((s, i) => (
+              <button key={s.label} type="button" className="pipe-stage" onClick={() => onNav(s.screen)}>
+                <span className="stat-label">{s.label}</span>
+                <span className="stat-value">{s.count.toLocaleString()}</span>
+                <span className="stat-sub">{s.note}</span>
                 {i > 0 && (
-                  <div className="ps-arrow" style={{ color: 'var(--border)' }}>›</div>
-                )}
-                <div style={{ minWidth: 36, height: 36, padding: '0 8px', borderRadius: 10, background: `${s.color}18`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 15, fontWeight: 800 }}>{s.count.toLocaleString()}</div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)', marginBottom: 2 }}>{s.label}</div>
-                <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 4 }}>{s.note}</div>
-                {i > 0 && (
-                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>
+                  <span className="pipe-rate">
                     {s.rate === null || s.rate === undefined
                       ? `No new ${s.from} ${dateRange.toLowerCase()}`
-                      : `${Math.round(s.rate)}% of new ${s.from} advanced`}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          <div style={{ padding: '8px 20px 12px', fontSize: 11, color: 'var(--t4)', borderTop: '1px solid var(--border-s)' }}>
-            Conversion: of the records that entered each stage {dateRange.toLowerCase()}, the share that has moved on to the next. Manually recorded sales skip the quotation step, so they don't count toward Quotations → Sales.
-          </div>
-        </div>
-
-        {/* ── Row 3: Outreach + Donut charts ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-          {/* Outreach progress */}
-          <div className="chart-card">
-            <div className="chart-title">Outreach Progress — This Month</div>
-            <div className="chart-sub">Recorded on Daily Tasks, vs monthly target</div>
-            {[
-              { label: 'Emails', done: analytics?.outreach?.emails || 0, target: (Number(analytics?.targets?.daily_email_target) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22), color: '#315EF6' },
-              { label: 'Calls', done: analytics?.outreach?.calls || 0, target: (Number(analytics?.targets?.daily_call_target_preferred) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22), color: '#0D9488' },
-              { label: 'Texts / SMS', done: analytics?.outreach?.texts || 0, target: (Number(analytics?.targets?.daily_text_target) || 0) * (Number(analytics?.targets?.working_days_per_month) || 22), color: '#7C3AED' },
-            ].map(o => (
-              <div key={o.label} style={{ marginBottom: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--t2)' }}>{o.label}</span>
-                  <span style={{ fontSize: 12, color: 'var(--t3)', fontFamily: 'var(--mono)' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--t1)' }}>{o.done}</span> / {o.target > 0 ? o.target : '—'}
+                      : `${Math.round(s.rate)}% of new ${s.from} moved on`}
                   </span>
-                </div>
-                <Prog pct={o.target > 0 ? (o.done / o.target) * 100 : 0} color={o.color} tall />
-              </div>
+                )}
+              </button>
             ))}
           </div>
+          <p className="card-foot">
+            Conversion counts the records that entered each stage {dateRange.toLowerCase()} and the share that has moved to the next. Sales entered by hand skip the quotation step, so they don't count toward Quotations → Sales.
+          </p>
+        </section>
 
-          {/* Inquiry status donut */}
-          <div className="chart-card">
-            <div className="chart-title">Inquiry Status</div>
-            <div className="chart-sub">{isAdmin ? 'All inquiries by status' : 'Your inquiries by status'}</div>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <ResponsiveContainer width={110} height={110}>
-                <PieChart>
-                  <Pie data={inquiryStatusData} cx="50%" cy="50%" innerRadius={30} outerRadius={52} dataKey="value" paddingAngle={2}>
-                    {inquiryStatusData.map((e, i) => (
-                      <Cell key={i} fill={getInquirySliceColor(e.name, i, e.color)} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div style={{ flex: 1 }}>
-                {inquiryStatusData.map((d, i) => {
-                  const sliceColor = getInquirySliceColor(d.name, i, d.color);
-                  return (
-                    <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
-                      <div style={{ width: 7, height: 7, borderRadius: 2, background: sliceColor, flexShrink: 0 }} />
-                      <span style={{ fontSize: 11.5, flex: 1, color: 'var(--t2)' }}>{d.name}</span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)' }}>{d.value}</span>
-                    </div>
-                  );
-                })}
+        <div className="dash-row dash-row-3">
+          <section className="chart-card" aria-labelledby="dash-inq">
+            <h2 className="chart-title" id="dash-inq">Inquiries by status</h2>
+            <div className="chart-sub">{isAdmin ? 'All inquiries' : 'Your inquiries'} · {inquiryTotal.toLocaleString()} total</div>
+            {inquiryStatusData.length === 0 && <div className="empty-line">No inquiries yet</div>}
+            {inquiryStatusData.map(d => (
+              <div key={d.name} className="bar-row">
+                <span className="bar-label"><span className="dot" style={{ background: inquiryTone(d.name) }} />{d.name}</span>
+                <span className="bar-num">{d.value}</span>
+                <span className="bar-track"><span style={{ width: `${inquiryTotal ? (Number(d.value) / inquiryTotal) * 100 : 0}%`, background: inquiryTone(d.name) }} /></span>
               </div>
-            </div>
-          </div>
+            ))}
+          </section>
 
-          {/* Category donut */}
-          <div className="chart-card">
-            <div className="chart-title">Sales by Container Category</div>
-            <div className="chart-sub">{dateRange} · units</div>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <ResponsiveContainer width={110} height={110}>
-                <PieChart>
-                  <Pie data={categoryData} cx="50%" cy="50%" innerRadius={30} outerRadius={52} dataKey="value" paddingAngle={2}>
-                    {categoryData.map((e, i) => (
-                      <Cell key={i} fill={getCategorySliceColor(e.name, i, e.color)} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div style={{ flex: 1 }}>
-                {categoryData.length === 0 && (
-                  <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>No sales {dateRange.toLowerCase()}</div>
-                )}
-                {categoryData.map((d, i) => {
-                  const sliceColor = getCategorySliceColor(d.name, i, d.color);
-                  const share = categoryUnits > 0 ? Math.round((d.value / categoryUnits) * 100) : 0;
-                  return (
-                    <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }} title={`${d.value} units`}>
-                      <div style={{ width: 7, height: 7, borderRadius: 2, background: sliceColor, flexShrink: 0 }} />
-                      <span style={{ fontSize: 11.5, flex: 1, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>{d.value}</span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)', minWidth: 32, textAlign: 'right' }}>{share}%</span>
-                    </div>
-                  );
-                })}
+          <section className="chart-card" aria-labelledby="dash-cat">
+            <h2 className="chart-title" id="dash-cat">Units sold by category</h2>
+            <div className="chart-sub">{dateRange} · {categoryUnits.toLocaleString()} units</div>
+            {categoryData.length === 0 && <div className="empty-line">No sales {dateRange.toLowerCase()}</div>}
+            {categoryData.map(d => {
+              const share = categoryUnits > 0 ? Math.round((Number(d.value) / categoryUnits) * 100) : 0
+              return (
+                <div key={d.name} className="bar-row" title={`${d.value} units`}>
+                  <span className="bar-label">{d.name}</span>
+                  <span className="bar-num">{d.value} <span className="muted">· {share}%</span></span>
+                  <span className="bar-track"><span style={{ width: `${share}%`, background: 'var(--brand)' }} /></span>
+                </div>
+              )
+            })}
+          </section>
+
+          <section className="chart-card flush" aria-labelledby="dash-overdue">
+            <div className="card-head">
+              <div>
+                <h2 className="chart-title" id="dash-overdue">Overdue pickups</h2>
+                <div className="chart-sub">{OVERDUE_PICKUPS.length > 0 ? `${OVERDUE_PICKUPS.length} contracts, ${OVERDUE_PICKUPS.reduce((acc, curr) => acc + curr.qty, 0)} containers waiting` : 'Nothing overdue'}</div>
               </div>
+              <Btn variant="ghost" sm onClick={() => onNav('pickups')}>Pickups</Btn>
             </div>
-          </div>
+            {OVERDUE_PICKUPS.length === 0 && <div className="empty-line" style={{ padding: '0 18px 18px' }}><span className="status ok">All pickups are on schedule</span></div>}
+            {OVERDUE_PICKUPS.map(r => (
+              <div key={r.contract} className="list-row">
+                <div style={{ minWidth: 0 }}>
+                  <div className="list-title truncate">{r.co}</div>
+                  <div className="list-sub">{r.contract} · {r.qty}× {r.size}</div>
+                </div>
+                <span className="status bad">{r.days} {r.days === 1 ? 'day' : 'days'} late</span>
+              </div>
+            ))}
+          </section>
         </div>
 
-        {/* ── Row 4: Best Clients + PIC + Overdue ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: isAdmin ? '1.6fr 1fr 1fr' : '1.3fr 1fr', gap: 12 }}>
-          {/* Best Clients */}
-          <div className="chart-card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={`dash-row ${isAdmin ? 'dash-row-2-1' : 'dash-row-1'}`}>
+          <section className="chart-card flush" aria-labelledby="dash-best">
+            <div className="card-head">
               <div>
-                <div className="chart-title">{isAdmin ? 'Best Clients by Quantity' : 'Your Top Clients by Quantity'}</div>
-                <div className="chart-sub" style={{ marginBottom: 0 }}>Top 5 {dateRange.toLowerCase()} · units</div>
+                <h2 className="chart-title" id="dash-best">{isAdmin ? 'Best clients' : 'Your best clients'}</h2>
+                <div className="chart-sub">Top 5 by units, {dateRange.toLowerCase()}</div>
               </div>
-              <Btn variant="ghost" sm onClick={() => onNav('best-clients')}>View All →</Btn>
+              <Btn variant="ghost" sm onClick={() => onNav('best-clients')}>All clients</Btn>
             </div>
-            <table className="crm" style={{ width: '100%' }}>
-              <thead><tr><th>#</th><th>Company</th><th className="r">Units</th><th className="r">Profit</th></tr></thead>
+            <table className="crm">
+              <thead><tr><th style={{ width: 48 }}>Rank</th><th>Company</th><th className="r">Units</th><th className="r">Profit</th></tr></thead>
               <tbody>
                 {topCustomers.length === 0 && (
-                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--t4)', fontSize: 12, padding: 18 }}>No sales {dateRange.toLowerCase()}</td></tr>
+                  <tr><td colSpan={4} className="empty-line" style={{ textAlign: 'center', padding: 18 }}>No sales {dateRange.toLowerCase()}</td></tr>
                 )}
                 {topCustomers.map((row, idx) => (
                   <tr key={row.id}>
-                    <td style={{ width: 36 }}>
-                      <RankBadge index={idx} />
-                    </td>
-                    <td style={{ fontWeight: 600, fontSize: 12.5 }}>{row.co}</td>
-                    <td className="r mono" style={{ fontWeight: 700 }}>{row.units}</td>
-                    <td className="r profit-cell">${row.profit.toLocaleString()}</td>
+                    <td><RankBadge index={idx} /></td>
+                    <td style={{ fontWeight: 500, color: 'var(--t1)' }}>{row.co}</td>
+                    <td className="r">{row.units.toLocaleString()}</td>
+                    <td className="r profit-cell">{usd(row.profit)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
 
-          {/* PIC Performance (Admin only) */}
           {isAdmin && (
-            <div className="chart-card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 18px 10px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className="chart-title">PIC Performance</div>
-                <Btn variant="ghost" sm onClick={() => onNav('pic-performance')}>View All →</Btn>
-              </div>
-              <div style={{ padding: '10px 18px 14px' }}>
-                {PIC_DATA.map((p, i) => (
-                  <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: i < PIC_DATA.length - 1 ? 12 : 0 }}>
-                    <div className="avatar" style={{ width: 30, height: 30, borderRadius: 8, fontSize: 10, background: ['#315EF620','#7C3AED20','#0D948820','#D9770620'][i], color: ['#315EF6','#7C3AED','#0D9488','#D97706'][i] }}>{p.initials}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)' }}>{p.name.split(' ')[0]}</span>
-                        <span className="profit-cell" style={{ fontSize: 12 }}>${p.profit.toLocaleString()}</span>
-                      </div>
-                      <Prog pct={(p.sales / 10) * 100} color={['#315EF6','#7C3AED','#0D9488','#D97706'][i]} />
-                      <div style={{ fontSize: 10.5, color: 'var(--t4)', marginTop: 3 }}>{p.sales} sales · {p.units} units</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Overdue Pickups */}
-          <div className="chart-card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '14px 18px 10px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Ic n={I.warning} size={13} style={{ color: OVERDUE_PICKUPS.length > 0 ? 'var(--red)' : 'var(--t4)' }} />
-                  Overdue Pickups
+            <section className="chart-card flush" aria-labelledby="dash-pic">
+              <div className="card-head">
+                <div>
+                  <h2 className="chart-title" id="dash-pic">PIC performance</h2>
+                  <div className="chart-sub">Gross profit {dateRange.toLowerCase()}</div>
                 </div>
-                <div className="chart-sub" style={{ marginBottom: 0 }}>{OVERDUE_PICKUPS.length > 0 ? 'Requires immediate action' : 'All clear'}</div>
+                <Btn variant="ghost" sm onClick={() => onNav('pic-performance')}>Details</Btn>
               </div>
-              <Btn variant="ghost" sm onClick={() => onNav('pickups')}>View All →</Btn>
-            </div>
-            <div style={{ padding: '12px 18px' }}>
-              {OVERDUE_PICKUPS.map(r => (
-                <div key={r.contract} style={{ padding: '10px 0', borderBottom: '1px solid var(--border-s)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--t1)' }}>{r.co}</span>
-                    <span className="badge b-red" style={{ fontSize: 10.5 }}>{r.days} days overdue</span>
+              {PIC_DATA.length === 0 && <div className="empty-line" style={{ padding: '0 18px 18px' }}>No sales {dateRange.toLowerCase()}</div>}
+              {PIC_DATA.map(p => (
+                <div key={p.name} className="list-row">
+                  <span className="avatar" aria-hidden="true">{p.initials}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="meter-head">
+                      <span className="list-title">{p.name.split(' ')[0]}</span>
+                      <span className="profit-cell">{usd(p.profit)}</span>
+                    </div>
+                    <Prog pct={((p.profit || 0) / picMaxProfit) * 100} color="var(--t1)" />
+                    <div className="list-sub" style={{ marginTop: 4 }}>{p.sales} sales · {p.units} units</div>
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>{r.contract} · {r.qty}× {r.size}</div>
                 </div>
               ))}
-              <div style={{ marginTop: 10, padding: '8px 12px', background: OVERDUE_PICKUPS.length > 0 ? 'var(--red-bg)' : 'var(--s2)', borderRadius: 8, fontSize: 12, color: OVERDUE_PICKUPS.length > 0 ? 'var(--red)' : 'var(--t3)', fontWeight: 500 }}>
-                {OVERDUE_PICKUPS.length > 0 
-                  ? `${OVERDUE_PICKUPS.length} overdue · Total delay risk on ${OVERDUE_PICKUPS.reduce((acc, curr) => acc + curr.qty, 0)} containers`
-                  : '0 overdue pickups · No current delay risk'}
-              </div>
-            </div>
-          </div>
+            </section>
+          )}
         </div>
-
       </div>
     </div>
   )
 }
-
 
 export default Dashboard

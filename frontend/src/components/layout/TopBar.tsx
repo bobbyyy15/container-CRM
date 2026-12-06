@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { api } from '../../lib/api'
 import { supabase } from '../../config/supabase'
 import { useRealtimeStatus } from '../../lib/realtime'
 import { Ic, I } from '../ui/icons'
 import { useNotifications } from '../../hooks/useNotifications'
 import type { Screen } from '../../app/types'
+import { SCREEN_LABELS, groupOf } from '../../app/navigation'
 
 const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_pending_validation: { icon: I.inquiry, color: 'var(--amber)' },
@@ -12,7 +13,18 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_rejected: { icon: I.x, color: 'var(--red)' },
 }
 
-const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolean; onToggleDark: () => void; session: any; onNav: (s: Screen) => void; role?: string }) => {
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' }
+
+const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: { isDark: boolean; onToggleDark: () => void; session: any; onNav: (s: Screen) => void; role?: string; screen: Screen; onMenu: () => void }) => {
+  const searchRef = useRef<HTMLInputElement>(null)
+  // ⌘K / Ctrl+K focuses global search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [showNotifs, setShowNotifs] = useState(false)
   const realtimeStatus = useRealtimeStatus()
@@ -74,33 +86,41 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolea
 
   return (
     <header className="topbar">
-      <div className="search-wrap" style={{ position: 'relative' }}>
-        <Ic n={I.search} size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--t4)' }} />
+      <button type="button" className="tb-btn menu-btn" onClick={onMenu} aria-label="Open navigation"><Ic n={I.menu} size={16} /></button>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        {groupOf(screen) && <><span>{groupOf(screen) === 'Administration' ? 'Admin' : groupOf(screen)}</span><span className="sep" aria-hidden="true">/</span></>}
+        <b aria-current="page">{SCREEN_LABELS[screen]}</b>
+      </nav>
+      <div className="search-wrap">
+        <Ic n={I.search} size={14} className="search-icon" />
+        <kbd>⌘K</kbd>
         <input
-          placeholder="Search prospects, leads, inquiries, customers…"
+          ref={searchRef}
+          aria-label="Search all records"
+          placeholder="Search companies, contacts…"
           value={gsQuery}
           onChange={e => { setGsQuery(e.target.value); setGsOpen(true) }}
           onFocus={() => setGsOpen(true)}
           onBlur={() => setTimeout(() => setGsOpen(false), 150)}
         />
         {gsOpen && gsQuery.trim().length >= 2 && (
-          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: 'var(--shadow-md)', zIndex: 200, maxHeight: 320, overflowY: 'auto' }}>
+          <div className="menu" style={{ top: '100%', left: 0, right: 0, marginTop: 6, maxHeight: 320, overflowY: 'auto' }}>
             {gsLoading ? (
-              <div style={{ padding: 14, fontSize: 12.5, color: 'var(--t4)' }}>Searching…</div>
+              <div style={{ padding: 14, fontSize: 13, color: 'var(--t3)' }}>Searching…</div>
             ) : gsResults.length === 0 ? (
-              <div style={{ padding: 14, fontSize: 12.5, color: 'var(--t4)' }}>No matches for "{gsQuery}".</div>
+              <div style={{ padding: 14, fontSize: 13, color: 'var(--t3)' }}>No matches for "{gsQuery}".</div>
             ) : (
               gsResults.map((r, i) => (
-                <div
+                <button
+                  type="button"
                   key={i}
+                  className="menu-row"
+                  onMouseDown={e => e.preventDefault()}
                   onClick={() => { onNav(r.screen); setGsOpen(false); setGsQuery('') }}
-                  style={{ padding: '9px 12px', cursor: 'pointer', borderBottom: i < gsResults.length - 1 ? '1px solid var(--border-s)' : 'none' }}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--s2)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)' }}>{r.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>{r.sub}</div>
-                </div>
+                  <span style={{ fontWeight: 500, color: 'var(--t1)' }}>{r.label}</span>
+                  <small style={{ color: 'var(--t4)' }}>{r.sub}</small>
+                </button>
               ))
             )}
           </div>
@@ -121,10 +141,10 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolea
           {showNotifs && (
             <>
               <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowNotifs(false)} />
-              <div style={{ position: 'absolute', top: 'calc(100% + 10px)', right: -50, width: 320, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 10, zIndex: 100, boxShadow: '0 10px 25px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
-                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--s2)' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>Notifications</div>
-                  {unread > 0 && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--brand)', cursor: 'pointer' }} onClick={markAllRead}>Mark all as read</div>}
+              <div className="menu" style={{ top: 'calc(100% + 8px)', right: -50, width: 340, overflow: 'hidden' }}>
+                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)' }}>Notifications</div>
+                  {unread > 0 && <button type="button" className="btn btn-ghost btn-xs" onClick={markAllRead}>Mark all as read</button>}
                 </div>
 
                 <div style={{ maxHeight: 300, overflowY: 'auto' }}>
@@ -137,18 +157,18 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolea
                     notifications.map(n => {
                       const style = NOTIFICATION_STYLE[n.type] || { icon: I.bell, color: 'var(--brand)' }
                       return (
-                        <div key={n.id} onClick={() => !n.read && markRead(n.id)} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 12, cursor: n.read ? 'default' : 'pointer', background: !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent'}>
-                          <div style={{ width: 32, height: 32, borderRadius: 8, background: `${style.color}15`, color: style.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <button type="button" key={n.id} className={`menu-row notif${n.read ? '' : ' unread'}`} onClick={() => !n.read && markRead(n.id)}>
+                          <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--s3)', color: style.color, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                             <Ic n={style.icon} size={14} />
                           </div>
                           <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4, gap: 8 }}>
-                              <div style={{ fontSize: 13, fontWeight: !n.read ? 700 : 600, color: 'var(--t1)' }}>{n.title}</div>
-                              <div style={{ fontSize: 11, color: 'var(--t4)', whiteSpace: 'nowrap' }}>{timeAgo(n.created_at)}</div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2, gap: 8 }}>
+                              <div style={{ fontSize: 13, fontWeight: !n.read ? 600 : 500, color: 'var(--t1)' }}>{n.title}</div>
+                              <div style={{ fontSize: 12, color: 'var(--t4)', whiteSpace: 'nowrap' }}>{timeAgo(n.created_at)}</div>
                             </div>
-                            <div style={{ fontSize: 12, color: 'var(--t3)', lineHeight: 1.4, whiteSpace: 'pre-line' }}>{n.message}</div>
+                            <div style={{ fontSize: 12.5, color: 'var(--t3)', lineHeight: 1.45, whiteSpace: 'pre-line' }}>{n.message}</div>
                           </div>
-                        </div>
+                        </button>
                       )
                     })
                   )}
@@ -166,39 +186,37 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolea
           {showAccountMenu && (
             <>
               <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowAccountMenu(false)} />
-              <div style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, width: 220, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 0', zIndex: 100, boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
+              <div className="menu" role="menu" style={{ top: 'calc(100% + 8px)', right: 0, width: 230, padding: '6px 0' }}>
                 <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-s)', marginBottom: 4 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{userName}</div>
                   <div style={{ fontSize: 11, color: 'var(--t3)' }}>{session?.user?.email}</div>
                 </div>
                 
-                <div style={{ padding: '4px' }}>
-                  <div onClick={() => { onNav('profile-settings'); setShowAccountMenu(false); }} style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, borderRadius: 6, cursor: 'pointer', color: 'var(--t2)', fontSize: 13, fontWeight: 500 }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                <div style={{ padding: 4 }}>
+                  <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('profile-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.customer} size={14} style={{ color: 'var(--t3)' }} />
-                    My Profile
-                  </div>
-                  <div onClick={() => { onNav('system-settings'); setShowAccountMenu(false); }} style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, borderRadius: 6, cursor: 'pointer', color: 'var(--t2)', fontSize: 13, fontWeight: 500 }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                    My profile
+                  </button>
+                  <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('system-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.config} size={14} style={{ color: 'var(--t3)' }} />
-                    System Settings
-                  </div>
-                  <div onClick={() => supabase.auth.signOut()} style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, borderRadius: 6, cursor: 'pointer', color: 'var(--red)', fontSize: 13, fontWeight: 500 }} onMouseEnter={e => e.currentTarget.style.background = 'var(--red-light, #FEE2E2)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    Logout
-                  </div>
+                    System settings
+                  </button>
+                  <button type="button" role="menuitem" className="menu-row danger" onClick={() => supabase.auth.signOut()}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    Log out
+                  </button>
                 </div>
               </div>
             </>
           )}
-          <div className="avatar-btn" onClick={() => setShowAccountMenu(!showAccountMenu)} style={{ cursor: 'pointer' }}>
-            <div className="avatar">{initials}</div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--t1)', lineHeight: 1.2 }}>{userName}</span>
-              <span style={{ fontSize: 10.5, color: 'var(--t3)', textTransform: 'capitalize' }}>
-                {role ? role.replace('_', ' ') : 'Staff'}
-              </span>
-            </div>
-            <Ic n={I.chevDown} size={12} style={{ color: 'var(--t4)', marginLeft: 2 }} />
-          </div>
+          <button type="button" className="avatar-btn" onClick={() => setShowAccountMenu(!showAccountMenu)} aria-haspopup="menu" aria-expanded={showAccountMenu} aria-label={`Account: ${userName}`}>
+            <span className="avatar">{initials}</span>
+            <span className="avatar-name">
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--t1)', lineHeight: 1.2 }}>{userName}</span>
+              <span style={{ fontSize: 12, color: 'var(--t4)', lineHeight: 1.3 }}>{role ? ROLE_LABEL[role] ?? role : '\u00a0'}</span>
+            </span>
+            <Ic n={I.chevDown} size={12} style={{ color: 'var(--t4)' }} />
+          </button>
         </div>
       </div>
     </header>

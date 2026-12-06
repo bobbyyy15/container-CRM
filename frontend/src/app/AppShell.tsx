@@ -55,9 +55,20 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
     setSidebarPinnedState(pinned)
   }
   const [isHoveringSidebar, setIsHoveringSidebar] = useState(false)
-  const [isDark, setIsDark] = useState(false)
+  // Remembered between visits; first visit follows the OS setting.
+  const [isDark, setIsDarkState] = useState<boolean>(() => {
+    const stored = localStorage.getItem('theme')
+    return stored ? stored === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  })
+  const setIsDark = (update: (d: boolean) => boolean) => setIsDarkState(d => {
+    const next = update(d)
+    localStorage.setItem('theme', next ? 'dark' : 'light')
+    return next
+  })
+  // Phone: the sidebar is an off-canvas drawer opened from the top bar.
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
-  const handleNav = useCallback((s: Screen) => setScreen(s), [])
+  const handleNav = useCallback((s: Screen) => { setScreen(s); setMobileNavOpen(false) }, [])
 
   // Roles without a dashboard land on their own home screen instead.
   useEffect(() => {
@@ -109,15 +120,17 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
     <div data-theme={isDark ? 'dark' : undefined} style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--bg)', position: 'relative' }}>
 
       {/* Physical spacer for layout so it doesn't push when hovering */}
-      <div style={{
-        width: sidebarPinned ? 240 : 68,
-        minWidth: sidebarPinned ? 240 : 68,
+      <div className="app-spacer" style={{
+        width: sidebarPinned ? 248 : 64,
+        minWidth: sidebarPinned ? 248 : 64,
         flexShrink: 0,
-        transition: 'width 0.3s cubic-bezier(0.16, 1, 0.3, 1), min-width 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
+        transition: 'width 0.2s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
       }} />
+      {mobileNavOpen && <div className="overlay" style={{ zIndex: 80 }} onClick={() => setMobileNavOpen(false)} />}
 
       {/* Floating Sidebar */}
       <div
+        className={`sidebar-host${mobileNavOpen ? ' open' : ''}`}
         onMouseEnter={() => setIsHoveringSidebar(true)}
         onMouseLeave={() => setIsHoveringSidebar(false)}
         style={{ position: 'absolute', top: 0, bottom: 0, left: 0, zIndex: 90, display: 'flex' }}
@@ -129,12 +142,13 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
           pinned={sidebarPinned}
           onTogglePin={() => setSidebarPinned(!sidebarPinned)}
           role={currentProfile?.role}
+          floating={!sidebarPinned && isHoveringSidebar}
         />
       </div>
 
       <div className="workspace" style={{ flex: 1, minWidth: 0, zIndex: 1 }}>
         <div className="ws-card">
-          <TopBar isDark={isDark} onToggleDark={() => setIsDark(d => !d)} session={session} onNav={handleNav} role={currentProfile?.role} />
+          <TopBar isDark={isDark} onToggleDark={() => setIsDark(d => !d)} session={session} onNav={handleNav} role={currentProfile?.role} screen={screen} onMenu={() => setMobileNavOpen(true)} />
           <div key={screen} className="screen-transition">
             <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
               {renderScreen()}

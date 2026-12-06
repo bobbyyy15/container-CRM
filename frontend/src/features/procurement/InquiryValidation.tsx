@@ -111,12 +111,12 @@ const ticketAge = (createdAt: string) => {
 const validationStatusLabel = (status: string) => status === 'Under Review' ? 'Approved / Ready to Quote' : status
 
 const validationStatusTone = (status: string) => ({
-  'Under Review': 'b-green',
-  'Validation Rejected': 'b-red',
-  'Quotation Rejected': 'b-orange',
-  'Quotation Created': 'b-purple',
-  'Converted to Sale': 'b-green',
-}[status] || 'b-gray')
+  'Under Review': 'ok',
+  'Validation Rejected': 'bad',
+  'Quotation Rejected': 'bad',
+  'Quotation Created': 'info',
+  'Converted to Sale': 'ok',
+}[status] || '')
 
 const ValidationQueueItem = ({ ticket, active, onSelect }: { ticket: any; active: boolean; onSelect: () => void }) => (
   <button className={`validation-queue-item${active ? ' active' : ''}`} onClick={onSelect} type="button">
@@ -133,74 +133,64 @@ const ValidationQueueItem = ({ ticket, active, onSelect }: { ticket: any; active
   </button>
 )
 
-const InfoBox = ({ label, children, accent }: { label: string; children: React.ReactNode; accent?: string }) => (
-  <div style={{ background: accent ? `${accent}0d` : 'var(--s2)', border: `1px solid ${accent ? accent + '40' : 'var(--border-s)'}`, borderRadius: 10, padding: 14 }}>
-    <div style={{ fontSize: 10.5, fontWeight: 700, color: accent || 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>{label}</div>
-    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>{children}</div>
+const InfoBox = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="field">
+    <div className="field-label">{label}</div>
+    <div className="field-value">{children}</div>
   </div>
 )
 
-const LiveStockWidget = ({ size, condition }: { size: string; condition: string }) => {
+// Live sellable stock for a spec. Lifted out of the widget so the decision
+// buttons can react to it (no sellable stock = approving needs a second look).
+const useStockCheck = (size: string, condition: string) => {
   const [stock, setStock] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-
   useEffect(() => {
+    setStock(null)
     if (!size || !condition || size === '—' || condition === '—') {
       setLoading(false)
       return
     }
+    setLoading(true)
     api.get('/inventory/stock-check', { params: { size, condition } })
-      .then(res => {
-        if (res.data.success) setStock(res.data.data)
-      })
+      .then(res => { if (res.data.success) setStock(res.data.data) })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [size, condition])
+  const physical = Number(stock?.total_available || 0)
+  const reserved = Number(stock?.total_reserved || 0)
+  const sellable = stock ? Number(stock.total_sellable ?? Math.max(0, physical - reserved)) : null
+  return { stock, loading, physical, reserved, sellable }
+}
 
-  if (loading) return <div style={{ fontSize: 11, color: 'var(--t4)', padding: 8 }}>Checking live inventory…</div>
-  if (!stock) return null
-
-  const physical = Number(stock.total_available || 0)
-  const reserved = Number(stock.total_reserved || 0)
-  const sellable = Number(stock.total_sellable ?? Math.max(0, physical - reserved))
-  const isAvailable = sellable > 0
-  const isLow = sellable > 0 && sellable <= 2
+const LiveStockWidget = ({ check }: { check: ReturnType<typeof useStockCheck> }) => {
+  const { stock, loading, physical, reserved, sellable } = check
+  if (loading) return <div className="stock-panel"><span className="empty-line">Checking yard stock…</span></div>
+  if (!stock || sellable == null) return null
+  const tone = sellable === 0 ? 'bad' : sellable <= 2 ? 'warn' : 'ok'
+  const verdict = sellable === 0 ? 'No sellable stock' : sellable <= 2 ? 'Low stock' : 'In stock'
 
   return (
-    <div style={{
-      background: isAvailable ? (isLow ? '#FFFBEB' : '#ECFDF5') : '#FEF2F2',
-      border: `1px solid ${isAvailable ? (isLow ? '#FDE68A' : '#A7F3D0') : '#FECACA'}`,
-      borderRadius: 10, padding: 14
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: isAvailable ? (isLow ? '#92400E' : '#065F46') : '#991B1B', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-          Live Yard Stock Check
-        </div>
-        <span style={{
-          fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 5,
-          background: isAvailable ? (isLow ? '#FEF3C7' : '#D1FAE5') : '#FEE2E2',
-          color: isAvailable ? (isLow ? '#92400E' : '#065F46') : '#991B1B'
-        }}>
-          {isAvailable ? (isLow ? `Low Stock (${sellable} sellable)` : `In Stock (${sellable} sellable)`) : 'Out of Stock (0 sellable)'}
-        </span>
+    <div className="stock-panel">
+      <div className="stock-head">
+        <span className="field-label" style={{ margin: 0 }}>Yard stock for this spec</span>
+        <span className={`status ${tone}`}>{verdict}</span>
       </div>
-      <div className="stock-summary-row">
-        <span><b>{physical}</b> physical</span>
-        <span><b>{reserved}</b> reserved</span>
-        <span><b>{sellable}</b> sellable</span>
+      <div className="stock-nums">
+        <div><span className="stat-value">{sellable}</span><span className="stat-sub">sellable</span></div>
+        <div><span className="stat-value">{reserved}</span><span className="stat-sub">reserved</span></div>
+        <div><span className="stat-value">{physical}</span><span className="stat-sub">physical</span></div>
       </div>
       {stock.depots && stock.depots.length > 0 ? (
-        <div style={{ fontSize: 11.5, color: 'var(--t2)', display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        <div className="depot-list">
           {stock.depots.map((d: any, idx: number) => (
-            <span key={idx} style={{ background: 'rgba(255,255,255,0.7)', padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(0,0,0,0.06)' }}>
-              <strong>{d.depot}</strong>: {d.sellable ?? Math.max(0, Number(d.available || 0) - Number(d.reserved || 0))} sellable ({d.reserved} reserved)
+            <span key={idx} className="depot-chip">
+              <b>{d.depot}</b> {d.sellable ?? Math.max(0, Number(d.available || 0) - Number(d.reserved || 0))} sellable · {d.reserved} reserved
             </span>
           ))}
         </div>
       ) : (
-        <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
-          No active depot inventory matching this exact size and condition.
-        </div>
+        <div className="empty-line" style={{ marginTop: 10 }}>No depot holds this exact size and condition.</div>
       )}
     </div>
   )
@@ -211,73 +201,86 @@ const TicketDecisionPanel = ({ t, onApprove, onReject, processing }: {
   onApprove?: () => void
   onReject?: () => void
   processing?: boolean
-}) => (
+}) => {
+  const check = useStockCheck(t.size, t.condition)
+  const noStock = check.sellable === 0
+  const approve = async () => {
+    if (!onApprove) return
+    if (noStock) {
+      const { confirmed } = await askConfirm({
+        title: `Approve ${t.ref} without stock?`,
+        message: `There is no sellable ${t.size} ${t.condition} in the yard right now. Sales will be able to quote it anyway.`,
+        confirmLabel: 'Approve anyway',
+      })
+      if (!confirmed) return
+    }
+    onApprove()
+  }
+  return (
   <section className="validation-detail-card">
       <div className="validation-detail-header">
-        <div>
-          <div className="validation-detail-eyebrow">
-            {t.ref} · REQUESTED BY {(t.pic || 'UNASSIGNED').toUpperCase()}
-          </div>
-          <div className="validation-detail-title">{t.company}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>{t.contact}</div>
+        <div style={{ minWidth: 0 }}>
+          <h2 className="validation-detail-title">{t.company}</h2>
+          <div className="validation-detail-meta">{t.contact || 'No contact'} · <span className="ref-id">{t.ref}</span> · requested by {t.pic || 'no PIC'}</div>
         </div>
         <Badge status={t.status as BadgeStatus} />
       </div>
       <div className="validation-detail-body">
         <div className="validation-info-grid">
           <InfoBox label="Location">{t.location}</InfoBox>
-          <InfoBox label="Container Size">{t.size}</InfoBox>
+          <InfoBox label="Size">{t.size}</InfoBox>
           <InfoBox label="Condition">{t.condition}</InfoBox>
           <InfoBox label="Quantity">{t.quantity}</InfoBox>
-          <InfoBox label="Needed By">{t.neededBy}</InfoBox>
-          <InfoBox label="Target Price">{t.price != null ? `$${t.price.toLocaleString()}` : '—'}</InfoBox>
+          <InfoBox label="Needed by">{t.neededBy}</InfoBox>
+          <InfoBox label="Target price">{t.price != null ? `$${t.price.toLocaleString()}` : '—'}</InfoBox>
         </div>
 
-        <LiveStockWidget size={t.size} condition={t.condition} />
+        <LiveStockWidget check={check} />
 
-        <div className="validation-note-box">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            <Ic n={I.calendar} size={12} /> Ticket Timeline
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div><div style={{ fontSize: 10.5, color: 'var(--t4)', marginBottom: 2 }}>Received</div><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{t.date}</div></div>
-            <div><div style={{ fontSize: 10.5, color: 'var(--t4)', marginBottom: 2 }}>Status</div><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>{t.status}</div></div>
-          </div>
+        <div className="validation-info-grid two">
+          <InfoBox label="Received">{t.date}</InfoBox>
+          <InfoBox label="Status">{t.status}</InfoBox>
         </div>
 
         <div className="validation-note-box">
-          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>Description</div>
-          <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.5 }}>{t.description}</div>
+          <div className="field-label">Description</div>
+          <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.55 }}>{t.description || 'No description.'}</div>
         </div>
 
         {t.rejectionReason && (
-          <InfoBox label="Rejection Reason" accent="var(--red)">
-            <span style={{ fontSize: 13, fontWeight: 500 }}>{t.rejectionReason}</span>
-          </InfoBox>
+          <div className="validation-note-box">
+            <div className="field-label"><span className="status bad">Rejection reason</span></div>
+            <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.55 }}>{t.rejectionReason}</div>
+          </div>
         )}
 
         {(t.altSize || t.altCondition || t.altQuantity != null || t.altAskingPrice != null || t.altNotes) && (
-          <div style={{ background: 'var(--amber-bg, #FFFBEB)', border: '1px solid var(--amber)40', borderRadius: 10, padding: 14 }}>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--amber)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>Alternative Offer</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: t.altNotes ? 8 : 0 }}>
-              {t.altSize && <span className="badge b-amber">{t.altSize}</span>}
-              {t.altCondition && <span className="badge b-amber">{t.altCondition}</span>}
-              {t.altQuantity != null && <span className="badge b-amber">Qty {t.altQuantity}</span>}
-              {t.altAskingPrice != null && <span className="badge b-amber">${t.altAskingPrice.toLocaleString()}</span>}
+          <div className="validation-note-box">
+            <div className="field-label"><span className="status warn">Alternative offer</span></div>
+            <div className="depot-list" style={{ marginTop: 0, marginBottom: t.altNotes ? 8 : 0 }}>
+              {t.altSize && <span className="depot-chip">{t.altSize}</span>}
+              {t.altCondition && <span className="depot-chip">{t.altCondition}</span>}
+              {t.altQuantity != null && <span className="depot-chip">Qty {t.altQuantity}</span>}
+              {t.altAskingPrice != null && <span className="depot-chip">${t.altAskingPrice.toLocaleString()}</span>}
             </div>
-            {t.altNotes && <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.5 }}>{t.altNotes}</div>}
+            {t.altNotes && <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.55 }}>{t.altNotes}</div>}
           </div>
         )}
       </div>
       <div className="validation-detail-footer">
-        <div className="validation-decision-hint"><Ic n={I.warning} size={14} /> Confirm the requested specification and sellable stock before deciding.</div>
+        <div className={`validation-decision-hint${noStock ? ' alert' : ''}`} role={noStock ? 'status' : undefined}>
+          {noStock
+            ? <span className="status bad">No sellable stock for this spec. Rejecting with an alternative is usually the right call.</span>
+            : 'Check the spec and sellable stock before deciding.'}
+        </div>
         <div className="validation-decision-actions">
-          {onReject && <button className="btn btn-ghost" style={{ color: 'var(--red)' }} onClick={onReject} disabled={processing}>Reject with reason</button>}
-          {onApprove && <button className="btn btn-primary" onClick={onApprove} disabled={processing}><Ic n={I.check} size={14} /> {processing ? 'Approving…' : 'Approve ticket'}</button>}
+          {onReject && <button type="button" className={`btn ${noStock ? 'btn-primary' : 'btn-secondary'}`} onClick={onReject} disabled={processing}>Reject with reason</button>}
+          {onApprove && <button type="button" className={`btn ${noStock ? 'btn-secondary' : 'btn-primary'}`} onClick={approve} disabled={processing}><Ic n={I.check} size={14} /> {processing ? 'Approving…' : noStock ? 'Approve anyway' : 'Approve'}</button>}
         </div>
       </div>
   </section>
-)
+  )
+}
 
 const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
   const [revision, setRevision] = useState(0)
@@ -354,27 +357,24 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
 
   return (
     <div className="page-scroll">
-      <div className="page-content validation-page">
-        <div className="validation-hero">
-          <div>
-            <div className="validation-kicker"><span className="sync-dot" /> Procurement workbench</div>
-            <h1 className="validation-title">Inquiry validation</h1>
-            <p className="validation-subtitle">Review demand against live sellable stock, then release viable inquiries to Sales.</p>
-          </div>
-          <div className="validation-hero-count"><strong>{queue.length}</strong><span>need a decision</span></div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Inquiry validation</h1>
+          <div className="page-desc">Check each request against sellable yard stock, then approve it for quoting or return it to Sales.</div>
         </div>
-
+      </div>
+      <div className="page-content validation-page">
         {noInventory && (
-          <div role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '14px 0', padding: '10px 14px', borderRadius: 10, background: 'var(--amber-bg)', border: '1px solid #FDE68A', color: 'var(--amber-text)', fontSize: 12.5 }}>
-            <span><strong>No inventory loaded.</strong> Stock checks below will show every spec as out of stock until depot inventory is imported.</span>
-            {onNav && <Btn variant="secondary" sm onClick={() => onNav('inventory-management')}>Go to Inventory → Import Excel</Btn>}
+          <div role="status" className="notice notice-action">
+            <span><b>No inventory loaded.</b> Every spec will read as out of stock until depot inventory is imported.</span>
+            {onNav && <Btn variant="secondary" sm onClick={() => onNav('inventory-management')}>Import stock</Btn>}
           </div>
         )}
 
-        <div className="validation-summary-strip">
-          <div><span className="summary-dot amber" /><strong>{queue.length}</strong><span>Awaiting Procurement</span></div>
-          <div><span className="summary-dot green" /><strong>{approvedCount}</strong><span>Approved / Ready to Quote</span></div>
-          <div><span className="summary-dot red" /><strong>{validationRejectedCount}</strong><span>Returned to Sales</span></div>
+        <div className="stat-strip" aria-label="Validation counts">
+          <div><div className="stat-label">Waiting for a decision</div><div className="stat-value">{queue.length}</div><div className="stat-sub"><span className="status warn">with Procurement</span></div></div>
+          <div><div className="stat-label">Approved, ready to quote</div><div className="stat-value">{approvedCount}</div><div className="stat-sub"><span className="status ok">with Sales</span></div></div>
+          <div><div className="stat-label">Returned to Sales</div><div className="stat-value">{validationRejectedCount}</div><div className="stat-sub"><span className="status bad">rejected with a reason</span></div></div>
         </div>
 
         <div className="validation-controls">
@@ -395,7 +395,7 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
             <aside className="validation-queue-panel">
               <div className="validation-panel-heading">
                 <div><strong>Decision queue</strong><span>Oldest requests appear first</span></div>
-                <span>{queue.length}</span>
+                <span className="count-pill">{queue.length}</span>
               </div>
               <div className="validation-queue-list">
                 {loading && tickets.length === 0 ? <div className="validation-empty"><Ic n={I.sync} size={22} /><strong>Loading tickets…</strong></div> : queue.map((ticket: any) => (
@@ -418,7 +418,7 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
           <section className="validation-history-card">
             <div className="validation-history-toolbar">
               <div><strong>Decision history</strong><span>Validation outcomes and downstream progress</span></div>
-              <select className="sel" value={historyStatus} onChange={e => setHistoryStatus(e.target.value)}>
+              <select className="sel" aria-label="Filter by outcome" value={historyStatus} onChange={e => setHistoryStatus(e.target.value)}>
                 {['All history', 'Under Review', 'Validation Rejected', 'Quotation Created', 'Quotation Rejected', 'Converted to Sale'].map(status => <option key={status} value={status}>{validationStatusLabel(status)}</option>)}
               </select>
             </div>
@@ -433,7 +433,7 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
                       <td>{ticket.size} · {ticket.condition}<small>{ticket.quantity} unit{ticket.quantity === 1 ? '' : 's'} · {ticket.location}</small></td>
                       <td><ChipPIC label={ticket.pic} /></td>
                       <td>{ticket.date}</td>
-                      <td><span className={`badge ${validationStatusTone(ticket.status)}`}>{validationStatusLabel(ticket.status)}</span></td>
+                      <td><span className={`status ${validationStatusTone(ticket.status)}`}>{validationStatusLabel(ticket.status)}</span></td>
                     </tr>
                   ))}
                 </tbody>
