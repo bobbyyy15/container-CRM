@@ -31,7 +31,7 @@ Contract -> Pickup`. There are four roles: **admin**, **sales_manager**, **procu
 | Routing | `frontend/src/app/route.ts`, `AppShell.tsx` | Each screen has a path (`/prospects`, `/sales-tracker`). The sidebar lives in `app/navigation.ts`. |
 | API | `backend/src` | Express. `routes/` (with role gates), then `controllers/` (zod validation), then `services/` (data). |
 | Database | `supabase/migrations` | Numbered migrations. Multi-step changes are `SECURITY DEFINER` SQL functions called through `supabaseAdmin.rpc(...)`. |
-| DB types | `backend/src/types/database.types.ts` | Generated. Nothing imports it yet (see task 5). |
+| DB types | `backend/src/types/database.types.ts` | Generated. Nothing imports it yet (see task 4). |
 | Tests | `backend/src/**/*.test.ts`, `frontend/src/**/*.test.ts` | Backend uses `node:test` + tsx; frontend uses vitest. Both are pure-logic tests with no network. |
 | CI | `.github/workflows/ci.yml` | Builds, typechecks and tests both apps on `main`, `ken` and `denrei`. |
 
@@ -124,25 +124,14 @@ There are only two SQL smoke files in `supabase/tests`. Add **pgTAP** tests that
 
 Add a CI job for them once they pass locally.
 
-### Task 4: Bring the docs up to date
-
-- [PROJECT_STATUS.md](PROJECT_STATUS.md) stops around migration 019; the latest is 074. Update it
-  from the migration list and `git log`.
-- `CUSTOMERS_MODULE.md` still calls Contracts and Pickups unbuilt. `OPERATIONS_MODULE.md` still says
-  not to build Inventory, which now exists. Fix both.
-- `ACCOUNT_MODULE.md` and `CUSTOMERS_MODULE.md` exist twice, in the repo root and in `docs/`. Keep
-  the `docs/` copy, merge in anything the root copy has that it lacks, and delete the root copy.
-- In [SYSTEM_FLOW.md](SYSTEM_FLOW.md), check each item under "Authorization gaps and divergences in
-  current code" against the code. Remove the ones that are fixed.
-
-### Task 5: Type the database client
+### Task 4: Type the database client
 
 Pass the generated types to the Supabase client in `backend/src/config/supabase.ts`
 (`createClient<Database>(...)`). Fix the type errors this shows, one service at a time, in small
 pull requests. Expect real bugs among them, such as wrong column names: that is the point of the
 task.
 
-### Task 6 (when 1 to 4 are done): more frontend tests
+### Task 5 (when 1 to 3 are done): more frontend tests
 
 The frontend has 25 vitest tests, all on pure modules. Good next targets are
 `hooks/mapPipelineRow.ts`, the remaining mappers in `hooks/mappers.ts`, and the parsing in

@@ -1,6 +1,7 @@
 # Operations Role — BUILT (spec kept for history)
 
 > **STATUS as of 2026-09-03: this is built, merged, and covered by hosted e2e tests.**
+> Paths and Operations' screen list updated 2026-12-06.
 > The sections below were the pre-build spec and are kept only as a record of the reasoning.
 > Everything in §2 that says "needs a real answer" has since been answered by the shipped
 > implementation — see "What actually shipped" immediately below before reading further.
@@ -14,9 +15,9 @@ The `operations` role now has real permissions and dedicated screens:
 | `inventory` table (size/condition/category, depot, city/state/country, qty available + reserved, unit cost, target sell price, serial numbers, auto-managed status) | `supabase/migrations/20260903010000_033_inventory_module.sql` |
 | Full CRUD + bulk Excel import + stock adjust | `backend/src/{routes,controllers,services}/inventory.*` |
 | Ownership model: **view-all, edit-own, admin-delete** | RLS policies in migration 033 |
-| Inventory Management screen | `frontend/src/App.tsx` — `InventoryManagement` |
+| Inventory Management screen ("Stock" in the sidebar) | `frontend/src/features/inventory/InventoryManagement.tsx` |
 | Live stock lookup on an inquiry ticket | `get_stock_for_spec` RPC + `LiveStockWidget` |
-| Pickup Tracking / Customer Contracts / Customer Accounts | `operations` is in the `roles` allowlist on those NAV entries; routes gated in `contract.routes.ts` / `customer.routes.ts` |
+| Pickups / Masterpay / Customer Accounts | `operations` is in the `roles` allowlist on those entries in `frontend/src/app/navigation.ts`; routes gated in `backend/src/routes/*.routes.ts` |
 
 Answers to the §2 open questions, as implemented:
 
@@ -29,9 +30,10 @@ Answers to the §2 open questions, as implemented:
    Procurement's ticket detail shows a live stock check for the ticket's size/condition. Inventory
    vocabulary is therefore bound to the real `container_sizes` / `container_conditions` /
    `container_categories` catalog, not free text — this was a real bug caught in review.
-4. **Pipeline visibility** — Operations sees Pickup Tracking, Customer Contracts, Customer
-   Accounts, Inventory, and Container Catalog. It does **not** see Prospects/Warm Leads/
-   Inquiries/Quotations/Sales.
+4. **Pipeline visibility** — Operations sees Pickups, Masterpay, Customer Accounts, Stock
+   (inventory) and Container Catalog, and is notified when a sale is recorded. It does **not**
+   see Prospects/Warm Leads/Inquiries/Quotations/Sales. Contracts moved to the Sales group
+   (admin and sales_manager) when Masterpay took over payment tracking.
 
 Ticket approval remains with `procurement`, as anticipated below — Operations did not get a
 parallel ticketing system.
@@ -40,8 +42,8 @@ parallel ticketing system.
 
 ## 1. Where this idea came from
 
-Earlier in the project (see `docs/PROJECT_STATUS.md` §8 and `docs/CUSTOMERS_MODULE.md` §5,
-written 2026-08-27) the team described a 4th role responsible for **Inventory**: uploading and
+Earlier in the project (see the 2026-08-27 versions of `docs/PROJECT_STATUS.md` §8 and `docs/CUSTOMERS_MODULE.md` §5
+in git history) the team described a 4th role responsible for **Inventory**: uploading and
 editing container inventory, with "view all, edit own" access — anyone can see the full
 inventory list, but can only edit the entries they own.
 
@@ -118,11 +120,12 @@ reinvent the plumbing:
 | Role list (backend validation) | `backend/src/middleware/auth.middleware.ts`, `backend/src/types/express.d.ts` |
 | Role list (admin role-change UI) | `backend/src/schemas/admin.schema.ts`, `frontend/src/features/settings/UserManagement.tsx` |
 | Worked example of a role-gated queue + ownership-checked actions | `backend/src/controllers/lead.controller.ts` (`getPendingValidationTickets`, `validateTicket`), `backend/src/services/lead.service.ts` (`getPendingValidationTickets`, `validateInquiryTicket`) |
-| Worked example of a role-gated nav item + page | `frontend/src/App.tsx` — search `inquiry-validation` (NAV entry, `Screen` type, `SCREEN_LABELS`, `renderScreen` case, and the `InquiryValidation` component itself) |
-| In-app notifications (reuse, don't rebuild) | `backend/src/controllers/notification.controller.ts`, insert pattern in `031_inquiry_ticketing_and_notifications.sql`'s `validate_inquiry_ticket` function |
-| PIC/data-silo ownership model | `docs/CUSTOMERS_MODULE.md` §4 |
+| Worked example of a role-gated nav item + page | search `inquiry-validation` in `frontend/src/app/navigation.ts` (NAV entry, `SCREEN_LABELS`), `app/types.ts` (`Screen`), `app/AppShell.tsx` (`renderScreen`), and `features/procurement/InquiryValidation.tsx` |
+| In-app notifications (reuse, don't rebuild) | `backend/src/services/notify.service.ts` (from API handlers), `backend/src/controllers/notification.controller.ts`, and the insert pattern in `031_inquiry_ticketing_and_notifications.sql`'s `validate_inquiry_ticket` |
+| PIC/data-silo ownership model | `docs/CUSTOMERS_MODULE.md` §4, `backend/src/services/ownership.ts` |
 
-## 5. Don't start building without §2 answered
+## 5. ~~Don't start building without §2 answered~~
 
-Same warning as the original writeup carried: the risk of guessing wrong on the inventory shape
-or ownership model is a rebuild. Get the answers from the team first.
+Resolved: §2 was answered and the module is built (see "What actually shipped" at the top). The
+lesson still holds for new modules: settle the data shape and ownership model with the team
+before building, because guessing wrong means a rebuild.

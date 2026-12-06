@@ -1,5 +1,7 @@
 # Container CRM — End-to-End System Flow
 
+> Checked against the code on 2026-12-06. References of the form `frontend/src/App.tsx:NNN` date from before the frontend was split into `frontend/src/features/<area>/` and `frontend/src/app/`; `App.tsx` is now a 76-line entry point, so look the screen up by name under `features/`. Backend and migration file paths are current, though some line numbers may have drifted.
+
 ```mermaid
 flowchart LR
     P["Prospect\nSales Manager / Admin"] -->|"convert eligible Proceed record"| W["Warm Lead\nSales Manager / Admin"]
@@ -144,7 +146,7 @@ The navigation is narrower than several read APIs: sales screens are shown only 
 - ~~Mutation paths validated role but not ownership of the target ID.~~ **Fixed:** Prospect conversion, Warm Lead → Inquiry, quotation creation/status/conversion, and generic removal now call `assertOwnsRecord` (`backend/src/services/ownership.ts`) first. Admins may act on any record; everyone else only on their own PIC's (403), and a missing record is 404.
 - ~~Company and contact routers have no role gates.~~ **Fixed:** both routers are admin-only (`backend/src/routes/company.routes.ts`, `backend/src/routes/contact.routes.ts`). No screen calls them; pipeline records create and match companies/contacts through their own guarded functions. A PIC-scoped design is still needed before opening them to other roles.
 - **Fixed:** the Removed list read is now admin/sales-manager only (the list itself stays organization-wide: the suppression list is shared by design). Import conflicts are limited to the caller's own import batches; admins see all. (`backend/src/routes/lead.routes.ts`, `backend/src/controllers/import.controller.ts`)
-- Outreach email verifies `Proceed` and that the recipient belongs to the Prospect, but does not verify that the actor owns that Prospect and does not query `removed_entries`. Its own comment describes the current check as a minimum gate. (`backend/src/services/mail.service.ts:21`, `backend/src/services/mail.service.ts:23`, `backend/src/services/mail.service.ts:29`, `backend/src/services/mail.service.ts:37`)
+- ~~Outreach email did not check ownership or the suppression list.~~ **Fixed:** `POST /outreach/email` now requires the Prospect to be active, `Proceed`, and assigned to the sender's own PIC; the recipient must be one of the Prospect's emails; and `is_pipeline_identity_removed` blocks any identity on the Removed list. (`backend/src/services/mail.service.ts`)
 - Daily activity reads accept arbitrary PIC IDs and recent history is global; only writes are ownership-checked. This matches the leaderboard intent in RLS, but is broader than the sales-only Daily Tasks navigation. (`backend/src/controllers/settings.controller.ts:56`, `backend/src/controllers/settings.controller.ts:73`, `supabase/migrations/20260903020000_034_targets_territories_activity.sql:140`, `frontend/src/App.tsx:497`)
 - Google export endpoints accept caller-supplied rows rather than re-reading authorized server data. They create a file in the caller’s connected Google account; their confidentiality depends on upstream screens and the caller not supplying unrelated data. (`backend/src/routes/export.routes.ts:6`, `backend/src/controllers/export.controller.ts:40`, `backend/src/services/export.service.ts:44`)
 

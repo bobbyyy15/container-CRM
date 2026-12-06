@@ -1,40 +1,35 @@
-# Container CRM — Project Status & Roadmap
+# Container CRM — Project Status
 
-Living document. Tracks what's actually built and verified (not aspirational), the current
-business rules as clarified by the team, and what's planned next. Update this whenever the
-flow changes — don't let it drift from the real code the way the original spec doc did.
+Living document. Tracks what is actually built and verified, the business rules the team has
+settled, and what is still open. Update it whenever the flow changes.
 
-Last updated: 2026-08-27.
+Last updated: 2026-12-06. Production database: migration 074, nothing pending.
 
 ---
 
-## 1. The pipeline, as it actually works today
+## 1. The pipeline, as it works today
 
 ```
-Prospect Client → Warm Lead → Inquiry → Quotation → Sale
+Prospect → Warm Lead → Inquiry → Validation → Quotation → Sale → Customer account → Contract → Pickup
 ```
 
-Every arrow above is now **optional to walk automatically** — each stage also supports
-**manual entry**, so a record doesn't have to originate from the stage before it:
+Each stage also supports **manual entry**, so a record does not have to come from the stage
+before it: manual Prospect, manual Warm Lead (no source prospect), manual Inquiry (linked to a
+Warm Lead or standalone), and manual Sale (no quotation).
 
-- Manual Warm Lead (no source Prospect) — for older contacts with no prospect record on file.
-- Manual Inquiry, either linked to a Warm Lead or fully standalone (an existing
-  customer/contact calling in with a fresh request).
-- Manual Sale (no source Quotation) — for a sale that didn't go through a quotation.
-- Manual Prospect — for adding a prospect outside of a spreadsheet import.
-
-**Key rule: a Warm Lead never disappears when it gets an Inquiry.** Converting a Warm Lead to
-an Inquiry used to mark it `converted` and hide it from the Warm Leads list. That's gone — a
-Warm Lead now stays in the active Warm Leads list permanently (unless explicitly removed), and
-**can have multiple Inquiries over time**. The link back is `inquiries.source_warm_lead_id`;
-nothing about the Warm Lead record is hidden or lost when a new Inquiry is created from it.
-
-Prospect → Warm Lead is different on purpose: converting a Prospect **does** remove it from the
-active Prospect Clients list (the record is preserved with `lifecycle_status = 'converted'`,
-`converted_at`, `conversion_reason`, `conversion_channel` — visible via the status filter, see
-§3). That's the intended behavior: a Prospect that replied is no longer "un-contacted," so it
-shouldn't clutter the working list of prospects still needing outreach. A Warm Lead getting a
-new Inquiry doesn't carry the same "no longer needs attention" meaning, hence the different rule.
+- **Validation.** Every inquiry goes to Procurement's queue to be approved, or rejected with a
+  structured alternative, before it can be quoted (migrations 031–032).
+- **A Warm Lead never disappears when it gets an Inquiry.** It stays in the active list and can
+  have several inquiries over time (`inquiries.source_warm_lead_id`). A Prospect that converts
+  *does* leave the active Prospect list; it is kept with `lifecycle_status = 'converted'` and is
+  visible through the status filter (§3).
+- **Inquiries can close without a sale.** Procurement can reject one; a salesperson can mark an
+  open one **Lost** with a reason (migration 074), which also closes its open quotations. Loss
+  reasons feed the Inquiry funnel and the Monthly Report.
+- **Customer accounts** come from won sales. An account is **Active** if it bought in the last
+  three months, otherwise **Floating**. One company can hold several accounts (migration 072).
+  Masterpay holds payment dates; Sales Tracker reads them through.
+- **Contracts** are raised against won sales and allocate stock; **Pickups** track collection.
 
 ## 2. Domain model clarification
 
@@ -90,118 +85,76 @@ sale; `gross_profit` is still computed server-side the same way as a quotation-s
 One shared system, not per-module: `removed_entries` (suppression by company/contact/normalized
 email/normalized phone) and the deliverability mapping both apply uniformly regardless of which
 screen triggered the removal. `remove_pipeline_entry(stage, entity_id, actor_id, reason)` now
-covers `prospect`, `warm_lead`, `inquiry`, **and `quotation`** (added this round — see §6 for the
-one open question about this). Sale intentionally isn't part of this: "remove" there would mean
+covers `prospect`, `warm_lead`, `inquiry`, **and `quotation`** (see §7 for why). Sale intentionally isn't part of this: "remove" there would mean
 suppressing a company from all future outreach, which doesn't follow from voiding one sale
 record — if you need to correct/void a bad Sale entry, that's a different, not-yet-built feature
 (flag it if you want it).
 
-Removed Sheet and Deliverability are explicitly **not** touched by this round of work — confirmed
-working as-is.
+Deliverability now applies each outcome's own rule (migration-free, `deliverability.rules.ts`):
+only removal outcomes add to the shared list; the others narrow a prospect's SMS deliverability
+or flag its email with a warning.
 
-## 6. One interpretation call worth double-checking
+## 6. What is built
 
-The instruction *"remove module must be added"* was ambiguous — it wasn't clear whether it meant
-a new top-level module, a bulk-remove action, or extending the existing shared remove system to a
-stage that didn't have it yet. Given the surrounding context (a full stage-by-stage flow
-description, and "removed list is shared"), I extended `remove_pipeline_entry` to also cover
-**Quotations** (a "Remove" action now appears on non-Converted quotations, marking them Rejected
-and adding the company/contact to the shared suppression list). If that's not what was meant,
-say so and I'll adjust — this was a judgment call under genuine ambiguity, not a confirmed spec.
+| Area | State | Where |
+|---|---|---|
+| Pipeline: prospects, warm leads, inquiries, quotations, sales | Built, hosted e2e tests | `features/prospects`, `inquiries`, `quotations`, `sales` |
+| Spreadsheet grid on Prospects / Warm Leads | Built: multi-cell select, copy, paste and fill, clear, type-to-edit, Enter/Tab, resize, sort, column filters, frozen columns | `features/prospects/ProspectSheet.tsx`, `sheetGrid.ts` |
+| Imports | Built: chunked append with import history; Update matching, Replace existing and Fill empty only (matched by email or phone); sales import | `features/import`, `services/import-modes.*`, `sales-import.ts` |
+| Inquiry validation (ticketing) | Built, hosted e2e tests | `features/procurement` |
+| Inventory | Built, hosted e2e tests | `features/inventory`, `docs/OPERATIONS_MODULE.md` |
+| Container catalog | Built: admins add entries and delete unused ones (no rename: stock matches by name) | `features/catalog`, `services/catalog.rules.ts` |
+| Customer accounts, Active clients, Masterpay | Built | `features/customers`, `features/masterpay` |
+| Contracts, Pickups | Built | `features/contracts`, `features/pickups` |
+| Outreach: Contact Outreach sheet, Gmail compose and bulk send, copy formats, daily log | Built | `features/outreach` |
+| Removed list (opt-outs) and deliverability outcomes | Built | `features/outreach/RemovedSheet.tsx`, `Deliverability.tsx` |
+| Service territories | Built; records outside them get a warning, never a block | `features/territories`, `lib/territories.tsx` |
+| Notifications | Inquiry validation, sales to Operations, contracts, alternatives | `services/notify.service.ts` |
+| Dashboards and reports | Overview (period switch, comparisons, cohort conversion), PIC performance (admin), best clients, profit, inquiry funnel with loss reasons and special arrangements, state / province, monthly report | `features/dashboard`, `features/analytics`, `features/reports` |
+| Access control | Role gates on every route; ownership checked in code for every pipeline action (`services/ownership.ts`); RLS data silos (migrations 020–022) | `backend/src` |
+| URLs | Every screen has its own path; Back / Forward work | `app/route.ts` |
+| Tests | Backend 130 (`node:test`), frontend 25 (vitest), hosted e2e scripts in `backend/src/e2e` | |
 
-## 7. What's built and verified this round
+## 7. Decisions the team has made
 
-All of the following were verified directly against the hosted Supabase project (temporary
-records created and cleaned up), not just locally:
+- **Sales and quotations keep one line each.** No `sale_items` table.
+- **Service territories warn only.** They never stop a record from being saved.
+- **The grid is the custom one, extended.** AG Grid and `react-data-grid` were not adopted.
+- **Quotations can be removed** through the shared removal system: the quotation is marked
+  Rejected and its company/contact go to the suppression list. This was a judgment call on an
+  ambiguous instruction ("remove module must be added"); raise it if it is wrong.
+- **Active clients** means customer accounts that bought in the last three months, not
+  companies that bought in the selected period.
 
-- Manual Prospect creation, including the Category/SMS/Industry dropdowns and manual date.
-- Manual Warm Lead creation, including the case where only an email/phone is given and no name
-  (previously a hard bug — `warm_leads.contact_id` is `NOT NULL` but the contact-matching helper
-  only created a contact when a name was supplied; fixed with a fallback name derived from the
-  email/phone, matching the same pattern `handle_new_user` already uses for usernames).
-- Manual standalone Inquiry creation (existing customer, no Warm Lead).
-- Manual Inquiry linked to a Warm Lead, inheriting its state/country by default.
-- Warm Lead staying `active` (visible) after an Inquiry is created from it.
-- A Warm Lead successfully getting a **second** Inquiry (the old unique index that capped this
-  at one was found and dropped — migration 018).
-- Manual Sale creation with a `NULL` quotation_id and correct gross-profit math.
-- Quotation removal (marks `Rejected`, writes to the shared suppression list; blocked on already
-  `Converted` quotations).
-- Username login and the false-success signup message (see backend commit history — unrelated
-  to this batch of work but fixed the same day).
+## 8. Still open
 
-## 8. Inventory module + Inquiry ticketing — BUILT (was: "not built yet")
+- **Needs a product decision:** RingCentral access scope (`docs/RINGCENTRAL_INTEGRATION.md`);
+  whether to adopt the spec's longer inquiry and quotation status lists; what "a user IS a PIC"
+  should mean for `pics.profile_id` (`docs/ACCOUNT_MODULE.md` §7).
+- **Not built:** two-way Google Sheets sync (one-way export works); import history for the
+  update-mode imports (needs a migration to allow their statuses).
+- **Testing:** no pgTAP / RLS tests yet; the generated database types are not used by the
+  backend client yet. See `docs/HANDOFF.md`.
+- **Deployment checklist:** production env vars, the Google redirect URI, Daily Targets values
+  and a real test of each export (`docs/DEPLOYMENT.md` §5).
 
-> **STATUS 2026-09-03: both are built, merged, and covered by hosted e2e tests.** This section
-> originally read "Explicitly NOT built yet" and is retained for the reasoning trail. Current
-> state:
->
-> - **Inquiry ticketing** — migrations `031_inquiry_ticketing_and_notifications.sql` and
->   `032_structured_inquiry_alternative.sql`. Every inquiry routes to Procurement's validation
->   queue for approve / reject-with-structured-alternative before it becomes quotable, with in-app
->   notifications both directions. UI is the kanban board in `InquiryValidation`.
-> - **Inventory** — migration `033_inventory_module.sql`, owned by the `operations` role, with
->   full CRUD, bulk Excel import, stock adjustment, and a view-all / edit-own / admin-delete
->   ownership model. See `docs/OPERATIONS_MODULE.md` for the shipped shape and the answers to
->   every open question listed below.
-> - Hosted e2e coverage: `hosted-inquiry-ticketing.ts`, `hosted-inventory-operations.ts`.
->
-> The open questions below have all been answered by the implementation. Do not treat them as
-> outstanding.
+## 9. Migration log
 
-**What was described:**
-- A new **Inventory** module. Read access is shared (everyone can view all inventory), but each
-  user can only **edit their own** list/entries — view-all, edit-own.
-- A new **inquiry/inventory user role**, distinct from admin/manager/pic, responsible for
-  uploading and editing inventory.
-- Every Inquiry the sales team (PICs) creates should route to this inventory/inquiry person
-  **as a ticket** — "should work like a ticketing system."
-
-**Open questions that need answers before this gets built** (guessing wrong here means
-rebuilding a whole subsystem, so these are worth getting from the team directly rather than
-assumed):
-
-1. **Inventory item shape** — what fields does one inventory record actually have? (Container
-   size/condition/location/quantity-on-hand/status? Something else entirely?)
-2. **Ticket trigger** — does *every* Inquiry automatically become a ticket for the
-   inventory/inquiry person, or only ones that need an inventory check (e.g. a specific
-   size/condition combination)?
-3. **Ticket lifecycle** — does the inventory/inquiry person *claim* tickets from a shared queue,
-   or are they auto-assigned? What actions can they take (confirm availability, reject,
-   reserve units against a specific inquiry)? What state does a ticket end in, and does that
-   state feed back into the Inquiry's own status?
-4. **Ownership boundary** — "edit your list but view-only in others' data": is "your list" scoped
-   per-user, per-PIC, per-territory, or something else? Can an admin/manager edit anyone's
-   inventory, or is it strictly per-owner even for them?
-5. **Role permissions** — should this new role be able to see the sales pipeline (Prospects/Warm
-   Leads/Inquiries/Quotations/Sales) at all, or only the ticket queue and inventory?
-6. **Relationship to the existing Container Catalog** — the app already has
-   `container_categories`/`sizes`/`conditions`/`availability` tables (see spec §12 in the original
-   project doc). Is "Inventory" the same thing as `container_availability`, a superset of it, or
-   a genuinely separate concept (e.g. tracking specific physical units by serial/unit number
-   rather than aggregate quantity)?
-
-~~**Do not start building this without the above answered**~~ — resolved; see the status note at
-the top of this section. (The warning proved justified: the first Inventory implementation used
-made-up size/condition strings instead of the real `container_sizes`/`container_conditions`
-catalog, which silently broke the live stock lookup on every real ticket. Caught in review and
-fixed before merge.)
-
-## 9. Also still pending (from earlier in this project, unrelated to today's batch)
-
-- **Spreadsheet/Excel-style grid behavior** (Tab/Enter navigation, multi-cell selection,
-  vertical/horizontal paste-fill, column resize, sticky headers, frozen columns, sort, filter)
-  across Prospects/Warm Leads/Inquiries. Scoped and deferred earlier in favor of the data-model
-  work in this document — `react-data-grid` is already in `frontend/package.json` (added on the
-  `denrei` branch, unused so far) and AG Grid Community was the chosen direction when this was
-  last discussed. Neither has been wired up yet.
-- Customer Accounts (Active/Floating classification), Best Clients analytics, Contracts/Pickups —
-  still Phase 8/9 per the original roadmap, not part of this round.
-
-## 10. Migration log for this round
-
-| Migration | What it did |
+| Migrations | What they did |
 |---|---|
-| `20260827010000_017` | Warm Lead stays active after Inquiry creation; `create_manual_prospect`; `create_manual_sale`; extended `remove_pipeline_entry` to Quotations. |
-| `20260827011000_018` | Dropped the leftover unique index that still capped a Warm Lead at one Inquiry despite 017's logic change. |
-| `20260827012000_019` | Fixed `find_or_create_company_contact` to fall back to an email/phone-derived name instead of leaving `contact_id` NULL when no name is given; added a clear error to `create_manual_warm_lead` for the case where nothing identifying is given at all. |
+| 001–011 | Base schema, pipeline and deals, security foundation, transactional conversions, lifecycle rules, suppression, audited imports. |
+| 012–019 | Quotation re-quote and status guard; manual entry on every stage; Warm Lead keeps several inquiries; contact fallback names. |
+| 020–022 | RLS data silos and the admin / sales_manager / procurement / operations roles. |
+| 023–027 | Customer accounts view, contracts, PIC created per user, dashboard analytics. |
+| 028–030 | One active PIC per profile; bulk removed entries. |
+| 031–032 | Inquiry ticketing, notifications, structured alternatives. |
+| 033 | Inventory. |
+| 034–035 | Daily targets, service territories, activity log; Monthly Report. |
+| 036–038 | Sequential document numbers, guarded fulfilment, sellable stock lookup. |
+| 039 | Supabase Realtime publication (replaced the self-hosted socket server). |
+| 040–052 | Removed-list details and dedupe, identity-first client lookup, non-linear pipeline origins, query indexes, auto-converting prospects downstream, company-level removal, restore. |
+| 053–055 | Deleting pipeline entries, auto-logged emails, normalizer grants. |
+| 056–064 | Account ownership by earliest won sale; import fixes (skipped rows, PIC assignment, same-company duplicates, per-PIC prospects, chunked batches); dashboard sizes by units. |
+| 065–071 | Bulk delete, foreign-key indexes, manual sale details and numbering, inquiry city, Sales Tracker fields. |
+| 072–073 | Customer accounts and Masterpay; first-transaction contact lookup. |
+| 074 | `mark_inquiry_lost`. |

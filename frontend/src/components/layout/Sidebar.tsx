@@ -22,10 +22,9 @@ const Sidebar = ({ active, onNav, expanded, pinned, onTogglePin, role, floating 
   pinned: boolean; onTogglePin: () => void;
   role?: string; floating?: boolean;
 }) => {
-  // Administration (User Management) and individual items with a `roles` allowlist (e.g.
-  // Inquiry Validation, Procurement-only) are access-controlled; everything else is visible
-  // to any authenticated role, see docs/CUSTOMERS_MODULE.md §5 for why that's a known,
-  // not-yet-addressed gap for the rest of the app.
+  // Every item carries a `roles` allowlist (app/navigation.ts) and Administration is admin
+  // only. Hiding an item is a convenience, not the protection: each API route checks the
+  // role again, and pipeline actions check record ownership (backend services/ownership.ts).
   const visibleGroups = NAV
     .filter(group => group.label !== 'Administration' || role === 'admin')
     .map(group => ({ ...group, items: group.items.filter(item => !item.roles || (role && item.roles.includes(role))) }))
