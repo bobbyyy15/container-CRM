@@ -70,6 +70,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Unit tests
+        # Pure-logic tests (grid paste rules, outreach copy, territory warning, row
+        # mappers). No network, no Supabase.
+        run: npm test
+
       - name: Build
         run: npm run build
 
