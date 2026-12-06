@@ -28,7 +28,7 @@ The split is fair by effort, not by item count:
 | 2 | Type the backend Supabase client (`createClient<Database>`) | M | A | **Done.** Found one real bug: blocking a company never suppressed its customer-account contacts. |
 | 3 | Browser QA of every screen, every role, phone width | M | C | Nothing has been clicked through since the big merge. File bugs; do not fix other lanes' files. |
 | 4 | pgTAP tests: `mark_inquiry_lost` (074) first, then the import function, then RLS | M | C | 074 reached production without a local run. |
-| 5 | Two-way Google Sheets sync | L | A | Only the one-way export exists. Do it after items 1 and 2. |
+| 5 | Two-way Google Sheets sync | L | A | **Code done** (Prospects → Google Sheet → Sync now; CRM wins conflicts and lists them). Needs migration 076 applied, then one real test. |
 | 6 | Deployment checklist (`DEPLOYMENT.md` §5), real Daily Targets values | S | C | The dashboards look empty until targets are set. |
 | 7 | Companies and Contacts screens | M | A, then B | The API is admin-only and no screen uses it. It needs a PIC-scoped design first. Low priority. |
 | 8 | Split `PipelineDialogs.tsx` (1522 lines) and `ProspectSheet.tsx` (1380 lines) into smaller files | M | B | These two files cause most conflicts. Split them only when nobody has open work in them. |

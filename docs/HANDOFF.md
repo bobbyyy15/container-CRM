@@ -155,4 +155,5 @@ The frontend has 25 vitest tests, all on pure modules. Good next targets are
 - Migration 075 (import history for the Update, Replace and Fill-empty modes) is in the repo but has
   not been run against any database yet. Until it reaches production, those imports still save
   their changes and show a note that history could not be recorded.
-- Two-way Google Sheets sync has not been started; the one-way export works.
+- Two-way Google Sheets sync (Prospects → Google Sheet) needs migration 076 in production before it
+  works. Until then the button shows a database error.

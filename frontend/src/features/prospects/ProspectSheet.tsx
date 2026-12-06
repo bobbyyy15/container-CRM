@@ -14,6 +14,7 @@ import RefreshButton from '../../components/ui/RefreshButton'
 import { confirmDelete, confirmBulkDelete } from '../../lib/deleteRecord'
 import { invalidateCache } from '../../lib/dataCache'
 const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog'))
+const SheetSyncDialog = lazy(() => import('./SheetSyncDialog'))
 import { NewWarmLeadDialog, NewProspectDialog, NewInquiryDialog, usePics, type WarmLeadOption } from '../pipeline/PipelineDialogs'
 import { mapPipelineRow } from '../../hooks/mapPipelineRow'
 import { useProspects } from '../../hooks/useProspects'
@@ -56,6 +57,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
 
   const [revision, setRevision] = useState(0)
   const [importMode, setImportMode] = useState<'file' | 'paste' | null>(null)
+  const [showSheetSync, setShowSheetSync] = useState(false)
   const [showNewWarmLead, setShowNewWarmLead] = useState(false)
   const [showNewProspect, setShowNewProspect] = useState(false)
   const [inquiryWarmLeadId, setInquiryWarmLeadId] = useState<string | null>(null)
@@ -717,6 +719,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           <ExportMenu data={filtered} filename="pipeline_data" />
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('paste')}><Ic n={I.copy} size={13} /> Paste bulk</Btn>}
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('file')}><Ic n={I.upload} size={13} /> Import Excel</Btn>}
+          {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setShowSheetSync(true)}><Ic n={I.sync} size={13} /> Google Sheet</Btn>}
           {mode === 'prospect' && <Btn variant="primary" sm onClick={() => setShowNewProspect(true)}><Ic n={I.plus} size={13} /> New prospect</Btn>}
           {mode === 'warm' && <Btn variant="primary" sm onClick={() => setShowNewWarmLead(true)}><Ic n={I.plus} size={13} /> New warm lead</Btn>}
         </div>
@@ -1333,6 +1336,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             : 'Delete'}</span></button>
           <button type="button" className="bulk-close" aria-label="Clear selection" onClick={() => setSelected([])}><Ic n={I.x} size={14} /></button>
         </div>
+      )}
+      {showSheetSync && (
+        <SheetSyncDialog onClose={() => setShowSheetSync(false)} onSynced={() => setRevision(value => value + 1)} />
       )}
       {importMode && (
         <ProspectImportDialog

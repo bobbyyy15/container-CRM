@@ -252,6 +252,7 @@ All paths below are under `/api/v1`; “authenticated” means any of the four a
 | `POST /settings/daily-activity` | Authenticated | Admin any PIC; other roles own PIC only. (`backend/src/controllers/settings.controller.ts:83`) |
 | `GET /reports/monthly` | Authenticated | Admin organization report; others own PIC report. (`backend/src/routes/report.routes.ts:6`) |
 | `POST /export/google-sheet`; `POST /export/google-workbook` | Authenticated | Create spreadsheet from caller-supplied row data using caller’s Google credential. (`backend/src/routes/export.routes.ts:6`) |
+| `GET /sheet-sync`; `POST /sheet-sync/link`; `POST /sheet-sync/run`; `DELETE /sheet-sync/link` | Admin, sales manager | Two-way sync of the caller's own active Prospects with a Google Sheet the API created in the caller's Drive. Per cell, the side that changed since the last sync wins; if both changed, the CRM wins and the conflict is returned. New sheet rows go through the normal import. Migration 076. (`backend/src/services/sheet-sync.rules.ts`, `backend/src/services/sheet-sync.service.ts`) |
 | `GET /admin/users`; `PATCH /admin/users/:id`; `POST /admin/users/:id/pic` | Admin | User listing, role/status changes, manual PIC assignment; self role/status mutation is blocked. (`backend/src/routes/admin.routes.ts:9`, `backend/src/controllers/admin.controller.ts:27`) |
 
 ## 8. Fulfilment guarantees and remaining limits

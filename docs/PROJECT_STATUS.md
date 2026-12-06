@@ -130,9 +130,9 @@ or flag its email with a warning.
 
 - **Needs a product decision:** RingCentral access scope (`docs/RINGCENTRAL_INTEGRATION.md`);
   whether to adopt the spec's longer inquiry and quotation status lists.
-- **Not built:** two-way Google Sheets sync (one-way export works).
-- **Written, not applied:** migration 075, import history for the update-mode imports. It needs
-  a local test before it is pushed to production.
+- **Written, not applied:** migration 075 (import history for the update-mode imports) and 076
+  (two-way Google Sheets sync for Prospects). Both need a local test before they are pushed to
+  production.
 - **Testing:** no pgTAP / RLS tests yet. See `docs/HANDOFF.md`. (The backend client is typed
   with the generated database types since 2026-12-06.)
 - **Deployment checklist:** production env vars, the Google redirect URI, Daily Targets values

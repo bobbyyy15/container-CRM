@@ -28,12 +28,12 @@ export type UpdateRowResult = {
 const PAGE = 1000;
 const CONCURRENCY = 6;
 
-const PROSPECT_SELECT = `id, pic_id, category, source_data, company_id, contact_id,
+export const PROSPECT_SELECT = `id, pic_id, category, source_data, company_id, contact_id,
   companies(id, name, industry, address_street, address_city, address_state, address_country),
   contacts(id, first_name, last_name, phone_direct, phone_2, email_active, email_2)`;
 
 /** What the sheet shows for a prospect, field by field, so a mode can compare against it. */
-const currentValues = (p: any): Partial<Record<ImportField, string>> => {
+export const currentValues = (p: any): Partial<Record<ImportField, string>> => {
   const company = p.companies ?? {};
   const contact = p.contacts ?? {};
   const source = p.source_data ?? {};
@@ -56,7 +56,7 @@ const currentValues = (p: any): Partial<Record<ImportField, string>> => {
   };
 };
 
-const FIELD_LABELS: Record<ImportField, string> = {
+export const FIELD_LABELS: Record<ImportField, string> = {
   company: 'Company', contact: 'Contact', phone: 'Phone', phone2: 'Phone 2', emailAddr: 'Email',
   email2: 'Email 2', country: 'Country', state: 'State', city: 'City', address: 'Address',
   industry: 'Industry', territory: 'Service locations', cat: 'Category', sms: 'SMS', email: 'Email deliverability',
@@ -66,7 +66,12 @@ const FIELD_LABELS: Record<ImportField, string> = {
  * Writes one prospect's planned changes, the same way an edit in the sheet writes them:
  * company fields to the company, contact fields to the contact, the rest to the prospect.
  */
-const applyChanges = async (prospect: any, changes: PlannedChange[], actorId: string) => {
+export const applyChanges = async (
+  prospect: any,
+  changes: PlannedChange[],
+  actorId: string,
+  eventType = 'prospect_import_updated',
+) => {
   const company: TablesUpdate<'companies'> = {};
   const contact: TablesUpdate<'contacts'> = {};
   const prospectUpdate: TablesUpdate<'prospect_clients'> = {};
@@ -120,7 +125,7 @@ const applyChanges = async (prospect: any, changes: PlannedChange[], actorId: st
   await supabaseAdmin.from('domain_events').insert({
     entity_type: 'prospect',
     entity_id: prospect.id,
-    event_type: 'prospect_import_updated',
+    event_type: eventType,
     actor_id: actorId,
     payload: { changes: changes.map(({ field, value, previous }) => ({ field, value, previous })) },
   });

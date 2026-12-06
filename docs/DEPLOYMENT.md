@@ -104,3 +104,5 @@ expected — mention it so it doesn't read as a bug during first testing.
 - [ ] Set real values on the Daily Targets screen — they're currently all zero, so dashboards
       and the Monthly Report will look empty otherwise
 - [ ] Test each export (PDF, Excel, Google Sheets) once for real
+- [ ] After migrations 075 and 076 are applied: Prospects → Google Sheet → link, edit a cell in the
+      sheet, edit a different cell in the CRM, Sync now, and check both sides
