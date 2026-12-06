@@ -1,11 +1,13 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { api } from '../lib/api'
-import { useRealtimeRevision } from '../lib/realtime'
 
-export const useCatalogList = (path: string) => {
-  const [data, setData] = useState<{ id: string; name: string }[]>([])
+export type CatalogEntry = { id: string; name: string; code?: string | null }
+
+/** `revision` re-reads the list after a change made on this screen. */
+export const useCatalogList = (path: string, revision = 0) => {
+  const [data, setData] = useState<CatalogEntry[]>([])
   useEffect(() => {
     api.get(path).then(res => { if (res.data.success) setData(res.data.data || []) }).catch(console.error)
-  }, [path])
+  }, [path, revision])
   return data
 }

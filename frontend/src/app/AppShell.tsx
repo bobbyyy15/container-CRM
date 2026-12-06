@@ -91,7 +91,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'daily-tasks':         return <DailyTasks />
       case 'removed':             return <RemovedSheet />
       case 'deliverability':      return <Deliverability />
-      case 'container-catalog':   return <ContainerCatalog />
+      case 'container-catalog':   return <ContainerCatalog role={currentProfile?.role} />
       case 'pic-performance':     return currentProfile?.role === 'admin' ? <PICPerformance /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'profit-analytics':    return <ProfitAnalytics />
       case 'daily-targets':       return <DailyTargets />
