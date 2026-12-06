@@ -244,8 +244,8 @@ const SalesTracker = () => {
               />
             </th>
             <th>Invoice #</th><th>Release #</th><th>Date</th><th>Payment Date</th><th>Company</th>
-            <th>Type</th><th>Size</th><th>Condition</th><th className="r">Qty</th><th className="r">Buy/Unit</th>
-            <th className="r">Sell/Unit</th><th className="r">Total Buy</th><th className="r">Total Sell</th>
+            <th>Type</th><th>Size</th><th>Condition</th><th className="r">Qty</th><th className="r">Tracking Buy</th>
+            <th className="r">Tracking Sell</th><th className="r">Total Buy</th><th className="r">Total Sell</th>
             <th className="r">Profit</th><th className="r">Margin</th><th>PIC</th><th>Status</th>
             <th className="col-actions">Actions</th>
           </tr></thead>
@@ -365,8 +365,8 @@ const SalesTracker = () => {
             { label: 'Size', value: viewRow.size },
             { label: 'Condition', value: viewRow.condition },
             { label: 'Quantity', value: viewRow.qty },
-            { label: 'Buying rate / unit', value: money(viewRow.buyPU) },
-            { label: 'Selling price / unit', value: money(viewRow.sellPU) },
+            { label: 'Tracking Buy', value: money(viewRow.buyPU) },
+            { label: 'Tracking Sell', value: money(viewRow.sellPU) },
             { label: 'Total buy', value: money(viewRow.totalBuy) },
             { label: 'Total sell', value: money(viewRow.totalSell) },
             { label: 'Profit', value: money(viewRow.profit) },

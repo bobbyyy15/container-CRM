@@ -39,7 +39,10 @@ import {
 } from '../../lib/places'
 import type { DensityOption } from '../../app/types'
 
-const ProspectSheet = ({ mode = 'prospect', onNav }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen, intent?: NavIntent) => void }) => {
+const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen, intent?: NavIntent) => void; role?: string }) => {
+  const isAdmin = role === 'admin'
+  // Admins look across every PIC by default; everyone else sees their own records.
+  const [picScope, setPicScope] = useState('all')
   const [selected, setSelected] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
@@ -107,10 +110,12 @@ const ProspectSheet = ({ mode = 'prospect', onNav }: { mode?: 'prospect' | 'warm
     isCustom?: boolean;
   } | null>(null)
 
-  const _prospectsData = useProspects(revision, mode === 'prospect' ? status : 'active', mode === 'prospect')
-  const _warmData = useWarmLeads(revision, mode === 'warm')
+  const scopeParam = isAdmin ? picScope : undefined
+  const _prospectsData = useProspects(revision, mode === 'prospect' ? status : 'active', mode === 'prospect', scopeParam)
+  const _warmData = useWarmLeads(revision, mode === 'warm', scopeParam)
   const prospectsData = mode === 'warm' ? _warmData : _prospectsData
   const isLoading = mode === 'warm' ? _warmData.loading : _prospectsData.loading
+  const listMeta = mode === 'warm' ? _warmData.meta : _prospectsData.meta
 
   const commitCellEdit = async (rowId: string, field: string, newValue: string, oldValue: string) => {
     setEditingCell(null);
@@ -555,6 +560,12 @@ const ProspectSheet = ({ mode = 'prospect', onNav }: { mode?: 'prospect' | 'warm
         <select className="sel" value={country} onChange={e => setCountry(e.target.value)}><option value="">All Countries</option>{countries.map(value => <option key={value}>{value}</option>)}</select>
         <select className="sel" value={industry} onChange={e => setIndustry(e.target.value)}><option value="">All Industries</option>{industries.map(value => <option key={value}>{value}</option>)}</select>
         <select className="sel" value={stateFilter} onChange={e => setStateFilter(e.target.value)}><option value="">All States</option>{states.map(value => <option key={value}>{value}</option>)}</select>
+        {isAdmin && (
+          <select className="sel" value={picScope} onChange={e => setPicScope(e.target.value)} aria-label="PIC">
+            <option value="all">All PICs</option>
+            {pics.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
         {mode === 'prospect' && (
           <select className="sel" value={status} onChange={e => setStatus(e.target.value as typeof status)}>
             <option value="active">Active Prospects</option>
@@ -595,6 +606,15 @@ const ProspectSheet = ({ mode = 'prospect', onNav }: { mode?: 'prospect' | 'warm
           </Btn>
         </div>
       </div>
+
+      {/* The API returns at most the newest ~1,000 records per request, and search and
+          filters run on what was returned. Say so when the list was cut off, instead of
+          letting a partial list pass for the whole thing. */}
+      {listMeta?.truncated && (
+        <div role="status" style={{ margin: '0 20px 8px', padding: '8px 12px', borderRadius: 8, background: 'var(--amber-bg, #FFFBEB)', color: 'var(--t2)', fontSize: 12 }}>
+          Showing the newest {prospectsData.length.toLocaleString()} of {(listMeta.scope_total ?? prospectsData.length).toLocaleString()} {label}. Search and filters only cover these rows{isAdmin && picScope === 'all' ? ' — pick a PIC to narrow the list' : ''}.
+        </div>
+      )}
 
       {/* Tabs -- each one shows a real subset of columns, see VIEW_FIELDS above */}
       <div className="tabs">
@@ -1025,7 +1045,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav }: { mode?: 'prospect' | 'warm
       {/* Footer */}
       <div style={{ padding: '7px 20px', background: 'var(--s2)', borderTop: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: 'var(--t4)', flexShrink: 0 }}>
         <span>
-          Showing {filtered.length} of {prospectsData.length} active records
+          Showing {filtered.length.toLocaleString()} of {(listMeta?.scope_total ?? prospectsData.length).toLocaleString()} active records
           {bounds && (
             <span style={{ marginLeft: 10, color: 'var(--brand)', fontWeight: 600 }}>
               · {bounds.r2 - bounds.r1 + 1} × {bounds.c2 - bounds.c1 + 1} selected — drag any direction, Shift+arrows to extend, Ctrl+C to copy

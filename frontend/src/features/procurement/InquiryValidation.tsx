@@ -8,6 +8,7 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useInquiryBoard } from '../../hooks/useInquiryBoard'
 import { useCatalogList } from '../../hooks/useCatalogList'
+import { useInventorySummary } from '../../hooks/useInventory'
 import type { AlternativeOffer } from '../../app/types'
 
 const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
@@ -278,8 +279,12 @@ const TicketDecisionPanel = ({ t, onApprove, onReject, processing }: {
   </section>
 )
 
-const InquiryValidation = () => {
+const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
   const [revision, setRevision] = useState(0)
+  // With no inventory loaded every ticket reads "Out of stock", which looks like a
+  // stock problem rather than missing data. Flag it once at the top instead.
+  const inventorySummary = useInventorySummary()
+  const noInventory = inventorySummary != null && Number(inventorySummary.total_records ?? 0) === 0
   const { data: tickets, loading, loadError } = useInquiryBoard(revision)
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -358,6 +363,13 @@ const InquiryValidation = () => {
           </div>
           <div className="validation-hero-count"><strong>{queue.length}</strong><span>need a decision</span></div>
         </div>
+
+        {noInventory && (
+          <div role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '14px 0', padding: '10px 14px', borderRadius: 10, background: 'var(--amber-bg)', border: '1px solid #FDE68A', color: 'var(--amber-text)', fontSize: 12.5 }}>
+            <span><strong>No inventory loaded.</strong> Stock checks below will show every spec as out of stock until depot inventory is imported.</span>
+            {onNav && <Btn variant="secondary" sm onClick={() => onNav('inventory-management')}>Go to Inventory → Import Excel</Btn>}
+          </div>
+        )}
 
         <div className="validation-summary-strip">
           <div><span className="summary-dot amber" /><strong>{queue.length}</strong><span>Awaiting Procurement</span></div>

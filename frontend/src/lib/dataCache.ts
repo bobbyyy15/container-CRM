@@ -187,7 +187,7 @@ export const preloadAppData = () => {
       { key: 'customers:All::all', url: '/customers?status=All&search=' },
       { key: 'contracts:All Statuses:All Pickup Statuses:', url: '/contracts?status=All+Statuses&pickStatus=All+Pickup+Statuses&search=' },
       { key: 'inventory:{}', url: '/inventory' },
-      { key: 'analytics:dashboard', url: '/analytics/dashboard' },
+      { key: 'analytics:dashboard:month', url: '/analytics/dashboard?range=month' },
       { key: 'inventory:summary', url: '/inventory/summary' },
       { key: 'catalog:/catalog/sizes', url: '/catalog/sizes' },
       { key: 'catalog:/catalog/conditions', url: '/catalog/conditions' },
@@ -199,6 +199,8 @@ export const preloadAppData = () => {
         const promise = api.get(ep.url)
           .then(res => {
             const resultData = res.data.data ?? res.data
+            // Lead lists carry a meta block (totals, truncation) the list screens show.
+            if (Array.isArray(resultData) && res.data.meta) Object.assign(resultData, { meta: res.data.meta })
             memoryCache.set(ep.key, { data: resultData, timestamp: Date.now() })
             inFlightRequests.delete(ep.key)
             return resultData

@@ -95,6 +95,9 @@ export const LeadListQuerySchema = z.object({
   city: z.string().trim().max(100).optional(),
   industry: z.string().trim().max(100).optional(),
   status: z.enum(['active', 'converted', 'removed', 'all']).default('active'),
+  // Admin-only: 'all' for every PIC, or one PIC's id. Ignored for other roles,
+  // who always see their own PIC's records.
+  pic_id: z.union([z.literal('all'), z.string().uuid()]).optional(),
   // A page, not the whole list: the client pages through until it has everything, so a
   // pipeline of any size is reachable. The ceiling only keeps one response a sane size.
   limit: z.coerce.number().int().min(1).max(2000).default(100),

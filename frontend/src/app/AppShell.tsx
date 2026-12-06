@@ -78,9 +78,9 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'dashboard':           return <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'outreach-dashboard':  return <OutreachDashboard role={currentProfile?.role} />
       case 'inquiry-dashboard':   return <InquiryDashboard role={currentProfile?.role} />
-      case 'prospects':           return <ProspectSheet mode="prospect" onNav={handleNav} />
-      case 'warm-leads':          return <ProspectSheet mode="warm" onNav={handleNav} />
-      case 'inquiries':           return <InquiryList intent={navIntent} onIntentApplied={() => setNavIntent(null)} />
+      case 'prospects':           return <ProspectSheet mode="prospect" onNav={handleNav} role={currentProfile?.role} />
+      case 'warm-leads':          return <ProspectSheet mode="warm" onNav={handleNav} role={currentProfile?.role} />
+      case 'inquiries':           return <InquiryList role={currentProfile?.role} intent={navIntent} onIntentApplied={() => setNavIntent(null)} />
       case 'quotations':          return <QuotationList />
       case 'sales-tracker':       return <SalesTracker />
       case 'active-clients':      return <ActiveClientsDashboard role={currentProfile?.role} onNav={handleNav} />
@@ -99,7 +99,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'system-settings':     return <SystemSettings onNav={handleNav} />
       case 'profile-settings':    return <UserProfileSettings session={session} />
       case 'user-management':     return currentProfile?.role === 'admin' ? <UserManagement /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
-      case 'inquiry-validation':  return ['admin', 'procurement'].includes(currentProfile?.role ?? '') ? <InquiryValidation /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
+      case 'inquiry-validation':  return ['admin', 'procurement'].includes(currentProfile?.role ?? '') ? <InquiryValidation onNav={handleNav} /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'inventory-management': return <InventoryManagement role={currentProfile?.role} />
       case 'pickups':             return <Pickups role={currentProfile?.role} />
       case 'masterpay':           return ['admin', 'operations'].includes(currentProfile?.role ?? '') ? <Masterpay role={currentProfile?.role} /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />

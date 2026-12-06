@@ -124,7 +124,8 @@ export const mapSaleRow = (row: any) => {
     saleDate: row.sale_date || null,
     picId: row.pic_id || '',
     // sale_date is the day the sale happened; created_at is when the row was typed in.
-    date: new Date(row.sale_date ?? row.created_at).toLocaleDateString(),
+    // A bare YYYY-MM-DD parses as UTC midnight, so add a local time to keep the day.
+    date: (row.sale_date ? new Date(`${row.sale_date}T00:00:00`) : new Date(row.created_at)).toLocaleDateString(),
     createdAt: row.sale_date ?? row.created_at,
     company: row.companies?.name || '',
     contact: fullName(quote.contacts) || fullName(companyContact),

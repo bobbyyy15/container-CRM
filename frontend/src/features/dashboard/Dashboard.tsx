@@ -6,7 +6,6 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, Trend, Prog, RankBadge } from '../../components/ui/primitives'
 import { useAnalytics } from '../../hooks/useAnalytics'
-import { useCustomers } from '../../hooks/useCustomers'
 import { useContracts } from '../../hooks/useContracts'
 import { downloadPdfDocument } from '../../lib/exporters'
 import { isAdminRole, scopedLabel } from '../../lib/scope'
@@ -46,11 +45,14 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   
   const profitChartData: ProfitChartPoint[] = c.profitChartData || [];
   const categoryData: ChartSlice[] = c.categoryData || [];
+  const categoryUnits = categoryData.reduce((n, d) => n + (Number(d.value) || 0), 0);
   const inquiryStatusData: ChartSlice[] = c.inquiryStatusData || [];
   const PIC_DATA: PicPerformanceRow[] = c.PIC_DATA || [];
   const LOSS_REASONS: LossReasonRow[] = c.LOSS_REASONS || [];
 
-  const topCustomers = useCustomers('All', '', 0, 5);
+  // Ranked by units sold inside the selected range, so the table moves with the picker.
+  const topCustomers: { id: string; co: string; units: number; profit: number }[] = analytics?.topClients ?? [];
+  const conv = analytics?.conversion ?? {};
   const overdueContracts = useContracts('All Statuses', 'Overdue', '');
   const OVERDUE_PICKUPS = overdueContracts.map(c => {
     const targetDate = c.pickup === 'Unscheduled' ? new Date() : new Date(c.pickup);
@@ -59,7 +61,6 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   });
   const [chartMetric, setChartMetric] = useState<'profit' | 'revenue' | 'cost'>('profit')
   const chartColor = chartMetric === 'profit' ? '#315EF6' : chartMetric === 'revenue' ? '#059669' : '#6B7280'
-  const conversion = (value: number, previous: number) => previous > 0 ? `${Math.round((value / previous) * 100)}%` : '0%'
 
   const hour = new Date().getHours()
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -269,25 +270,32 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           </div>
           <div className="pipeline-row">
             {[
-              { label: 'Prospects', count: funnel.prospects || 0, pct: '100%', change: '0%', screen: 'prospects' as Screen, color: '#315EF6' },
-              { label: 'Warm Leads', count: funnel.warm_leads || 0, pct: conversion(funnel.warm_leads || 0, funnel.prospects || 0), change: '0%', screen: 'warm-leads' as Screen, color: '#7C3AED' },
-              { label: 'Inquiries', count: funnel.inquiries || 0, pct: conversion(funnel.inquiries || 0, funnel.warm_leads || 0), change: '0%', screen: 'inquiries' as Screen, color: '#D97706' },
-              { label: 'Quotations', count: funnel.quotations || 0, pct: conversion(funnel.quotations || 0, funnel.inquiries || 0), change: '0%', screen: 'quotations' as Screen, color: '#EA580C' },
-              { label: 'Sales won', count: funnel.sales || 0, pct: conversion(funnel.sales || 0, funnel.quotations || 0), change: '0%', screen: 'sales-tracker' as Screen, color: '#059669' },
+              { label: 'Prospects', count: funnel.prospects || 0, rate: undefined, from: '', screen: 'prospects' as Screen, color: '#315EF6' },
+              { label: 'Warm Leads', count: funnel.warm_leads || 0, rate: conv.prospect_to_warm_lead?.rate, from: 'prospects', screen: 'warm-leads' as Screen, color: '#7C3AED' },
+              { label: 'Inquiries', count: funnel.inquiries || 0, rate: conv.warm_lead_to_inquiry?.rate, from: 'warm leads', screen: 'inquiries' as Screen, color: '#D97706' },
+              { label: 'Quotations', count: funnel.quotations || 0, rate: conv.inquiry_to_quotation?.rate, from: 'inquiries', screen: 'quotations' as Screen, color: '#EA580C' },
+              { label: 'Sales won', count: funnel.sales || 0, rate: conv.quotation_to_sale?.rate, from: 'quotations', screen: 'sales-tracker' as Screen, color: '#059669' },
             ].map((s, i) => (
               <div key={s.label} className="pipeline-stage" onClick={() => onNav(s.screen)}>
                 {i > 0 && (
                   <div className="ps-arrow" style={{ color: 'var(--border)' }}>›</div>
                 )}
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: `${s.color}18`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 15, fontWeight: 800 }}>{s.count}</div>
+                <div style={{ minWidth: 36, height: 36, padding: '0 8px', borderRadius: 10, background: `${s.color}18`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 15, fontWeight: 800 }}>{s.count.toLocaleString()}</div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)', marginBottom: 4 }}>{s.label}</div>
-                {/* A ratio of what is sitting at each stage today, not a conversion rate
-                    followed through over time -- so it is labelled for what it is. */}
+                {/* Cohort conversion: of the records that entered the previous stage in the
+                    range, the share that has moved on. It cannot exceed 100%. */}
                 <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 4 }}>
-                  {i === 0 ? 'start of pipeline' : `${s.pct} of previous stage`}
+                  {i === 0
+                    ? 'start of pipeline'
+                    : s.rate === null || s.rate === undefined
+                      ? `No new ${s.from} ${range === 'all' ? 'on record' : rangeLabel.toLowerCase()}`
+                      : `${Math.round(s.rate)}% of new ${s.from} advanced`}
                 </div>
               </div>
             ))}
+          </div>
+          <div style={{ padding: '8px 20px 12px', fontSize: 11, color: 'var(--t4)', borderTop: '1px solid var(--border-s)' }}>
+            Conversion: of the records that entered each stage {range === 'all' ? 'at any time' : rangeLabel.toLowerCase()}, the share that has moved on to the next. Manually recorded sales skip the quotation step, so they don't count toward Quotations → Sales.
           </div>
         </div>
 
@@ -351,13 +359,20 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ flex: 1 }}>
-                {categoryData.map(d => (
-                  <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
-                    <div style={{ width: 7, height: 7, borderRadius: 2, background: d.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11.5, flex: 1, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)' }}>{d.value}</span>
-                  </div>
-                ))}
+                {categoryData.length === 0 && (
+                  <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>No won sales yet</div>
+                )}
+                {categoryData.map(d => {
+                  const share = categoryUnits > 0 ? Math.round((Number(d.value) / categoryUnits) * 100) : 0
+                  return (
+                    <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }} title={`${d.value} units`}>
+                      <div style={{ width: 7, height: 7, borderRadius: 2, background: d.color, flexShrink: 0 }} />
+                      <span style={{ fontSize: 11.5, flex: 1, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
+                      <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>{d.value}</span>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)', minWidth: 32, textAlign: 'right' }}>{share}%</span>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           </div>
@@ -370,14 +385,17 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div className="chart-title">{isAdmin ? 'Best clients by units' : 'Your best clients by units'}</div>
-                <div className="chart-sub" style={{ marginBottom: 0 }}>Top 5 across all time</div>
+                <div className="chart-sub" style={{ marginBottom: 0 }}>Top 5 {range === 'all' ? 'across all time' : rangeLabel.toLowerCase()} · units</div>
               </div>
               <Btn variant="ghost" sm onClick={() => onNav('best-clients')}>View All →</Btn>
             </div>
             <table className="crm" style={{ width: '100%' }}>
               <thead><tr><th>#</th><th>Company</th><th className="r">Units</th><th className="r">Profit</th></tr></thead>
               <tbody>
-                                {topCustomers.map((row, idx) => (
+                {topCustomers.length === 0 && (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--t4)', fontSize: 12, padding: 18 }}>No sales {range === 'all' ? 'on record' : rangeLabel.toLowerCase()}</td></tr>
+                )}
+                {topCustomers.map((row, idx) => (
                   <tr key={row.id}>
                     <td style={{ width: 36 }}>
                       <RankBadge index={idx} />

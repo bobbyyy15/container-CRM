@@ -17,16 +17,18 @@ import { NewInquiryDialog, QuotationDialog, type InquiryOption, type WarmLeadOpt
 import { useInquiries } from '../../hooks/useInquiries'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
 
-const InquiryList = ({ intent, onIntentApplied }: { intent?: NavIntent | null; onIntentApplied?: () => void } = {}) => {
+const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?: NavIntent | null; onIntentApplied?: () => void } = {}) => {
   const [revision, setRevision] = useState(0)
   const [showNewInquiry, setShowNewInquiry] = useState(false)
   const [quotationInquiryId, setQuotationInquiryId] = useState<string | null>(null)
   const [viewRow, setViewRow] = useState<any>(null)
-  const INQUIRIES = useInquiries(revision)
+  // Admins see every PIC's inquiries; the PIC filter below narrows the view.
+  const picScope = role === 'admin' ? 'all' : undefined
+  const INQUIRIES = useInquiries(revision, 'active', picScope)
   // History has to include the ones that closed -- converted to a sale, or lost -- since
   // those are exactly what a repeat offer is based on. The working list holds only open
   // inquiries, so read the full set separately for it.
-  const ALL_INQUIRIES = useInquiries(revision, 'all')
+  const ALL_INQUIRIES = useInquiries(revision, 'all', picScope)
   const warmLeads = useWarmLeads(revision)
 
   // Opened for one inquiry (from an Active Client): show its detail once the full set --
