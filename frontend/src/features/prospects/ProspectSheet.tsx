@@ -19,6 +19,7 @@ import { mapPipelineRow } from '../../hooks/mapPipelineRow'
 import { useProspects } from '../../hooks/useProspects'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
 import { exportToCSV, readDensity, writeDensity } from '../../lib/exporters'
+import { acceptValue, CLEARABLE_FIELDS, compareCells, isEditableField, isPickerField, matchesColumnFilters, parseClipboardGrid, planPaste } from './sheetGrid'
 import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
 import SuggestInput from '../../components/ui/SuggestInput'
 import {
@@ -117,7 +118,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const isLoading = mode === 'warm' ? _warmData.loading : _prospectsData.loading
   const listMeta = mode === 'warm' ? _warmData.meta : _prospectsData.meta
 
-  const commitCellEdit = async (rowId: string, field: string, newValue: string, oldValue: string) => {
+  // Returns whether the value was saved. `quiet` drops the per-cell toast, for paste and
+  // clear, which report once for the whole block.
+  const commitCellEdit = async (rowId: string, field: string, newValue: string, oldValue: string, opts: { quiet?: boolean } = {}): Promise<boolean> => {
     setEditingCell(null);
     let finalValue = newValue.trim();
 
@@ -125,8 +128,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       finalValue = formatPhoneNumber(finalValue);
     } else if (field === 'emailAddr' || field === 'email2') {
       if (finalValue && !hasAtSymbol(finalValue)) {
-        toast('Email must contain an "@"', 'error');
-        return;
+        if (!opts.quiet) toast('Email must contain an "@"', 'error');
+        return false;
       }
     } else if (field === 'country') {
       finalValue = formatCountryAbbr(finalValue);
@@ -136,7 +139,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       finalValue = formatCityTitleCase(finalValue);
     }
 
-    if (finalValue === oldValue) return;
+    if (finalValue === oldValue) return true;
 
     const newOverrides: Record<string, string> = { [field]: finalValue };
     let autoFilledState: string | undefined;
@@ -190,9 +193,10 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           value: autoFilledCountry,
         }).catch(() => {});
       }
-      toast('Saved', 'success');
+      if (!opts.quiet) toast('Saved', 'success');
+      return true;
     } catch (err: any) {
-      toast(err.response?.data?.error?.message ?? 'Failed to update cell', 'error');
+      if (!opts.quiet) toast(err.response?.data?.error?.message ?? 'Failed to update cell', 'error');
       setLocalOverrides(prev => {
         const next = { ...prev };
         if (next[rowId]) {
@@ -203,6 +207,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         return next;
       });
       setRevision(v => v + 1);
+      return false;
     }
   };
 
@@ -265,7 +270,23 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   // Territories are worked state by state, and the same filter follows the counts through
   // to the outreach sheet.
   const states = [...new Set(prospectsData.map(r => r.state).filter(Boolean))].sort() as string[]
-  const filtered = prospectsData.filter(r => {
+  // ── Column sort, filters, widths and frozen columns (spreadsheet controls) ─────────
+  const layoutKey = `sheet-layout:${mode}`
+  const [sort, setSort] = useState<{ field: string; dir: 'asc' | 'desc' } | null>(null)
+  const [colFilters, setColFilters] = useState<Record<string, string>>({})
+  const [layout, setLayout] = useState<{ widths: Record<string, number>; frozen: number }>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(layoutKey) || '{}')
+      return { widths: saved.widths ?? {}, frozen: Number(saved.frozen) || 0 }
+    } catch { return { widths: {}, frozen: 0 } }
+  })
+  const saveLayout = (next: typeof layout) => {
+    setLayout(next)
+    try { localStorage.setItem(layoutKey, JSON.stringify(next)) } catch { /* private mode */ }
+  }
+  const activeColFilters = Object.entries(colFilters).filter(([, term]) => term)
+
+  const baseFiltered = prospectsData.filter(r => {
     const term = search.trim().toLowerCase()
     const matchesSearch = !term || [r.company, r.city, r.contact, r.emailAddr, r.phone]
       .some(value => String(value || '').toLowerCase().includes(term))
@@ -275,7 +296,18 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       && (!industry || r.industry === industry)
       && (!stateFilter || r.state === stateFilter)
       && (!missingContactOnly || r.contactMissing)
+      && matchesColumnFilters(colFilters, field => String(localOverrides[r.id]?.[field] ?? (r as any)[field] ?? ''))
   })
+  // 'Date Added' is displayed as text; order it by the real timestamp.
+  const sortValue = (row: any, field: string) => field === 'added'
+    ? String(row.createdAt ?? row.created_at ?? row.added ?? '')
+    : String(localOverrides[row.id]?.[field] ?? row[field] ?? '')
+  const filtered = sort
+    ? [...baseFiltered].sort((a, b) => {
+        const order = compareCells(sortValue(a, sort.field), sortValue(b, sort.field))
+        return sort.dir === 'asc' ? order : -order
+      })
+    : baseFiltered
 
   const proceed = filtered.filter(r => r.cat === 'Proceed').length
   const callElig = filtered.filter(r => r.cat === 'Proceed' && (r.sms === 'Call/Text' || r.sms === 'Calls Only')).length
@@ -325,6 +357,46 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     'Compact Outreach': ['company', 'contact', 'pic', 'cat', 'phone', 'emailAddr'],
   }
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
+  const widthOf = (col: { field: string; w: number }) => layout.widths[col.field] ?? col.w
+  // Frozen columns stay put beside the row numbers (44px) while the rest scroll under them.
+  const frozenCount = Math.min(layout.frozen, visibleCols.length)
+  const frozenLeft = visibleCols.reduce<number[]>((lefts, col, i) => {
+    lefts.push(i === 0 ? 44 : lefts[i - 1] + widthOf(visibleCols[i - 1]))
+    return lefts
+  }, [])
+
+  // Dragging a header's right edge sets that column's width; the sheet remembers it.
+  const startResize = (event: React.MouseEvent, col: { field: string; w: number }) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const startX = event.clientX
+    const startWidth = widthOf(col)
+    let latest = layout
+    const onMove = (e: MouseEvent) => {
+      const width = Math.max(50, Math.min(600, Math.round(startWidth + e.clientX - startX)))
+      latest = { ...latest, widths: { ...latest.widths, [col.field]: width } }
+      setLayout(latest)
+    }
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      saveLayout(latest)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
+  const filterColumn = async (field: string, label: string) => {
+    const { confirmed, reason } = await askReason({
+      title: `Filter ${label}`,
+      message: `Show only rows whose ${label} contains this text.`,
+      confirmLabel: 'Apply Filter',
+      defaultValue: colFilters[field] ?? '',
+    })
+    if (!confirmed) return
+    setColFilters(current => ({ ...current, [field]: reason ?? '' }))
+  }
+  const colLabel = (field: string) => COLS.find(c => c.field === field)?.label ?? field
 
   // Row density is a personal preference, so it outlives the component. Shared by
   // the Prospect and Warm Lead views, which are the same sheet in two modes.
@@ -491,6 +563,141 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     return () => window.removeEventListener('keydown', onCopy)
   }, [bounds, filtered, visibleCols, localOverrides])
 
+  // ── Writing many cells at once: paste and clear ───────────────────────────────
+  const sheetMode: 'prospect' | 'warm' = mode === 'warm' ? 'warm' : 'prospect'
+  const MAX_BULK_CELLS = 500
+  const [bulkWriting, setBulkWriting] = useState(false)
+
+  // Each cell goes through the same save as a single edit, a few at a time, then one
+  // summary instead of a toast per cell. Values a column cannot take are skipped.
+  const writeCells = async (writes: { r: number; c: number; value: string }[], verb: string) => {
+    const jobs: { row: any; field: string; value: string; old: string }[] = []
+    let refused = 0
+    for (const w of writes) {
+      const row = filtered[w.r]
+      const col = visibleCols[w.c]
+      if (!row || !col || !isEditableField(col.field, sheetMode)) { refused++; continue }
+      const value = acceptValue(col.field, w.value)
+      if (value === null) { refused++; continue }
+      jobs.push({ row, field: col.field, value, old: String(getVal(row, col.field) ?? '') })
+    }
+    if (jobs.length === 0) {
+      toast(`Nothing to ${verb}: ${refused} cell${refused === 1 ? '' : 's'} cannot take that value.`, 'error')
+      return
+    }
+    if (jobs.length > MAX_BULK_CELLS) {
+      toast(`${verb[0].toUpperCase()}${verb.slice(1)} at most ${MAX_BULK_CELLS} cells at a time.`, 'error')
+      return
+    }
+    if (jobs.length > 20) {
+      const { confirmed } = await askConfirm({
+        title: `${verb[0].toUpperCase()}${verb.slice(1)} ${jobs.length} cells?`,
+        message: `Each cell is saved to the record straight away.${refused ? ` ${refused} cell${refused === 1 ? '' : 's'} will be skipped.` : ''}`,
+        confirmLabel: verb[0].toUpperCase() + verb.slice(1),
+      })
+      if (!confirmed) return
+    }
+    setBulkWriting(true)
+    let saved = 0
+    let failed = 0
+    try {
+      for (let i = 0; i < jobs.length; i += 4) {
+        const results = await Promise.all(jobs.slice(i, i + 4).map(job =>
+          commitCellEdit(job.row.id, job.field, job.value, job.old, { quiet: true })))
+        results.forEach(ok => ok ? saved++ : failed++)
+      }
+    } finally {
+      setBulkWriting(false)
+    }
+    const skipped = refused + failed
+    toast(`${saved} cell${saved === 1 ? '' : 's'} saved${skipped ? `, ${skipped} skipped` : ''}.`, skipped && !saved ? 'error' : 'success')
+  }
+
+  // Ctrl/Cmd+V over a selection pastes a copied block; one value fills the selection.
+  useEffect(() => {
+    if (!bounds || editingCell) return
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      if (!text) return
+      event.preventDefault()
+      if (bulkWriting) return
+      writeCells(planPaste(parseClipboardGrid(text), bounds, filtered.length, visibleCols.length), 'paste')
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [bounds, editingCell, filtered, visibleCols, localOverrides, bulkWriting])
+
+  // Delete / Backspace empties the selected cells that may be blank; typing a character on
+  // a single cell starts editing it with that character, as a spreadsheet does.
+  useEffect(() => {
+    if (!bounds || editingCell) return
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault()
+        if (bulkWriting) return
+        const writes: { r: number; c: number; value: string }[] = []
+        for (let r = bounds.r1; r <= bounds.r2; r++) {
+          for (let c = bounds.c1; c <= bounds.c2; c++) {
+            const col = visibleCols[c]
+            if (col && CLEARABLE_FIELDS.has(col.field) && getVal(filtered[r], col.field)) writes.push({ r, c, value: '' })
+          }
+        }
+        if (writes.length === 0) {
+          toast('Nothing to clear: these cells are empty or always need a value.', 'error')
+          return
+        }
+        writeCells(writes, 'clear')
+        return
+      }
+
+      if (event.key.length === 1 && bounds.r1 === bounds.r2 && bounds.c1 === bounds.c2) {
+        const row = filtered[bounds.r1]
+        const col = visibleCols[bounds.c1]
+        if (!row || !col || !isEditableField(col.field, sheetMode) || isPickerField(col.field)) return
+        event.preventDefault()
+        const original = String(getVal(row, col.field) || '')
+        setEditingCell({ r: bounds.r1, c: bounds.c1, rowId: row.id, field: col.field, value: event.key, originalValue: original })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bounds, editingCell, filtered, visibleCols, localOverrides, bulkWriting])
+
+  // While editing, Enter saves and moves down and Tab saves and moves sideways, so a
+  // column or a row can be typed in without reaching for the mouse. The plain text editor
+  // does this itself; this covers the dropdown and suggestion editors.
+  useEffect(() => {
+    if (!editingCell) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== 'Tab') return
+      if ((event.target as HTMLElement | null)?.dataset?.sheetEditor === 'plain') return
+      const { r, c, rowId, field, value, originalValue } = editingCell
+      let next = { r, c }
+      if (event.key === 'Enter') {
+        // The editor's own Enter handler saves; this only moves the selection.
+        next = { r: Math.min(filtered.length - 1, r + (event.shiftKey ? -1 : 1)), c }
+        if (next.r < 0) next.r = 0
+      } else {
+        event.preventDefault()
+        commitCellEdit(rowId, field, value, originalValue)
+        const lastCol = visibleCols.length - 1
+        next = { r, c: c + (event.shiftKey ? -1 : 1) }
+        if (next.c > lastCol) next = { r: Math.min(filtered.length - 1, r + 1), c: 0 }
+        if (next.c < 0) next = { r: Math.max(0, r - 1), c: lastCol }
+      }
+      setAnchor(next)
+      setFocusCell(next)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [editingCell, filtered, visibleCols])
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Header */}
@@ -623,12 +830,56 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         ))}
       </div>
 
+      {(sort || activeColFilters.length > 0) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '6px 20px', borderBottom: '1px solid var(--border-s)', fontSize: 12 }}>
+          {sort && (
+            <span className="badge b-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              Sorted by {colLabel(sort.field)} {sort.dir === 'asc' ? 'A → Z' : 'Z → A'}
+              <button type="button" aria-label="Clear sort" onClick={() => setSort(null)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', padding: 0 }}>×</button>
+            </span>
+          )}
+          {activeColFilters.map(([field, term]) => (
+            <span key={field} className="badge b-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {colLabel(field)} contains “{term}”
+              <button type="button" aria-label={`Clear ${colLabel(field)} filter`} onClick={() => setColFilters(({ [field]: _, ...rest }) => rest)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', padding: 0 }}>×</button>
+            </span>
+          ))}
+          {activeColFilters.length > 1 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setColFilters({})}>Clear all filters</button>
+          )}
+        </div>
+      )}
+
       {/* Spreadsheet table */}
       <div className="table-wrap" ref={scrollRef}>
         {contextMenu && (
           <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setContextMenu(null); }} />
             <div style={{ position: 'fixed', top: contextMenu.y, left: contextMenu.x, zIndex: 1000, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 8, padding: '4px', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', minWidth: 160 }}>
+              {(() => {
+                const field = contextMenu.colField
+                const colIndex = visibleCols.findIndex(c => c.field === field)
+                const items: { label: string; run: () => void; show?: boolean }[] = [
+                  { label: 'Sort A → Z', run: () => setSort({ field, dir: 'asc' }) },
+                  { label: 'Sort Z → A', run: () => setSort({ field, dir: 'desc' }) },
+                  { label: 'Clear sort', run: () => setSort(null), show: sort?.field === field },
+                  { label: colFilters[field] ? 'Change filter…' : 'Filter column…', run: () => filterColumn(field, contextMenu.colLabel) },
+                  { label: 'Clear filter', run: () => setColFilters(({ [field]: _, ...rest }) => rest), show: !!colFilters[field] },
+                  { label: 'Freeze up to this column', run: () => saveLayout({ ...layout, frozen: colIndex + 1 }), show: colIndex >= 0 && frozenCount !== colIndex + 1 },
+                  { label: 'Unfreeze columns', run: () => saveLayout({ ...layout, frozen: 0 }), show: frozenCount > 0 },
+                  { label: 'Reset column width', run: () => { const { [field]: _, ...widths } = layout.widths; saveLayout({ ...layout, widths }) }, show: field in layout.widths },
+                ]
+                return items.filter(item => item.show !== false).map(item => (
+                  <div
+                    key={item.label}
+                    style={{ padding: '7px 12px', cursor: 'pointer', borderRadius: 4, fontSize: 13, color: 'var(--t2)', fontWeight: 500 }}
+                    onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                    onClick={() => { setContextMenu(null); item.run() }}
+                  >{item.label}</div>
+                ))
+              })()}
+              <div style={{ height: 1, background: 'var(--border-s)', margin: '4px 0' }} />
               <div 
                 style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', borderRadius: 4, fontSize: 13, color: 'var(--t2)', fontWeight: 500 }}
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'}
@@ -667,13 +918,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 <div
                   key={col.key}
                   style={{
-                    minWidth: col.w, width: col.w, padding: '7px 12px',
-                    borderRight: '1px solid var(--border)', cursor: 'pointer', userSelect: 'none',
-                    display: 'flex', alignItems: 'center',
+                    minWidth: widthOf(col), width: widthOf(col), padding: '7px 12px',
+                    borderRight: ci === frozenCount - 1 ? '2px solid var(--border)' : '1px solid var(--border)', cursor: 'pointer', userSelect: 'none',
+                    display: 'flex', alignItems: 'center', position: ci < frozenCount ? 'sticky' : 'relative',
+                    left: ci < frozenCount ? frozenLeft[ci] : undefined, zIndex: ci < frozenCount ? 6 : undefined,
                     // Highlight the header when its whole column is the active selection.
-                    background: isColSelected ? 'rgba(49,94,246,0.14)' : undefined,
+                    background: isColSelected ? 'var(--brand-50)' : 'var(--s2)',
                   }}
-                  title={`Click or drag to select ${col.label} · Ctrl+C to copy`}
+                  title={`Click or drag to select ${col.label} · Ctrl+C to copy · Right-click to sort, filter or freeze`}
                   onMouseDown={(e) => {
                     if (e.button !== 0) return
                     if (!filtered.length) return
@@ -696,10 +948,20 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                     setContextMenu({ x: e.clientX, y: e.clientY, colField: col.field, colLabel: col.label });
                   }}
                 >
-                  <div>
+                  <div style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                     <span className="col-header-letter">{col.key}</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{col.label}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: colFilters[col.field] || sort?.field === col.field ? 'var(--brand)' : 'var(--t3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{col.label}</span>
+                    {sort?.field === col.field && <span style={{ marginLeft: 4, color: 'var(--brand)', fontSize: 11 }}>{sort.dir === 'asc' ? '↑' : '↓'}</span>}
+                    {colFilters[col.field] && <span title={`Filtered: contains "${colFilters[col.field]}"`} style={{ marginLeft: 4, color: 'var(--brand)', fontSize: 10 }}>●</span>}
                   </div>
+                  <div
+                    role="separator"
+                    aria-label={`Resize ${col.label}`}
+                    title="Drag to resize"
+                    onMouseDown={event => startResize(event, col)}
+                    onDoubleClick={event => { event.stopPropagation(); const { [col.field]: _, ...widths } = layout.widths; saveLayout({ ...layout, widths }) }}
+                    style={{ position: 'absolute', top: 0, right: -3, width: 6, height: '100%', cursor: 'col-resize', zIndex: 7 }}
+                  />
                 </div>
               )
             })}
@@ -727,10 +989,11 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             const ri = windowStart + windowIndex
             const isRemoved = row.cat === 'Removed'
             const isSel = selected.includes(row.id)
+            const rowBg = isSel ? 'var(--brand-50)' : isRemoved ? 'var(--red-bg)' : ri % 2 === 1 ? 'var(--s2)' : 'var(--ws)'
             return (
               <div
                 key={row.id}
-                style={{ display: 'flex', background: isSel ? 'var(--brand-50)' : isRemoved ? 'var(--red-bg)' : ri % 2 === 1 ? 'var(--s2)' : 'var(--ws)', borderBottom: '1px solid var(--border-s)', transition: 'background 0.1s' }}
+                style={{ display: 'flex', background: rowBg, borderBottom: '1px solid var(--border-s)', transition: 'background 0.1s' }}
               >
                 {/* Checkbox + row num */}
                 <div style={{ width: 44, minWidth: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid var(--border-s)', background: 'var(--s2)', position: 'sticky', left: 0, zIndex: 1, gap: 4 }}>
@@ -777,7 +1040,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                   const val = getVal(row, col.field)
                   const picked = inSelection(ri, ci)
                   const isEditing = editingCell && editingCell.r === ri && editingCell.c === ci
-                  const isEditable = !['added', 'entryPath'].includes(col.field)
+                  const isEditable = isEditableField(col.field, sheetMode)
+                  const isFrozen = ci < frozenCount
 
                   const cellCountry = localOverrides[row.id]?.country || (row as any)?.country || ''
                   const cellState = localOverrides[row.id]?.state || (row as any)?.state || ''
@@ -807,14 +1071,18 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                         })
                       }}
                       style={{
-                        minWidth: col.w, width: col.w, padding: isEditing ? 0 : '0 12px', height: rowHeight,
+                        minWidth: widthOf(col), width: widthOf(col), padding: isEditing ? 0 : '0 12px', height: rowHeight,
                         display: 'flex', alignItems: 'center', overflow: isEditing ? 'visible' : 'hidden',
                         cursor: isEditing ? 'text' : isEditable ? 'cell' : 'default', userSelect: isEditing ? 'auto' : 'none',
-                        position: 'relative',
-                        zIndex: picked ? 2 : undefined,
-                        background: picked ? 'rgba(49,94,246,0.14)' : undefined,
+                        position: isFrozen ? 'sticky' : 'relative',
+                        left: isFrozen ? frozenLeft[ci] : undefined,
+                        zIndex: isEditing ? 4 : isFrozen ? 3 : picked ? 2 : undefined,
+                        // A frozen cell needs a solid background, or the scrolled cells show through.
+                        background: picked
+                          ? (isFrozen ? 'var(--brand-50)' : 'rgba(49,94,246,0.14)')
+                          : isFrozen ? rowBg : undefined,
                         // Outline the block edges so a range reads as one selection.
-                        borderRight: picked && bounds && ci === bounds.c2 ? '1px solid var(--brand)' : '1px solid var(--border-s)',
+                        borderRight: picked && bounds && ci === bounds.c2 ? '1px solid var(--brand)' : ci === frozenCount - 1 ? '2px solid var(--border)' : '1px solid var(--border-s)',
                         borderLeft: picked && bounds && ci === bounds.c1 ? '1px solid var(--brand)' : undefined,
                         borderTop: picked && bounds && ri === bounds.r1 ? '1px solid var(--brand)' : undefined,
                         borderBottom: picked && bounds && ri === bounds.r2 ? '1px solid var(--brand)' : undefined,
@@ -884,6 +1152,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                             >
                               <option value="Available">Available</option>
                               <option value="Unavailable">Unavailable</option>
+                              <option value="Warning">Warning</option>
                               <option value="Mail Delivery Report">Mail Delivery Report</option>
                               <option value="Bounced">Bounced</option>
                               <option value="Hard Bounce">Hard Bounce</option>
@@ -977,6 +1246,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                                 const isPhone = ['phone', 'phone2'].includes(col.field)
                                 setEditingCell({ ...editingCell, value: isPhone ? formatPhoneAsYouType(e.target.value) : e.target.value })
                               }}
+                              data-sheet-editor="plain"
                               onFocus={e => e.target.select()}
                               onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
                               onKeyDown={e => {
@@ -994,7 +1264,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                                   setAnchor({ r: ri, c: nextCi })
                                   setFocusCell({ r: ri, c: nextCi })
                                   const nextCol = visibleCols[nextCi]
-                                  if (nextCol && !['added', 'entryPath'].includes(nextCol.field)) {
+                                  if (nextCol && isEditableField(nextCol.field, sheetMode)) {
                                     setEditingCell({
                                       r: ri,
                                       c: nextCi,

@@ -4,6 +4,7 @@ import { formatCountryAbbr, formatStateAbbr, formatCityTitleCase } from '../lib/
 export const mapPipelineRow = (p: any) => ({
   id: p.id,
   added: new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+  createdAt: p.created_at as string,
   pic: p.pics?.name || 'Unassigned',
   cat: p.category || (p.status === 'active' ? 'Proceed' : p.status) || 'Proceed',
   sms: p.source_data?.sms_deliverability || 'Call/Text',
