@@ -92,9 +92,13 @@ expected — mention it so it doesn't read as a bug during first testing.
 - [ ] Set every "must be set for production" env var in the table
 - [ ] Add the production `GOOGLE_REDIRECT_URI` to the Google Cloud OAuth client's authorized
       redirect URIs (separate from setting the env var — both are required)
-- [ ] Run the migrations against whichever Supabase project production points at
+- [x] Run the migrations against whichever Supabase project production points at
       (`npx supabase db push --linked` — confirm `npx supabase migration list --linked` shows
-      no pending migrations first)
+      no pending migrations first). Done 2026-12-06: the linked project
+      (`endbsqasjwvsmdpvszze`) is at migration 074 with nothing pending. Re-check after every
+      new migration; CI does it automatically once its Supabase secrets are added.
+- [ ] After a migration, run `npm --prefix backend run db:types` and commit the regenerated
+      `backend/src/types/database.types.ts`
 - [ ] Click through the app once end-to-end in the deployed environment — nothing changed
       today has been seen in a real browser yet, only typechecked/built
 - [ ] Set real values on the Daily Targets screen — they're currently all zero, so dashboards
