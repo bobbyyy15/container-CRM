@@ -10,7 +10,8 @@ daily targets, service territories, monthly reporting, notifications, imports, a
 outreach suppression list.
 
 New to the project? Start with [`docs/HANDOFF.md`](docs/HANDOFF.md): setup, the rules the code
-follows, and the open task list.
+follows, and the open task list. Who owns which files, and the conflict rules, are in
+[`docs/TEAM_PLAN.md`](docs/TEAM_PLAN.md).
 
 See [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for current business rules and what's been
 built and verified. The Inventory module and Inquiry ticketing are both **built and covered by

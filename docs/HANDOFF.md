@@ -31,7 +31,7 @@ Contract -> Pickup`. There are four roles: **admin**, **sales_manager**, **procu
 | Routing | `frontend/src/app/route.ts`, `AppShell.tsx` | Each screen has a path (`/prospects`, `/sales-tracker`). The sidebar lives in `app/navigation.ts`. |
 | API | `backend/src` | Express. `routes/` (with role gates), then `controllers/` (zod validation), then `services/` (data). |
 | Database | `supabase/migrations` | Numbered migrations. Multi-step changes are `SECURITY DEFINER` SQL functions called through `supabaseAdmin.rpc(...)`. |
-| DB types | `backend/src/types/database.types.ts` | Generated. Nothing imports it yet (see task 4). |
+| DB types | `backend/src/types/database.types.ts` | Generated. Nothing imports it yet. Typing the client is lane A work in [TEAM_PLAN.md](TEAM_PLAN.md). |
 | Tests | `backend/src/**/*.test.ts`, `frontend/src/**/*.test.ts` | Backend uses `node:test` + tsx; frontend uses vitest. Both are pure-logic tests with no network. |
 | CI | `.github/workflows/ci.yml` | Builds, typechecks and tests both apps on `main`, `ken` and `denrei`. |
 
@@ -67,6 +67,9 @@ The business rules are in [SYSTEM_FLOW.md](SYSTEM_FLOW.md). Deployment steps are
 These are in priority order. Each one ends in something you can show: a pull request, a checked
 box, or a bug list. Ask before you change anything in section 5.
 
+You are **lane C** in [TEAM_PLAN.md](TEAM_PLAN.md). That file also lists which files each person
+owns. Bugs you find in another lane's files go on the bug list; do not fix them there yourself.
+
 ### Task 1: Click through the whole app in a browser, and file bugs
 
 A lot changed recently and has only been typechecked, never used. Log in once as each role (ask for
@@ -95,7 +98,8 @@ test accounts) and try the following:
 - **Every restyled screen, on a phone-width window as well.**
 
 Write each bug down with steps, what you expected, what happened, the role you used, and a
-screenshot. Fix the small ones yourself, one pull request each.
+screenshot. Fix the small ones in your own files (tests, docs) yourself. Report the rest to the file's owner
+(see TEAM_PLAN.md §3).
 
 ### Task 2: Finish the deployment checklist
 
@@ -124,14 +128,7 @@ There are only two SQL smoke files in `supabase/tests`. Add **pgTAP** tests that
 
 Add a CI job for them once they pass locally.
 
-### Task 4: Type the database client
-
-Pass the generated types to the Supabase client in `backend/src/config/supabase.ts`
-(`createClient<Database>(...)`). Fix the type errors this shows, one service at a time, in small
-pull requests. Expect real bugs among them, such as wrong column names: that is the point of the
-task.
-
-### Task 5 (when 1 to 3 are done): more frontend tests
+### Task 4 (when 1 to 3 are done): more frontend tests
 
 The frontend has 25 vitest tests, all on pure modules. Good next targets are
 `hooks/mapPipelineRow.ts`, the remaining mappers in `hooks/mappers.ts`, and the parsing in

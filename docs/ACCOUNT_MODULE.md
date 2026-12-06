@@ -136,17 +136,23 @@ what's actually connected. Either remove this display from the page (the note al
 points users to System Settings → Integrations for the real thing) or fetch
 `GET /api/v1/auth/google/status` and show the real connection state here instead.
 
-## 7. PIC linkage — schema exists, nothing uses it
+## 7. PIC linkage — built
 
-`pics.profile_id` (a nullable FK to `profiles.id`, `ON DELETE SET NULL`) has existed since the
-very first migration. **It is never read or written anywhere in the codebase** — not by the
-signup trigger, not by any controller, not by any SQL function. There is no UI to link a logged-
-in user to a PIC record. If "this user IS this PIC" needs to matter anywhere (e.g. a PIC seeing
-only their own assigned prospects/leads), that's entirely unbuilt — don't assume it works.
+Updated 2026-12-06. This section used to say `pics.profile_id` was never used. That is no longer
+true:
 
-(Don't confuse `pics.profile_id` with `prospect_clients.pic_id` /
-`warm_leads.pic_id` / `inquiries.pic_id` — those are a different, already-working concept: which
-PIC is *assigned to* a given record. That part works fine and is unrelated to this gap.)
+- **Signup** creates a PIC linked to the new profile (migration 025, `handle_new_user`).
+- **One active PIC per user** is enforced by the unique index `pics_one_active_per_profile`
+  (migration 028).
+- **Admin → User Management** can give a user without one a new PIC
+  (`POST /admin/users/:id/pic`). An existing PIC record cannot be re-linked; move records with
+  PIC reassignment instead.
+- **Every request** resolves the caller's active PIC in `requireAuth`
+  (`req.auth.profile.pic_id`), and all ownership checks use it (`services/ownership.ts`). A
+  sales manager therefore sees and changes only their own PIC's records.
+
+(`prospect_clients.pic_id` and the other `pic_id` columns are still a separate idea: which PIC a
+record is *assigned to*.)
 
 ## 8. Summary — bug list
 
@@ -157,11 +163,10 @@ PIC is *assigned to* a given record. That part works fine and is unrelated to th
 | 3 | ✅ Fixed — Account Settings "Save" fails when the username field is included | `UserProfileSettings.tsx` | Username is now shown read-only (it's a login credential, not user-editable) instead of being submitted in the save payload |
 | 4 | ✅ Fixed — Account Settings shows "Not connected" for Google regardless of actual state | `UserProfileSettings.tsx` | Now calls `/auth/google/status` live instead of reading the dropped column |
 | 5 | ~~`POST /auth/google/sync-provider` is dead code~~ — **misdiagnosed, not a bug.** `App.tsx`'s session effect calls it automatically whenever a session carries a `provider_refresh_token`. | `google.controller.ts` | None — no action needed |
-| 6 | `pics.profile_id` is a schema-only placeholder, never used | schema-wide | Not fixed here — this needs a product decision on what "a user IS a PIC" should actually do, not a code guess |
+| 6 | ✅ Resolved — `pics.profile_id` was described as unused | schema-wide | Built since: auto-created on signup (025), one active per user (028), admin can assign, and every ownership check uses it. See §7 |
 | 7 | ✅ Fixed — `role === 'user' ? 'pic' : role` shim in `requireAuth` | `auth.middleware.ts` | Confirmed 0 legacy rows on hosted, then deleted the shim |
 
-Item 6 is the one still open — it needs a product decision (see §7 above) before anyone should
-pick it up.
+All items are closed.
 
 ## 9. Reference — file map
 

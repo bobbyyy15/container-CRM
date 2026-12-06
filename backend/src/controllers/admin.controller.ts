@@ -49,15 +49,22 @@ export class AdminController {
   static async assignPic(req: Request, res: Response) {
     try {
       const targetId = req.params.id as string;
-      const { name } = req.body; // if we pass a name, we create a new PIC. if we pass pic_id, we link? Let's just create a new PIC linked to them for simplicity, or find existing.
-      if (!name) throw new Error("PIC Name is required");
+      // Creates a new PIC identity linked to this user. Linking an existing PIC
+      // record is not offered: reassign records to the new PIC instead.
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      if (!name) throw new Error('PIC Name is required');
+      if (name.length > 120) throw new Error('PIC Name must be 120 characters or fewer.');
 
-      // Check if they already have a PIC
-      const { data: existingPic } = await supabaseAdmin
+      // Only an *active* PIC blocks a new one (unique index pics_one_active_per_profile,
+      // migration 028). A user whose old PIC was deactivated may be given a new one;
+      // filtering on status also keeps maybeSingle() from failing on two rows.
+      const { data: existingPic, error: existingError } = await supabaseAdmin
         .from('pics')
         .select('id')
         .eq('profile_id', targetId)
+        .eq('status', 'active')
         .maybeSingle();
+      if (existingError) throw existingError;
 
       if (existingPic) {
         throw new Error("This user already has a linked PIC identity.");

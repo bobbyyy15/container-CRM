@@ -129,8 +129,7 @@ or flag its email with a warning.
 ## 8. Still open
 
 - **Needs a product decision:** RingCentral access scope (`docs/RINGCENTRAL_INTEGRATION.md`);
-  whether to adopt the spec's longer inquiry and quotation status lists; what "a user IS a PIC"
-  should mean for `pics.profile_id` (`docs/ACCOUNT_MODULE.md` §7).
+  whether to adopt the spec's longer inquiry and quotation status lists.
 - **Not built:** two-way Google Sheets sync (one-way export works); import history for the
   update-mode imports (needs a migration to allow their statuses).
 - **Testing:** no pgTAP / RLS tests yet; the generated database types are not used by the
