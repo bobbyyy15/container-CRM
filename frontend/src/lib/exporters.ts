@@ -48,7 +48,7 @@ export const PDF_BORDER: [number, number, number] = [217, 225, 236]
 
 export const PDF_LABELS: Record<string, string> = {
   co: 'Company', ref: 'Reference', pic: 'PIC', qty: 'Qty',
-  buyPU: 'Buy / Unit', sellPU: 'Sell / Unit',
+  buyPU: 'Tracking Buy', sellPU: 'Tracking Sell',
   totalBuy: 'Total Buy', totalSell: 'Total Sell',
   emailAddr: 'Email', neededBy: 'Needed By', prevStatus: 'Previous Status',
   currStatus: 'Current Status', altSize: 'Alt. Size', altCondition: 'Alt. Condition',

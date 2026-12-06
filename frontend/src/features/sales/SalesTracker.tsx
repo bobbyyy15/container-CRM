@@ -127,8 +127,8 @@ const SalesTracker = () => {
         <table className="crm">
           <thead><tr>
             <th>Sale #</th><th>Date</th><th>Company</th><th>Category</th><th>Size</th>
-            <th>Condition</th><th className="r">Qty</th><th className="r">Buy/Unit</th>
-            <th className="r">Sell/Unit</th><th className="r">Total Buy</th><th className="r">Total Sell</th>
+            <th>Condition</th><th className="r">Qty</th><th className="r">Tracking Buy</th>
+            <th className="r">Tracking Sell</th><th className="r">Total Buy</th><th className="r">Total Sell</th>
             <th className="r">Profit</th><th className="r">Margin</th><th>PIC</th><th>Status</th>
             <th className="col-actions">Actions</th>
           </tr></thead>
@@ -216,6 +216,8 @@ const SalesTracker = () => {
             { label: 'Category', value: viewRow.category },
             { label: 'Condition', value: viewRow.condition },
             { label: 'Quantity', value: viewRow.qty },
+            { label: 'Tracking Buy', value: `$${viewRow.buyPU.toLocaleString()}` },
+            { label: 'Tracking Sell', value: `$${viewRow.sellPU.toLocaleString()}` },
             { label: 'Total buy', value: `$${viewRow.totalBuy.toLocaleString()}` },
             { label: 'Total sell', value: `$${viewRow.totalSell.toLocaleString()}` },
             { label: 'Profit', value: `$${viewRow.profit.toLocaleString()}` },

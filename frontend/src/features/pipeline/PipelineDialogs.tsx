@@ -1087,11 +1087,11 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
             <input className="inp" type="number" min="1" value={totalUnits} onChange={event => setTotalUnits(Number(event.target.value))} required />
           </div>
           <div>
-            <FieldLabel label="Buying cost / unit ($)" required />
+            <FieldLabel label="Tracking Buy / unit ($)" required />
             <input className="inp" type="number" min="0" step="1" value={buyPerUnit || ''} onChange={event => setBuyPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
           </div>
           <div>
-            <FieldLabel label="Selling cost / unit ($)" required />
+            <FieldLabel label="Tracking Sell / unit ($)" required />
             <input className="inp" type="number" min="0" step="1" value={sellPerUnit || ''} onChange={event => setSellPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
           </div>
           <div style={{ gridColumn: '1 / -1', padding: 12, borderRadius: 8, background: 'var(--s2)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
