@@ -12,13 +12,6 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { useInventory, useInventorySummary } from '../../hooks/useInventory'
 import { useCatalogList } from '../../hooks/useCatalogList'
 
-const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
-  'In Stock':     { bg: '#D1FAE5', color: '#065F46' },
-  'Low Stock':    { bg: '#FEF3C7', color: '#92400E' },
-  'Out of Stock': { bg: '#FEE2E2', color: '#991B1B' },
-  'Reserved':     { bg: '#EDE9FE', color: '#4C1D95' },
-}
-
 // ─── Monthly Report ───────────────────────────────────────────────────────────
 
 // Shapes the report into the flat tables used by every export format, so the
@@ -256,7 +249,7 @@ const InventoryManagement = ({ role }: { role?: string }) => {
   }
 
   return (
-    <div className="page-scroll">
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {showNew    && <InventoryForm onClose={() => { setShowNew(false); setFormError('') }} />}
       {editRow    && <InventoryForm initial={editRow} onClose={() => { setEditRow(null); setFormError('') }} />}
       {showPaste  && <PasteBulkModal onClose={() => setShowPaste(false)} />}
@@ -264,56 +257,57 @@ const InventoryManagement = ({ role }: { role?: string }) => {
 
       <div className="page-header">
         <div>
-          <div className="page-title">Inventory Management</div>
-          <div className="page-desc">Track container stock across all depots and vendors.</div>
+          <h1 className="page-title">Stock</h1>
+          <div className="page-desc">Container stock by depot and vendor. Sellable is available minus reserved.</div>
         </div>
-        <div style={{ display:'flex', gap:8 }}>
+        <div className="page-actions">
           <RefreshButton cacheKey="inventory" label="Inventory" onRefresh={refresh} />
+          <ExportMenu data={inventory} filename="inventory" />
           {canWrite && (
             <>
-              <Btn variant="ghost" sm onClick={() => setShowImport(true)}><Ic n={I.upload} size={13} /> Import Excel</Btn>
-              <Btn variant="secondary" sm onClick={() => setShowPaste(true)}><Ic n={I.copy} size={13} /> Paste Bulk</Btn>
-              <Btn variant="primary" sm onClick={() => setShowNew(true)}><Ic n={I.plus} size={13} /> Add Inventory</Btn>
+              <Btn variant="secondary" sm onClick={() => setShowPaste(true)}><Ic n={I.copy} size={13} /> Paste bulk</Btn>
+              <Btn variant="secondary" sm onClick={() => setShowImport(true)}><Ic n={I.upload} size={13} /> Import Excel</Btn>
+              <Btn variant="primary" sm onClick={() => setShowNew(true)}><Ic n={I.plus} size={13} /> Add stock</Btn>
             </>
           )}
         </div>
       </div>
 
-      <div style={{ padding:'0 24px 16px', display:'grid', gridTemplateColumns:'repeat(5, 1fr)', gap:12 }}>
+      <div className="stat-strip in-page" aria-label="Stock totals">
         {[
-          { label:'Total Records',   val: summary?.total_records    ?? 0, color:'var(--t1)' },
-          { label:'Units Available', val: summary?.total_available  ?? 0, color:'var(--green)' },
-          { label:'Units Reserved',  val: summary?.total_reserved   ?? 0, color:'var(--amber)' },
-          { label:'Active Depots',   val: summary?.active_depots    ?? 0, color:'var(--brand)' },
-          { label:'Low / Out Stock', val: `${summary?.low_stock_count ?? 0} / ${summary?.out_of_stock_count ?? 0}`, color:'#DC2626' },
+          { label: 'Units available', val: summary?.total_available ?? 0, tone: '' },
+          { label: 'Units reserved', val: summary?.total_reserved ?? 0, tone: '' },
+          { label: 'Records', val: summary?.total_records ?? 0, tone: '' },
+          { label: 'Active depots', val: summary?.active_depots ?? 0, tone: '' },
+          { label: 'Low stock', val: summary?.low_stock_count ?? 0, tone: 'warn' },
+          { label: 'Out of stock', val: summary?.out_of_stock_count ?? 0, tone: 'bad' },
         ].map(k => (
-          <div key={k.label} className="kpi-card">
-            <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value" style={{ color:k.color }}>{k.val}</div>
+          <div key={k.label} className="stat-cell">
+            <div className="stat-label">{k.tone ? <span className={`status ${k.tone}`}>{k.label}</span> : k.label}</div>
+            <div className="stat-value">{Number(k.val).toLocaleString()}</div>
           </div>
         ))}
       </div>
 
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search size, condition, depot, vendor…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={sizeFilter}   onChange={e => setSizeFilter(e.target.value)}><option value="">All Sizes</option>{sizes.map(s=><option key={s}>{s}</option>)}</select>
-        <select className="sel" value={condFilter}   onChange={e => setCondFilter(e.target.value)}><option value="">All Conditions</option>{conds.map(c=><option key={c}>{c}</option>)}</select>
-        <select className="sel" value={depotFilter}  onChange={e => setDepotFilter(e.target.value)}><option value="">All Depots</option>{depots.map(d=><option key={d}>{d}</option>)}</select>
-        <select className="sel" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All Statuses</option><option>In Stock</option><option>Low Stock</option><option>Out of Stock</option><option>Reserved</option></select>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Size, condition, depot, vendor…" aria-label="Search stock" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="Size" value={sizeFilter}   onChange={e => setSizeFilter(e.target.value)}><option value="">All sizes</option>{sizes.map(s=><option key={s}>{s}</option>)}</select>
+        <select className="sel" aria-label="Condition" value={condFilter}   onChange={e => setCondFilter(e.target.value)}><option value="">All conditions</option>{conds.map(c=><option key={c}>{c}</option>)}</select>
+        <select className="sel" aria-label="Depot" value={depotFilter}  onChange={e => setDepotFilter(e.target.value)}><option value="">All depots</option>{depots.map(d=><option key={d}>{d}</option>)}</select>
+        <select className="sel" aria-label="Stock status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option><option>In Stock</option><option>Low Stock</option><option>Out of Stock</option><option>Reserved</option></select>
         <div className="toolbar-right">
-          <span className="count-label">{inventory.length} records</span>
-          <ExportMenu data={inventory} filename="inventory" />
+          <span className="count-label">{inventory.length.toLocaleString()} records</span>
         </div>
       </div>
 
-      <div style={{ flex:1, overflowY:'auto', padding:'0 24px 24px' }}>
-        <div className="card" style={{ overflow:'hidden' }}>
-          <table className="crm">
+      <div className="table-wrap">
+        <div>
+          <table className="crm list">
             <thead><tr>
-              <th>Container Spec</th><th>Condition</th><th>Depot / Yard</th><th>Vendor</th>
+              <th>Container</th><th>Condition</th><th>Depot</th><th>Vendor</th>
               <th className="r">Available</th><th className="r">Reserved</th>
-              <th className="r">Unit Cost</th><th className="r">Target Price</th>
-              <th>Status</th>{canWrite && <th>Actions</th>}
+              <th className="r">Unit cost</th><th className="r">Target price</th>
+              <th>Status</th>{canWrite && <th className="col-actions"><span className="sr-only">Actions</span></th>}
             </tr></thead>
             {inventory.loading && inventory.length === 0 ? (
               <TableSkeleton rows={8} cols={canWrite ? 10 : 9} asTable={true} />
@@ -327,29 +321,29 @@ const InventoryManagement = ({ role }: { role?: string }) => {
                     subtitle={canWrite
                       ? 'Add a record by hand, or import a vendor sheet to load stock in bulk.'
                       : 'No container stock has been loaded yet.'}
-                    actionLabel={canWrite ? 'Add Inventory' : undefined}
+                    actionLabel={canWrite ? 'Add stock' : undefined}
                     onAction={canWrite ? () => setShowNew(true) : undefined}
                   />
                 ) : inventory.map((row: any) => {
-                  const sc = STATUS_COLORS[row.status] || { bg:'var(--s3)', color:'var(--t3)' }
+                  const tone = ({ 'In Stock': 'ok', 'Low Stock': 'warn', 'Out of Stock': 'bad', 'Reserved': 'info' } as Record<string, string>)[row.status] ?? ''
                   return (
                     <tr key={row.id}>
-                      <td><div style={{ fontWeight:600, fontSize:13 }}>{row.container_size}</div><div style={{ fontSize:11, color:'var(--t4)' }}>{row.container_category}</div></td>
-                      <td style={{ fontSize:12.5 }}>{row.container_condition}</td>
-                      <td><div style={{ fontWeight:500, fontSize:13 }}>{row.depot_name}</div>{(row.city||row.state_province) && <div style={{ fontSize:11, color:'var(--t4)' }}>{[row.city,row.state_province,row.country].filter(Boolean).join(', ')}</div>}</td>
-                      <td style={{ fontSize:12.5, color:'var(--t3)' }}>{row.vendor_supplier||'—'}</td>
+                      <td><div className="cell-main">{row.container_size}</div><div className="cell-sub">{row.container_category}</div></td>
+                      <td>{row.container_condition}</td>
+                      <td><div className="cell-main" title={row.depot_name}>{row.depot_name}</div>{(row.city||row.state_province) && <div className="cell-sub">{[row.city,row.state_province,row.country].filter(Boolean).join(', ')}</div>}</td>
+                      <td className="muted">{row.vendor_supplier||'—'}</td>
                       <td className="r">
-                        <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:4 }}>
-                          {canWrite && <button style={{ background:'none', border:'1px solid var(--border)', borderRadius:4, width:20, height:20, cursor:'pointer', fontSize:13, color:'var(--t3)', display:'flex', alignItems:'center', justifyContent:'center' }} onClick={() => handleStockDelta(row.id,'available',-1)}>−</button>}
-                          <span style={{ fontWeight:700, fontFamily:'var(--mono)', minWidth:24, textAlign:'center' }}>{row.quantity_available}</span>
-                          {canWrite && <button style={{ background:'none', border:'1px solid var(--border)', borderRadius:4, width:20, height:20, cursor:'pointer', fontSize:13, color:'var(--t3)', display:'flex', alignItems:'center', justifyContent:'center' }} onClick={() => handleStockDelta(row.id,'available',1)}>+</button>}
+                        <div className="stepper">
+                          {canWrite && <button type="button" aria-label={`One fewer available at ${row.depot_name}`} onClick={() => handleStockDelta(row.id,'available',-1)}>−</button>}
+                          <span>{row.quantity_available}</span>
+                          {canWrite && <button type="button" aria-label={`One more available at ${row.depot_name}`} onClick={() => handleStockDelta(row.id,'available',1)}>+</button>}
                         </div>
                       </td>
-                      <td className="r mono">{row.quantity_reserved}</td>
-                      <td className="r mono">${Number(row.unit_cost).toLocaleString()}</td>
-                      <td className="r mono">${Number(row.target_sell_price||0).toLocaleString()}</td>
-                      <td><span style={{ padding:'3px 8px', borderRadius:5, fontSize:11, fontWeight:600, background:sc.bg, color:sc.color }}>{row.status}</span></td>
-                      {canWrite && <td><div style={{ display:'flex', gap:4 }}><Btn variant="ghost" sm title="Edit" onClick={() => setEditRow(row)}><Ic n={I.edit} size={13} /></Btn>{role==='admin' && <Btn variant="ghost" sm title="Delete" onClick={() => handleDelete(row.id)}><Ic n={I.removed} size={13} /></Btn>}</div></td>}
+                      <td className="r">{row.quantity_reserved}</td>
+                      <td className="r">${Number(row.unit_cost).toLocaleString()}</td>
+                      <td className="r">${Number(row.target_sell_price||0).toLocaleString()}</td>
+                      <td><span className={`status ${tone}`}>{row.status}</span></td>
+                      {canWrite && <td className="col-actions"><div className="row-actions"><Btn variant="ghost" sm className="btn-icon" title="Edit" ariaLabel={`Edit ${row.container_size} at ${row.depot_name}`} onClick={() => setEditRow(row)}><Ic n={I.edit} size={13} /></Btn>{role==='admin' && <Btn variant="ghost" sm className="icon-danger" title="Delete" ariaLabel={`Delete ${row.container_size} at ${row.depot_name}`} onClick={() => handleDelete(row.id)}><Ic n={I.removed} size={13} /></Btn>}</div></td>}
                     </tr>
                   )
                 })}

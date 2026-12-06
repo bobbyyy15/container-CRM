@@ -277,8 +277,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const [layout, setLayout] = useState<{ widths: Record<string, number>; frozen: number }>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(layoutKey) || '{}')
-      return { widths: saved.widths ?? {}, frozen: Number(saved.frozen) || 0 }
-    } catch { return { widths: {}, frozen: 0 } }
+      return { widths: saved.widths ?? {}, frozen: saved.frozen === undefined ? 2 : Number(saved.frozen) || 0 }
+    } catch { return { widths: {}, frozen: 2 } }
   })
   const saveLayout = (next: typeof layout) => {
     setLayout(next)
@@ -324,6 +324,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   }, [allFilteredSelected, someFilteredSelected])
 
   const COLS = [
+    // Company and Contact lead every view and stay frozen while the grid scrolls sideways.
+    { key: 'K', label: 'Company', field: 'company', w: 210 },
+    { key: 'L', label: 'Contact', field: 'contact', w: 160 },
     { key: 'A', label: 'Date Added', field: 'added', w: 108 },
     { key: 'B', label: 'PIC', field: 'pic', w: 70 },
     ...(mode === 'warm' ? [{ key: 'B2', label: 'Entry Path', field: 'entryPath', w: 112 }] : []),
@@ -335,8 +338,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     { key: 'H', label: 'Country', field: 'country', w: 120 },
     { key: 'I', label: 'State/Province', field: 'state', w: 120 },
     { key: 'J', label: 'City', field: 'city', w: 108 },
-    { key: 'K', label: 'Company Name', field: 'company', w: 210 },
-    { key: 'L', label: 'Contact Person', field: 'contact', w: 140 },
     { key: 'M', label: 'Direct Line', field: 'phone', w: 148, mono: true },
     { key: 'N', label: 'Phone 2', field: 'phone2', w: 140, mono: true },
     { key: 'O', label: 'Email — Active', field: 'emailAddr', w: 200, mono: true },
@@ -358,10 +359,11 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   }
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
   const widthOf = (col: { field: string; w: number }) => layout.widths[col.field] ?? col.w
-  // Frozen columns stay put beside the row numbers (44px) while the rest scroll under them.
+  // Frozen columns stay put beside the row-number column (52px) while the rest scroll
+  // under them. Company and Contact are frozen until someone changes it.
   const frozenCount = Math.min(layout.frozen, visibleCols.length)
   const frozenLeft = visibleCols.reduce<number[]>((lefts, col, i) => {
-    lefts.push(i === 0 ? 44 : lefts[i - 1] + widthOf(visibleCols[i - 1]))
+    lefts.push(i === 0 ? 52 : lefts[i - 1] + widthOf(visibleCols[i - 1]))
     return lefts
   }, [])
 
@@ -706,55 +708,41 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           <div className="page-title">{label}</div>
           <div className="page-desc">{desc}</div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="page-actions">
           <RefreshButton
             cacheKey={mode === 'warm' ? 'leads:warm-leads' : 'leads:prospects'}
             label={label}
             onRefresh={() => setRevision(v => v + 1)}
           />
-          {mode === 'prospect' && <Btn variant="primary" sm onClick={() => setImportMode('file')}><Ic n={I.upload} size={13} /> Import Excel</Btn>}
-          {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setShowNewProspect(true)}><Ic n={I.plus} size={13} /> New Prospect</Btn>}
-          {mode === 'warm' && <Btn variant="primary" sm onClick={() => setShowNewWarmLead(true)}><Ic n={I.plus} size={13} /> New Warm Lead</Btn>}
-          {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('paste')}><Ic n={I.copy} size={13} /> Paste Bulk</Btn>}
           <ExportMenu data={filtered} filename="pipeline_data" />
+          {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('paste')}><Ic n={I.copy} size={13} /> Paste bulk</Btn>}
+          {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('file')}><Ic n={I.upload} size={13} /> Import Excel</Btn>}
+          {mode === 'prospect' && <Btn variant="primary" sm onClick={() => setShowNewProspect(true)}><Ic n={I.plus} size={13} /> New prospect</Btn>}
+          {mode === 'warm' && <Btn variant="primary" sm onClick={() => setShowNewWarmLead(true)}><Ic n={I.plus} size={13} /> New warm lead</Btn>}
         </div>
       </div>
 
-      {/* Summary strip */}
-      <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
+      {/* Stats: counts cover the rows in view (search and filters applied). */}
+      <div className="stat-strip in-page" aria-label="Counts for the rows in view">
         {[
-          { label: 'Total', val: filtered.length, color: 'var(--t3)', channel: 'all' as OutreachChannel },
-          { label: 'Proceed', val: proceed, color: 'var(--green)', channel: 'all' as OutreachChannel },
-          { label: 'Call Eligible', val: callElig, color: '#0D9488', channel: 'call' as OutreachChannel },
-          { label: 'Text Eligible', val: textElig, color: 'var(--purple)', channel: 'text' as OutreachChannel },
-          { label: 'Email Eligible', val: emailElig, color: 'var(--brand)', channel: 'email' as OutreachChannel },
+          { label: 'Records in view', val: filtered.length, sub: `${proceed.toLocaleString()} marked Proceed`, channel: 'all' as OutreachChannel },
+          { label: 'Call eligible', val: callElig, sub: 'have a phone number', channel: 'call' as OutreachChannel },
+          { label: 'Text eligible', val: textElig, sub: 'can receive texts', channel: 'text' as OutreachChannel },
+          { label: 'Email eligible', val: emailElig, sub: 'have an email address', channel: 'email' as OutreachChannel },
         ].map(s => (
+          // Each count opens the outreach sheet holding exactly the contacts it counted.
           <button
             key={s.label}
             type="button"
-            className="stat-chip"
+            className="stat-cell stat-link"
             title={`Open these ${s.label.toLowerCase()} contacts in the outreach sheet`}
             onClick={() => onNav?.('contact-outreach', { channel: s.channel, state: stateFilter || undefined })}
           >
-            <span style={{ fontSize: 18, fontWeight: 700, color: s.color, fontFamily: 'var(--mono)' }}>{s.val}</span>
-            <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>{s.label}</span>
+            <div className="stat-label">{s.label}</div>
+            <div className="stat-value">{s.val.toLocaleString()}</div>
+            <div className="stat-sub">{s.sub}</div>
           </button>
         ))}
-        {mode === 'prospect' && missingContact > 0 && (
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setMissingContactOnly(value => !value)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 6, padding: '2px 10px', borderRadius: 999,
-              background: missingContactOnly ? 'var(--amber-bg, #FEF3C7)' : 'transparent',
-              border: '1px solid var(--amber, #D97706)', color: 'var(--amber, #D97706)',
-            }}
-            title="Companies imported without a named contact yet"
-          >
-            <span style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--mono)' }}>{missingContact}</span>
-            <span style={{ fontSize: 11.5 }}>Missing Contact{missingContactOnly ? ' — showing only these' : ''}</span>
-          </button>
-        )}
       </div>
 
       {/* Toolbar */}
@@ -782,26 +770,21 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           </select>
         )}
 
-        {selected.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', background: 'var(--brand-bg)', borderRadius: 7, fontSize: 12, fontWeight: 600, color: 'var(--brand)' }}>
-            {selected.length} selected
-            <Btn variant="ghost" sm disabled={bulkDeleting} onClick={() => setShowAssignPic(true)}>Assign PIC</Btn>
-            {mode === 'prospect'
-              ? <Btn variant="ghost" sm disabled={bulkDeleting} onClick={() => Promise.all(selected.map(handleConvert))}>→ Warm Lead</Btn>
-              : <Btn variant="ghost" sm disabled={bulkDeleting} onClick={() => setInquiryWarmLeadId(selected[0])}>Create Inquiry</Btn>
-            }
-            <Btn variant="danger" sm disabled={bulkDeleting} onClick={handleBulkDelete}>
-              <Ic n={I.removed} size={12} /> {bulkDeleting
-                ? (deleteProgress ? `Deleting ${deleteProgress.done.toLocaleString()} of ${deleteProgress.total.toLocaleString()}…` : 'Deleting…')
-                : `Delete (${selected.length})`}
-            </Btn>
-          </div>
+        {mode === 'prospect' && missingContact > 0 && (
+          <button
+            type="button"
+            className={`filter-chip${missingContactOnly ? ' on' : ''}`}
+            aria-pressed={missingContactOnly}
+            onClick={() => setMissingContactOnly(value => !value)}
+            title="Companies imported without a named contact yet"
+          >
+            <span className="status warn">{missingContact.toLocaleString()} missing a contact</span>
+          </button>
         )}
 
         <div className="toolbar-right">
-          <span className="count-label">{filtered.length} records</span>
           <Btn
-            variant="ghost" sm
+            variant="secondary" sm
             onClick={() => {
               const withPhone = filtered.filter(r => r.phone)
               if (!withPhone.length) return toast('No phone numbers in the current view to copy.', 'error')
@@ -818,7 +801,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           filters run on what was returned. Say so when the list was cut off, instead of
           letting a partial list pass for the whole thing. */}
       {listMeta?.truncated && (
-        <div role="status" style={{ margin: '0 20px 8px', padding: '8px 12px', borderRadius: 8, background: 'var(--amber-bg, #FFFBEB)', color: 'var(--t2)', fontSize: 12 }}>
+        <div role="status" className="notice">
           Showing the newest {prospectsData.length.toLocaleString()} of {(listMeta.scope_total ?? prospectsData.length).toLocaleString()} {label}. Search and filters only cover these rows{isAdmin && picScope === 'all' ? ' — pick a PIC to narrow the list' : ''}.
         </div>
       )}
@@ -899,16 +882,16 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         )}
         <div style={{ minWidth: 'max-content' }}>
           {/* Column header row */}
-          <div style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5, background: 'var(--s2)', borderBottom: '2px solid var(--border)' }}>
+          <div className="grid-head" style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5 }}>
             {/* Row num + checkbox */}
-            <div style={{ width: 44, minWidth: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid var(--border)', background: 'var(--s2)', position: 'sticky', left: 0, zIndex: 6 }}>
+            <div className="grid-rownum" style={{ width: 52, minWidth: 52, position: 'sticky', left: 0, zIndex: 7 }}>
               <input
                 ref={selectAllRef}
                 type="checkbox"
                 className="cb"
                 checked={allFilteredSelected}
                 disabled={bulkDeleting || filtered.length === 0}
-                aria-label="Select all visible records"
+                aria-label="Select all rows in view"
                 onChange={e => setSelected(e.target.checked ? filtered.map(r => r.id) : [])}
               />
             </div>
@@ -918,12 +901,12 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 <div
                   key={col.key}
                   style={{
-                    minWidth: widthOf(col), width: widthOf(col), padding: '7px 12px',
-                    borderRight: ci === frozenCount - 1 ? '2px solid var(--border)' : '1px solid var(--border)', cursor: 'pointer', userSelect: 'none',
+                    minWidth: widthOf(col), width: widthOf(col), padding: '0 12px', height: 36,
+                    borderRight: ci === frozenCount - 1 ? '1px solid var(--border)' : '1px solid var(--border-s)', cursor: 'pointer', userSelect: 'none',
                     display: 'flex', alignItems: 'center', position: ci < frozenCount ? 'sticky' : 'relative',
                     left: ci < frozenCount ? frozenLeft[ci] : undefined, zIndex: ci < frozenCount ? 6 : undefined,
                     // Highlight the header when its whole column is the active selection.
-                    background: isColSelected ? 'var(--brand-50)' : 'var(--s2)',
+                    background: isColSelected ? 'var(--brand-bg)' : 'var(--s2)',
                   }}
                   title={`Click or drag to select ${col.label} · Ctrl+C to copy · Right-click to sort, filter or freeze`}
                   onMouseDown={(e) => {
@@ -950,7 +933,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 >
                   <div style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                     <span className="col-header-letter">{col.key}</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: colFilters[col.field] || sort?.field === col.field ? 'var(--brand)' : 'var(--t3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{col.label}</span>
+                    <span className="grid-head-label" style={colFilters[col.field] || sort?.field === col.field ? { color: 'var(--brand)' } : undefined}>{col.label}</span>
                     {sort?.field === col.field && <span style={{ marginLeft: 4, color: 'var(--brand)', fontSize: 11 }}>{sort.dir === 'asc' ? '↑' : '↓'}</span>}
                     {colFilters[col.field] && <span title={`Filtered: contains "${colFilters[col.field]}"`} style={{ marginLeft: 4, color: 'var(--brand)', fontSize: 10 }}>●</span>}
                   </div>
@@ -965,8 +948,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 </div>
               )
             })}
-            <div style={{ minWidth: 232, width: 232, padding: '7px 12px' }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--t3)' }}>ACTIONS</span>
+            <div style={{ minWidth: 200, width: 200, padding: '0 12px', display: 'flex', alignItems: 'center' }}>
+              <span className="grid-head-label">Actions</span>
             </div>
           </div>
 
@@ -989,14 +972,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             const ri = windowStart + windowIndex
             const isRemoved = row.cat === 'Removed'
             const isSel = selected.includes(row.id)
-            const rowBg = isSel ? 'var(--brand-50)' : isRemoved ? 'var(--red-bg)' : ri % 2 === 1 ? 'var(--s2)' : 'var(--ws)'
             return (
               <div
                 key={row.id}
-                style={{ display: 'flex', background: rowBg, borderBottom: '1px solid var(--border-s)', transition: 'background 0.1s' }}
+                className={`grid-row${isSel ? ' selected' : ''}${isRemoved ? ' removed' : ''}`}
+                style={{ display: 'flex' }}
               >
                 {/* Checkbox + row num */}
-                <div style={{ width: 44, minWidth: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid var(--border-s)', background: 'var(--s2)', position: 'sticky', left: 0, zIndex: 1, gap: 4 }}>
+                <div className="grid-rownum" style={{ width: 52, minWidth: 52, position: 'sticky', left: 0, zIndex: 1 }}>
                   <input
                     type="checkbox"
                     className="cb"
@@ -1010,7 +993,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                       selecting a whole column. */}
                   <span
                     style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       color: bounds && ri >= bounds.r1 && ri <= bounds.r2 && bounds.c1 === 0 && bounds.c2 === visibleCols.length - 1 ? 'var(--brand)' : 'var(--t4)',
                       fontWeight: bounds && ri >= bounds.r1 && ri <= bounds.r2 && bounds.c1 === 0 && bounds.c2 === visibleCols.length - 1 ? 700 : 400,
                       fontFamily: 'var(--mono)',
@@ -1077,10 +1060,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                         position: isFrozen ? 'sticky' : 'relative',
                         left: isFrozen ? frozenLeft[ci] : undefined,
                         zIndex: isEditing ? 4 : isFrozen ? 3 : picked ? 2 : undefined,
-                        // A frozen cell needs a solid background, or the scrolled cells show through.
-                        background: picked
-                          ? (isFrozen ? 'var(--brand-50)' : 'rgba(49,94,246,0.14)')
-                          : isFrozen ? rowBg : undefined,
+                        // A frozen cell takes the row's own background, or the scrolled cells show through.
+                        background: picked ? 'var(--brand-bg)' : isFrozen ? 'inherit' : undefined,
                         // Outline the block edges so a range reads as one selection.
                         borderRight: picked && bounds && ci === bounds.c2 ? '1px solid var(--brand)' : ci === frozenCount - 1 ? '2px solid var(--border)' : '1px solid var(--border-s)',
                         borderLeft: picked && bounds && ci === bounds.c1 ? '1px solid var(--brand)' : undefined,
@@ -1282,27 +1263,27 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                           )}
                         </div>
                       ) : col.field === 'contact' && row.contactMissing ? (
-                        <span style={{ fontSize: 11.5, color: 'var(--amber, #D97706)', fontStyle: 'italic' }}>No contact yet</span>
+                        <span className="status warn">No contact yet</span>
                       ) : col.badge && val ? (
                         <Badge status={val as BadgeStatus} />
                       ) : col.mono ? (
-                        <span className="mono truncate" style={{ fontSize: 12, color: col.field === 'emailAddr' ? 'var(--brand)' : 'var(--t2)' }}>{val || <span style={{ color: 'var(--border)' }}>—</span>}</span>
+                        <span className="mono truncate" style={{ fontSize: 12.5, color: 'var(--t2)' }}>{val || <span className="nil">—</span>}</span>
                       ) : (
-                        <span className="truncate" style={{ fontSize: 12.5, color: col.field === 'company' ? 'var(--t1)' : col.field === 'pic' ? 'var(--brand)' : 'var(--t2)', fontWeight: col.field === 'company' ? 600 : col.field === 'pic' ? 700 : 400 }}>
-                          {val || <span style={{ color: 'var(--border)' }}>—</span>}
+                        <span className="truncate" style={{ fontSize: 13, color: col.field === 'company' ? 'var(--t1)' : 'var(--t2)', fontWeight: col.field === 'company' ? 500 : 400 }}>
+                          {val || <span className="nil">—</span>}
                         </span>
                       )}
                     </div>
                   )
                 })}
-                <div style={{ minWidth: 232, width: 232, padding: '0 8px', display: 'flex', alignItems: 'center', gap: 2 }}>
+                <div className="grid-actions" style={{ minWidth: 200, width: 200 }}>
                   {mode === 'prospect'
-                    ? <Btn variant="ghost" sm style={{ color: 'var(--brand)' }} onClick={(e) => { e.stopPropagation(); handleConvert(row.id); }}>→ Warm</Btn>
-                    : <Btn variant="ghost" sm style={{ color: 'var(--brand)' }} onClick={(e) => { e.stopPropagation(); setInquiryWarmLeadId(row.id); }}>Inquiry</Btn>
+                    ? <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); handleConvert(row.id); }}>To warm lead</Btn>
+                    : <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); setInquiryWarmLeadId(row.id); }}>Inquiry</Btn>
                   }
-                  <Btn variant="ghost" sm style={{ color: 'var(--red)' }} onClick={(e) => { e.stopPropagation(); handleRemove(row); }}>Remove</Btn>
-                  <Btn variant="danger" sm title="Permanently delete this record" onClick={(e) => { e.stopPropagation(); handleDelete(row); }}>
-                    <Ic n={I.removed} size={12} />
+                  <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); handleRemove(row); }}>Remove</Btn>
+                  <Btn variant="ghost" sm className="icon-danger" title="Permanently delete this record" ariaLabel={`Delete ${row.company || 'record'} permanently`} onClick={(e) => { e.stopPropagation(); handleDelete(row); }}>
+                    <Ic n={I.removed} size={13} />
                   </Btn>
                 </div>
               </div>
@@ -1313,20 +1294,20 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       </div>
 
       {/* Footer */}
-      <div style={{ padding: '7px 20px', background: 'var(--s2)', borderTop: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: 'var(--t4)', flexShrink: 0 }}>
+      <div className="grid-foot">
         <span>
           Showing {filtered.length.toLocaleString()} of {(listMeta?.scope_total ?? prospectsData.length).toLocaleString()} active records
           {bounds && (
-            <span style={{ marginLeft: 10, color: 'var(--brand)', fontWeight: 600 }}>
-              · {bounds.r2 - bounds.r1 + 1} × {bounds.c2 - bounds.c1 + 1} selected — drag any direction, Shift+arrows to extend, Ctrl+C to copy
+            <span style={{ marginLeft: 10, color: 'var(--t1)', fontWeight: 500 }}>
+              · {bounds.r2 - bounds.r1 + 1} × {bounds.c2 - bounds.c1 + 1} selected — Ctrl+C to copy, Ctrl+V to paste, Delete to clear
             </span>
           )}
         </span>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className="segmented" role="group" aria-label="Row density">
           {(['Compact', 'Standard', 'Comfortable'] as const).map(d => (
             <button
-              key={d} className="btn btn-ghost btn-xs"
-              style={{ fontWeight: density === d ? 600 : 400, color: density === d ? 'var(--brand)' : undefined }}
+              key={d} type="button" className={density === d ? 'on' : ''}
+              aria-pressed={density === d}
               onClick={() => setDensity(d)}
             >
               {d}
@@ -1334,6 +1315,25 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           ))}
         </div>
       </div>
+      {selected.length > 0 && (
+        <div className="bulk-bar" role="toolbar" aria-label="Actions for selected rows">
+          <span className="bulk-count">{selected.length.toLocaleString()} selected</span>
+          <button type="button" aria-label="Copy phone numbers" onClick={() => {
+            const phones = filtered.filter(r => selected.includes(r.id) && r.phone).map(r => r.phone)
+            if (!phones.length) return toast('None of the selected rows has a phone number.', 'error')
+            navigator.clipboard.writeText(phones.join('\n'))
+            toast(`Copied ${phones.length} phone numbers for RingCentral.`, 'success')
+          }}><Ic n={I.phone} size={14} /><span className="bb-label">Copy numbers</span></button>
+          <button type="button" aria-label="Assign PIC" onClick={() => setShowAssignPic(true)}><Ic n={I.customer} size={14} /><span className="bb-label">Assign PIC</span></button>
+          {mode === 'prospect'
+            ? <button type="button" aria-label="Move to warm leads" onClick={() => Promise.all(selected.map(handleConvert))}><Ic n={I.lead} size={14} /><span className="bb-label">Move to warm leads</span></button>
+            : <button type="button" aria-label="Create inquiry" onClick={() => setInquiryWarmLeadId(selected[0])}><Ic n={I.inquiry} size={14} /><span className="bb-label">Create inquiry</span></button>}
+          <button type="button" aria-label="Delete selected" disabled={bulkDeleting} onClick={handleBulkDelete}><Ic n={I.removed} size={14} /><span className="bb-label">{bulkDeleting
+            ? (deleteProgress ? `Deleting ${deleteProgress.done.toLocaleString()} of ${deleteProgress.total.toLocaleString()}…` : 'Deleting…')
+            : 'Delete'}</span></button>
+          <button type="button" className="bulk-close" aria-label="Clear selection" onClick={() => setSelected([])}><Ic n={I.x} size={14} /></button>
+        </div>
+      )}
       {importMode && (
         <ProspectImportDialog
           key={importMode}

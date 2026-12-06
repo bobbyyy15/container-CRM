@@ -134,30 +134,38 @@ const QuotationList = () => {
           onSaved={() => setRevision(value => value + 1)}
         />
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12, padding: '16px 20px', flexShrink: 0, background: 'var(--ws)', borderBottom: '1px solid var(--border-s)' }}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Quotations</h1>
+          <div className="page-desc">Quotes raised from approved inquiries. Mark them as the customer responds, then record the sale.</div>
+        </div>
+        <div className="page-actions">
+          <RefreshButton cacheKey="deals:quotations" label="Quotations" onRefresh={() => setRevision(value => value + 1)} />
+          <ExportMenu data={filteredQuotes} filename="quotations" />
+          <Btn variant="primary" sm onClick={() => setShowQuotation(true)}><Ic n={I.plus} size={13} /> New quotation</Btn>
+        </div>
+      </div>
+
+      <div className="stat-strip in-page" aria-label="Quotations by status">
         {[
-          { label: 'Draft', val: quotes.filter(q => q.status === 'Draft').length, icon: I.edit, color: '#6B7280' },
-          { label: 'Sent', val: quotes.filter(q => q.status === 'Sent').length, icon: I.mail, color: '#315EF6' },
-          { label: 'Viewed', val: quotes.filter(q => q.status === 'Viewed').length, icon: I.search, color: '#7C3AED' },
-          { label: 'Accepted', val: quotes.filter(q => q.status === 'Accepted').length, icon: I.check, color: '#059669' },
-          { label: 'Rejected', val: quotes.filter(q => q.status === 'Rejected').length, icon: I.x, color: '#DC2626' },
-          { label: 'Converted', val: quotes.filter(q => q.status === 'Converted').length, icon: I.sales, color: '#0D9488' },
+          { label: 'Draft', tone: 'off' },
+          { label: 'Sent', tone: 'info' },
+          { label: 'Viewed', tone: 'info' },
+          { label: 'Accepted', tone: 'ok' },
+          { label: 'Rejected', tone: 'bad' },
+          { label: 'Converted', tone: 'ok' },
         ].map(s => (
-          <div key={s.label} className="card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 11 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: `${s.color}15`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Ic n={s.icon} size={15} />
-            </div>
-            <div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--t1)' }}>{s.val}</div>
-              <div style={{ fontSize: 11, color: 'var(--t4)' }}>{s.label}</div>
-            </div>
+          <div key={s.label} className="stat-cell">
+            <div className="stat-label"><span className={`status ${s.tone}`}>{s.label}</span></div>
+            <div className="stat-value">{quotes.filter(q => q.status === s.label).length.toLocaleString()}</div>
           </div>
         ))}
       </div>
+
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search quotations…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-          <option value="">All Statuses</option>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search quotations…" aria-label="Search quotations" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="">All statuses</option>
           <option value="Draft">Draft</option>
           <option value="Sent">Sent</option>
           <option value="Viewed">Viewed</option>
@@ -170,17 +178,12 @@ const QuotationList = () => {
           <option value="sent">Sent</option>
           <option value="unsent">Unsent</option>
         </select>
-        <select className="sel" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{quotePics.map(p => <option key={p} value={p}>{p}</option>)}</select>
+        <select className="sel" aria-label="PIC" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{quotePics.map(p => <option key={p} value={p}>{p}</option>)}</select>
         <BulkBar count={selection.selected.length} busy={bulkDeleting} onDelete={handleBulkDelete} />
-        <div className="toolbar-right">
-          <RefreshButton cacheKey="deals:quotations" label="Quotations" onRefresh={() => setRevision(value => value + 1)} />
-          <ExportMenu data={filteredQuotes} filename="quotations" />
-          <Btn variant="primary" sm onClick={() => setShowQuotation(true)}><Ic n={I.plus} size={13} /> Create Quotation</Btn>
-        </div>
       </div>
-      {actionError && <div style={{ margin: '0 20px 10px', padding: 9, borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12 }}>{actionError}</div>}
+      {actionError && <div role="alert" className="inline-error">{actionError}</div>}
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
             <th className="col-check">
               <input
@@ -193,9 +196,9 @@ const QuotationList = () => {
                 onChange={e => selection.toggleAll(e.target.checked)}
               />
             </th>
-            <th>Quote #</th><th>Date</th><th>Company</th><th>Category</th><th>Size</th><th>Condition</th>
-            <th className="r">Qty</th><th className="r">Total Sell</th><th className="r">Est. Profit</th>
-            <th className="r">Margin</th><th>Sent</th><th>Status</th><th>Source</th><th>PIC</th><th className="col-actions">Actions</th>
+            <th>Quote</th><th>Date</th><th>Company</th><th>Category</th><th>Size</th><th>Condition</th>
+            <th className="r">Qty</th><th className="r">Total sell</th><th className="r">Est. profit</th>
+            <th className="r">Margin</th><th>Sent</th><th>Status</th><th>Source</th><th>PIC</th><th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           {quotes.loading && filteredQuotes.length === 0 ? (
             <TableSkeleton rows={8} cols={16} asTable={true} />
@@ -209,12 +212,12 @@ const QuotationList = () => {
                   subtitle={search || statusFilter || picFilter
                     ? 'No quotations match your filters. Try clearing the search or dropdowns.'
                     : 'No quotations have been raised yet.'}
-                  actionLabel="Create Quotation"
+                  actionLabel="New quotation"
                   onAction={() => setShowQuotation(true)}
                 />
               )}
             {filteredQuotes.map(q => (
-              <tr key={q.ref} style={selection.isSelected(q.id) ? { background: 'var(--brand-50)' } : undefined}>
+              <tr key={q.ref} className={selection.isSelected(q.id) ? 'selected' : undefined}>
                 <td className="col-check">
                   <input
                     type="checkbox"
@@ -225,38 +228,36 @@ const QuotationList = () => {
                     onChange={() => selection.toggle(q.id)}
                   />
                 </td>
-                <td><span className="ref-id" style={{ color: 'var(--purple)' }}>{q.ref}</span></td>
-                <td style={{ fontSize: 12.5 }}>{q.date}</td>
+                <td><span className="ref-id">{q.ref}</span></td>
+                <td>{q.date}</td>
                 <td>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--t1)' }}>{q.co}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>{q.contact}</div>
+                  <div className="cell-main">{q.co}</div>
+                  <div className="cell-sub">{q.contact}</div>
                 </td>
-                <td style={{ fontSize: 12.5 }}>{q.category}</td>
+                <td className="trunc" title={q.category}>{q.category}</td>
                 <td className="mono">{q.size}</td>
-                <td style={{ fontSize: 12 }}>{q.condition}</td>
-                <td className="r mono bold">{q.qty}</td>
+                <td className="muted">{q.condition}</td>
+                <td className="r">{q.qty}</td>
                 <td className="r revenue-cell">${q.sellTotal.toLocaleString()}</td>
                 <td className="r profit-cell">${q.profit.toLocaleString()}</td>
-                <td className="r mono" style={{ fontWeight: 700, color: 'var(--green)' }}>{q.margin.toFixed(1)}%</td>
-                <td>
-                  <span className={`badge ${q.sent ? 'b-green' : 'b-amber'}`} style={{ fontSize: 10.5 }}>{q.sent ? 'Sent' : 'Unsent'}</span>
-                </td>
+                <td className="r">{q.margin.toFixed(1)}%</td>
+                <td><span className={`status ${q.sent ? 'ok' : 'warn'}`}>{q.sent ? 'Sent' : 'Unsent'}</span></td>
                 <td><Badge status={q.status as BadgeStatus} /></td>
-                <td><span className="ref-id" style={{ color: 'var(--orange)', fontSize: 11 }}>{q.source}</span></td>
+                <td><span className="ref-id" style={{ color: 'var(--t3)' }}>{q.source || '—'}</span></td>
                 <td><ChipPIC label={q.pic} /></td>
                 <td className="col-actions">
                   <div className="row-actions">
                     <Btn variant="ghost" sm onClick={() => setViewRow(q)}>View</Btn>
                     {(quotationActions[q.status] || []).length > 0 && (
-                      <select className="sel" value="" aria-label={`Update ${q.ref} status`} onChange={e => { if (e.target.value) updateQuotationStatus(q.id, e.target.value) }} style={{ padding: '4px 8px', fontSize: 11, minWidth: 112 }}>
+                      <select className="sel" value="" aria-label={`Update ${q.ref} status`} onChange={e => { if (e.target.value) updateQuotationStatus(q.id, e.target.value) }} style={{ minWidth: 128 }}>
                         <option value="">Change status…</option>
                         {quotationActions[q.status].map(status => <option key={status} value={status}>Mark {status}</option>)}
                       </select>
                     )}
-                    {q.status === 'Accepted' && <Btn variant="ghost" sm style={{ color: 'var(--green)' }} onClick={() => setSaleQuotationId(q.id)}>→ Sale</Btn>}
-                    {q.status !== 'Converted' && <Btn variant="ghost" sm style={{ color: 'var(--red)' }} onClick={() => removeQuotation(q)}>Remove</Btn>}
-                    <Btn variant="danger" sm onClick={() => handleDelete(q)} title="Permanently delete this quotation">
-                      <Ic n={I.removed} size={12} /> Delete
+                    {q.status === 'Accepted' && <Btn variant="ghost" sm onClick={() => setSaleQuotationId(q.id)}>Record sale</Btn>}
+                    {q.status !== 'Converted' && <Btn variant="ghost" sm onClick={() => removeQuotation(q)}>Remove</Btn>}
+                    <Btn variant="ghost" sm className="icon-danger" title="Permanently delete this quotation" ariaLabel={`Delete quotation ${q.ref}`} onClick={() => handleDelete(q)}>
+                      <Ic n={I.removed} size={13} />
                     </Btn>
                   </div>
                 </td>

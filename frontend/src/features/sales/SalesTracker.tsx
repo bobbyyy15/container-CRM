@@ -114,12 +114,11 @@ const SalesTracker = () => {
   }
 
   const handleDeleteSale = async (id: string, ref: string) => {
-    // askConfirm resolves to an object, so this must read .confirmed: testing the
-    // object itself is always truthy and deleted the sale even when the user cancelled.
+    // askConfirm resolves to { confirmed }; checking the object itself let Cancel delete.
     const { confirmed } = await askConfirm({
-      title: `Delete Sale ${ref}`,
-      message: `Are you sure you want to delete this sale record? This action cannot be undone.`,
-      confirmLabel: 'Delete Sale',
+      title: `Delete sale ${ref}?`,
+      message: 'The sale record is removed for good. This cannot be undone.',
+      confirmLabel: 'Delete sale',
       danger: true,
     })
     if (!confirmed) return
@@ -186,26 +185,40 @@ const SalesTracker = () => {
           onSaved={() => setRevision(value => value + 1)}
         />
       )}
-      {/* Financial KPI strip */}
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-s)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, flexShrink: 0 }}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Sales</h1>
+          <div className="page-desc">Closed deals with buy and sell per unit. Totals follow the filters below and leave out cancelled sales.</div>
+        </div>
+        <div className="page-actions">
+          <RefreshButton cacheKey="deals:sales" label="Sales" onRefresh={() => setRevision(value => value + 1)} />
+          <ExportMenu data={exportRows} filename="sales" />
+          <Btn variant="secondary" sm onClick={() => setShowImport(true)}><Ic n={I.export} size={13} /> Import sales</Btn>
+          <Btn variant="secondary" sm onClick={() => setShowManualSale(true)}><Ic n={I.plus} size={13} /> Record manually</Btn>
+          <Btn variant="primary" sm onClick={() => setShowSale(true)}><Ic n={I.plus} size={13} /> Sale from quotation</Btn>
+        </div>
+      </div>
+
+      <div className="stat-strip in-page" aria-label="Totals for the sales in view">
         {[
-          { label: 'Units Sold', val: totalUnits.toString(), color: '#7C3AED' },
-          { label: 'Total Buy', val: money(totalBuy), color: 'var(--t3)' },
-          { label: 'Total Sell', val: money(totalSell), color: 'var(--brand)' },
-          { label: 'Profit', val: money(totalProfit), color: 'var(--green)' },
-          { label: 'Profit Margin', val: `${totalMargin.toFixed(1)}%`, color: '#0D9488' },
+          { label: 'Gross profit', val: money(totalProfit), sub: `${countedSales.length.toLocaleString()} sales, ${dateRange.toLowerCase()}${cancelledCount ? ` · ${cancelledCount} cancelled not counted` : ''}` },
+          { label: 'Revenue', val: money(totalSell), sub: '' },
+          { label: 'Buying cost', val: money(totalBuy), sub: '' },
+          { label: 'Units sold', val: totalUnits.toLocaleString(), sub: '' },
+          { label: 'Avg margin', val: `${totalMargin.toFixed(1)}%`, sub: '' },
         ].map(k => (
-          <div key={k.label} style={{ textAlign: 'center', padding: '8px 0', borderRight: '1px solid var(--border-s)' }}>
-            <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{k.label}</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: k.color, fontFamily: 'var(--mono)' }}>{k.val}</div>
+          <div key={k.label} className="stat-cell">
+            <div className="stat-label">{k.label}</div>
+            <div className="stat-value">{k.val}</div>
+            {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
       </div>
 
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search invoice, release, company…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{salesPics.map(p => <option key={p} value={p}>{p}</option>)}</select>
-        <select className="sel" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All Categories</option>{salesCategories.map(c => <option key={c} value={c}>{c}</option>)}</select>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Invoice, release or company…" aria-label="Search sales" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="PIC" value={picFilter} onChange={e => setPicFilter(e.target.value)}><option value="">All PICs</option>{salesPics.map(p => <option key={p} value={p}>{p}</option>)}</select>
+        <select className="sel" aria-label="Category" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{salesCategories.map(c => <option key={c} value={c}>{c}</option>)}</select>
         <select className="sel" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Sale status">
           <option value="">All statuses</option>
           <option value="Won">Won</option>
@@ -218,19 +231,18 @@ const SalesTracker = () => {
           <option value="Partially Paid">Partially paid</option>
           <option value="Unpaid">Unpaid</option>
         </select>
-        <select className="sel" value={dateRange} onChange={e => setDateRange(e.target.value)}><option>This Month</option><option>Last Month</option><option>All Time</option></select>
-        <BulkBar count={selection.selected.length} busy={bulkDeleting} onDelete={handleBulkDelete} />
-        <div className="toolbar-right">
-          <RefreshButton cacheKey="deals:sales" label="Sales" onRefresh={() => setRevision(value => value + 1)} />
-          <ExportMenu data={exportRows} filename="sales" />
-          <Btn variant="secondary" sm onClick={() => setShowImport(true)}><Ic n={I.export} size={13} /> Import Sales</Btn>
-          <Btn variant="secondary" sm onClick={() => setShowManualSale(true)}><Ic n={I.plus} size={13} /> Record Sale Manually</Btn>
-          <Btn variant="primary" sm onClick={() => setShowSale(true)}><Ic n={I.plus} size={13} /> From Quotation</Btn>
+        <div className="segmented" role="group" aria-label="Date range">
+          {['This Month', 'Last Month', 'All Time'].map(r => (
+            <button key={r} type="button" className={dateRange === r ? 'on' : ''} aria-pressed={dateRange === r} onClick={() => setDateRange(r)}>
+              {r === 'This Month' ? 'This month' : r === 'Last Month' ? 'Last month' : 'All time'}
+            </button>
+          ))}
         </div>
+        <BulkBar count={selection.selected.length} busy={bulkDeleting} onDelete={handleBulkDelete} />
       </div>
 
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
             <th className="col-check">
               <input
@@ -243,11 +255,11 @@ const SalesTracker = () => {
                 onChange={e => selection.toggleAll(e.target.checked)}
               />
             </th>
-            <th>Invoice #</th><th>Release #</th><th>Date</th><th>Payment Date</th><th>Company</th>
-            <th>Type</th><th>Size</th><th>Condition</th><th className="r">Qty</th><th className="r">Tracking Buy</th>
-            <th className="r">Tracking Sell</th><th className="r">Total Buy</th><th className="r">Total Sell</th>
+            <th>Invoice</th><th>Release</th><th>Date</th><th>Payment date</th><th>Company</th>
+            <th>Type</th><th>Size</th><th>Condition</th><th className="r">Qty</th><th className="r">Tracking buy</th>
+            <th className="r">Tracking sell</th><th className="r">Total buy</th><th className="r">Total sell</th>
             <th className="r">Profit</th><th className="r">Margin</th><th>PIC</th><th>Status</th>
-            <th className="col-actions">Actions</th>
+            <th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           {SALES.loading && filteredSales.length === 0 ? (
             <TableSkeleton rows={8} cols={COLUMN_COUNT} asTable={true} />
@@ -258,15 +270,15 @@ const SalesTracker = () => {
                   colSpan={COLUMN_COUNT}
                   icon={I.sales}
                   title="No sales records found"
-                  subtitle={search || picFilter || categoryFilter || paymentFilter || dateRange !== 'This Month'
+                  subtitle={search || picFilter || categoryFilter || statusFilter || paymentFilter || dateRange !== 'All Time'
                     ? 'No sales match your filters. Try widening the date range or clearing the search.'
                     : 'No sales recorded yet. Convert an accepted quotation, or record one manually.'}
-                  actionLabel="Record Sale Manually"
+                  actionLabel="Record manually"
                   onAction={() => setShowManualSale(true)}
                 />
               )}
             {filteredSales.map(s => (
-              <tr key={s.id} style={selection.isSelected(s.id) ? { background: 'var(--brand-50)' } : undefined}>
+              <tr key={s.id} className={selection.isSelected(s.id) ? 'selected' : undefined}>
                 <td className="col-check">
                   <input
                     type="checkbox"
@@ -278,32 +290,30 @@ const SalesTracker = () => {
                   />
                 </td>
                 <td>{s.invoiceNumber ? <span className="ref-id">{s.invoiceNumber}</span> : muted('—')}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{s.releaseNumber || muted('—')}</td>
-                <td style={{ fontSize: 12.5 }}>{s.date}</td>
-                <td style={{ fontSize: 12.5 }} title="From Masterpay">
+                <td className="mono">{s.releaseNumber || muted('—')}</td>
+                <td>{s.date}</td>
+                <td title="From Masterpay">
                   {s.paymentDate ? (
                     <>
                       {s.paymentDateLabel}
-                      {s.paymentStatus === 'Partially Paid' && <div style={{ fontSize: 10.5, color: 'var(--amber)' }}>Partial</div>}
+                      {s.paymentStatus === 'Partially Paid' && <div className="cell-sub">Partial</div>}
                     </>
                   ) : muted('Unpaid')}
                 </td>
                 <td>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--t1)' }}>{s.company}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>
-                    {s.contact}
-                  </div>
+                  <div className="cell-main">{s.company}</div>
+                  <div className="cell-sub">{s.contact}</div>
                 </td>
-                <td style={{ fontSize: 12.5 }}>{s.type}</td>
+                <td>{s.type}</td>
                 <td className="mono">{s.size}</td>
-                <td style={{ fontSize: 11.5, color: 'var(--t3)' }}>{s.condition}</td>
-                <td className="r mono bold">{s.qty}</td>
+                <td className="muted">{s.condition}</td>
+                <td className="r">{s.qty}</td>
                 <td className="r cost-cell">{money(s.buyPU)}</td>
-                <td className="r mono" style={{ fontWeight: 600 }}>{money(s.sellPU)}</td>
+                <td className="r">{money(s.sellPU)}</td>
                 <td className="r cost-cell">{money(s.totalBuy)}</td>
                 <td className="r revenue-cell">{money(s.totalSell)}</td>
                 <td className="r profit-cell">{money(s.profit)}</td>
-                <td className="r mono" style={{ fontWeight: 700, color: s.margin >= 30 ? 'var(--green)' : 'var(--amber)' }}>{s.margin.toFixed(1)}%</td>
+                <td className="r">{s.margin.toFixed(1)}%</td>
                 <td><ChipPIC label={s.pic} /></td>
                 <td>
                   <StatusSmartChip
@@ -314,16 +324,10 @@ const SalesTracker = () => {
                 <td className="col-actions">
                   <div className="row-actions">
                     <Btn variant="ghost" sm onClick={() => setViewRow(s)}>View</Btn>
-                    <Btn variant="ghost" sm style={{ color: 'var(--brand)' }} onClick={() => setEditingSale(s)}>Edit</Btn>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: 'var(--red)', padding: '0 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                      title={`Delete ${s.ref}`}
-                      onClick={() => handleDeleteSale(s.id, s.ref)}
-                    >
+                    <Btn variant="ghost" sm onClick={() => setEditingSale(s)}>Edit</Btn>
+                    <Btn variant="ghost" sm className="icon-danger" title={`Delete ${s.ref}`} ariaLabel={`Delete sale ${s.ref}`} onClick={() => handleDeleteSale(s.id, s.ref)}>
                       <Ic n={I.removed} size={13} />
-                    </button>
+                    </Btn>
                   </div>
                 </td>
               </tr>
@@ -331,16 +335,14 @@ const SalesTracker = () => {
           </tbody>
           )}
           <tfoot>
-            <tr style={{ background: 'var(--s2)' }}>
-              <td colSpan={9} style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--t1)' }}>
-                Totals ({countedSales.length} sales{cancelledCount ? `, ${cancelledCount} cancelled not counted` : ''})
-              </td>
-              <td className="r mono bold" style={{ color: 'var(--t1)' }}>{totalUnits}</td>
+            <tr>
+              <td colSpan={9}>Totals, {countedSales.length.toLocaleString()} sales{cancelledCount ? ` (${cancelledCount} cancelled not counted)` : ''}</td>
+              <td className="r">{totalUnits.toLocaleString()}</td>
               <td colSpan={2} />
-              <td className="r cost-cell" style={{ fontWeight: 700 }}>{money(totalBuy)}</td>
-              <td className="r revenue-cell" style={{ fontWeight: 700 }}>{money(totalSell)}</td>
-              <td className="r profit-cell" style={{ fontWeight: 800, fontSize: 14 }}>{money(totalProfit)}</td>
-              <td className="r mono" style={{ fontWeight: 700, color: 'var(--green)' }}>{totalMargin.toFixed(1)}%</td>
+              <td className="r">{money(totalBuy)}</td>
+              <td className="r">{money(totalSell)}</td>
+              <td className="r">{money(totalProfit)}</td>
+              <td className="r">{totalMargin.toFixed(1)}%</td>
               <td colSpan={3} />
             </tr>
           </tfoot>

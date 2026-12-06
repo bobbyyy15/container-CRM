@@ -16,8 +16,10 @@ export const BADGE_MAP: Record<string, string> = {
   'Unavailable': 'b-gray',
 }
 
+// Status reads as a coloured dot plus the word, so it never depends on colour alone.
+const STATUS_TONE: Record<string, string> = { 'b-green': 'ok', 'b-red': 'bad', 'b-amber': 'warn', 'b-orange': 'warn', 'b-blue': 'info' }
 export const Badge = ({ status }: { status: string }) => (
-  <span className={`badge ${BADGE_MAP[status] || 'b-gray'}`}>{status}</span>
+  <span className={`status ${STATUS_TONE[BADGE_MAP[status]] ?? ''}`}>{status}</span>
 )
 
 type SmartChipOption = { value: string; label: string; bg: string; color: string; dot: string }
@@ -52,32 +54,22 @@ export const StatusSmartChip = ({
     dot: 'var(--t4)',
   }
 
+  // Dot + text like every other status; the select border is the only hint it's editable.
   return (
-    <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-      <span style={{ position: 'absolute', left: 9, width: 6, height: 6, borderRadius: '50%', background: current.dot, pointerEvents: 'none', zIndex: 1 }} />
+    <span className="status-select">
+      <span className="status-select-dot" style={{ background: current.dot }} aria-hidden="true" />
       <select
         value={current.value}
         disabled={disabled}
         onChange={event => onStatusChange(event.target.value)}
-        title={disabled ? undefined : 'Click to change status'}
-        style={{
-          appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
-          background: current.bg, color: current.color,
-          border: '1px solid rgba(0,0,0,0.08)', borderRadius: 999,
-          padding: '2.5px 22px 2.5px 21px', fontSize: 11.5, fontWeight: 600,
-          cursor: disabled ? 'default' : 'pointer', outline: 'none',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-          backgroundRepeat: 'no-repeat', backgroundPosition: 'right 7px center', transition: 'all 0.15s ease',
-        }}
+        title={disabled ? undefined : 'Change status'}
+        aria-label="Status"
       >
         {options.map(option => (
-          <option key={option.value} value={option.value} style={{ background: 'var(--ws)', color: 'var(--t1)', fontSize: 12, padding: 6 }}>
-            {option.label}
-          </option>
+          <option key={option.value} value={option.value}>{option.label}</option>
         ))}
       </select>
-    </div>
+    </span>
   )
 }
 
@@ -117,12 +109,14 @@ export const Prog = ({ pct, color = '#315EF6', tall }: { pct: number; color?: st
 
 export const Divider = () => <div className="divider" />
 
-export const EligDot = ({ on }: { on: boolean }) => (
-  <div className="elig-dot" style={{ background: on ? '#059669' : '#E5E7EB' }} />
+// Filled dot = eligible, hollow ring = not. Labelled for screen readers.
+export const EligDot = ({ on, label }: { on: boolean; label?: string }) => (
+  <span className={`elig-dot${on ? ' on' : ''}`} role="img" aria-label={`${label ? label + ': ' : ''}${on ? 'yes' : 'no'}`} />
 )
 
+// Plain text: blue is reserved for selection and the current item.
 export const ChipPIC = ({ label }: { label: string }) => (
-  <span style={{ background: 'var(--brand-bg)', color: 'var(--brand)', padding: '2px 7px', borderRadius: 5, fontSize: 11, fontWeight: 700 }}>{label}</span>
+  <span className="pic">{label || <span className="nil">—</span>}</span>
 )
 
 export const getRankBadgeStyle = (index: number): React.CSSProperties => {

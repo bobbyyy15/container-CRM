@@ -47,21 +47,24 @@ const DailyTargets = () => {
   let lastSection = ''
   return (
     <div className="page-scroll">
-      <div className="page-content" style={{ maxWidth: 640 }}>
-        <div style={{ marginBottom: 20 }}>
-          <div className="page-title">Daily Targets Configuration</div>
-          <div className="page-desc">Set the outreach and profit targets used across dashboards and reports.</div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Daily targets</h1>
+          <div className="page-desc">The outreach and profit targets used on Overview, Outreach progress and the reports.</div>
         </div>
-        <div className="card" style={{ padding: 24 }}>
+      </div>
+      <div className="page-content settings-page">
+        <section className="settings-section" style={{ padding: '6px 20px 20px' }}>
           {TARGET_FIELDS.map(f => {
             const header = f.section !== lastSection ? (lastSection = f.section) : null
             return (
               <div key={f.key}>
-                {header && <div className="form-section">{header}</div>}
-                <div style={{ marginBottom: 14 }}>
-                  <label className="form-label">{f.label}</label>
+                {header && <h2 className="chart-title" style={{ margin: '16px 0 10px' }}>{header}</h2>}
+                <div className="target-field">
+                  <label className="form-label" htmlFor={`target-${f.key}`} style={{ margin: 0 }}>{f.label}</label>
                   <input
-                    className="inp" type="number" min="0"
+                    id={`target-${f.key}`}
+                    className="inp" type="number" min="0" inputMode="numeric"
                     value={form[f.key] ?? 0}
                     onChange={e => setForm({ ...form, [f.key]: Number(e.target.value) })}
                   />
@@ -69,10 +72,10 @@ const DailyTargets = () => {
               </div>
             )
           })}
-          <Btn variant="primary" style={{ marginTop: 8 }} onClick={save} disabled={saving}>
-            <Ic n={I.check} size={14} /> {saving ? 'Saving…' : 'Save Targets'}
-          </Btn>
-        </div>
+          <div style={{ marginTop: 18 }}>
+            <Btn variant="primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save targets'}</Btn>
+          </div>
+        </section>
       </div>
     </div>
   )

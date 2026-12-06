@@ -8,9 +8,9 @@ import { useCatalogList, type CatalogEntry } from '../../hooks/useCatalogList'
 type Kind = 'sizes' | 'conditions' | 'categories'
 
 const LISTS: { kind: Kind; title: string; noun: string; placeholder: string; mono?: boolean }[] = [
-  { kind: 'sizes', title: 'Available Sizes', noun: 'size', placeholder: 'e.g. 45ft HC', mono: true },
-  { kind: 'conditions', title: 'Condition Grades', noun: 'condition', placeholder: 'e.g. Refurbished' },
-  { kind: 'categories', title: 'Container Types', noun: 'type', placeholder: 'e.g. Open-Top' },
+  { kind: 'sizes', title: 'Sizes', noun: 'size', placeholder: 'e.g. 45ft HC', mono: true },
+  { kind: 'conditions', title: 'Condition grades', noun: 'condition', placeholder: 'e.g. Refurbished' },
+  { kind: 'categories', title: 'Container types', noun: 'type', placeholder: 'e.g. Open-Top' },
 ]
 
 /**
@@ -64,22 +64,25 @@ const CatalogCard = ({ list, entries, isAdmin, onChanged }: {
   }
 
   return (
-    <div className="card" style={{ padding: 18 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 14 }}>{list.title}</div>
+    <section className="settings-section" aria-labelledby={`cat-${list.kind}`}>
+      <div className="settings-head">
+        <h2 id={`cat-${list.kind}`} className="chart-title">{list.title}</h2>
+        <span className="count-pill">{entries.length}</span>
+      </div>
       {entries.map(entry => (
-        <div key={entry.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '9px 0', borderBottom: '1px solid var(--border-s)' }}>
-          <span className={list.mono ? 'mono' : undefined} style={{ fontWeight: list.mono ? 600 : 400, fontSize: 13 }}>
+        <div key={entry.id} className="settings-row" style={{ justifyContent: 'space-between', padding: '8px 0' }}>
+          <span className={`list-title${list.mono ? ' mono' : ''}`}>
             {entry.name}
-            {entry.code && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--t3)' }}>{entry.code}</span>}
+            {entry.code && <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>{entry.code}</span>}
           </span>
           {isAdmin
             ? <Btn variant="ghost" sm onClick={() => remove(entry)} title={`Delete this ${list.noun}`}><Ic n={I.x} size={12} /></Btn>
-            : <span className="badge b-green">Available</span>}
+            : null}
         </div>
       ))}
-      {entries.length === 0 && <div style={{ padding: '16px 0', fontSize: 12.5, color: 'var(--t4)', textAlign: 'center' }}>None configured.</div>}
+      {entries.length === 0 && <div className="empty-line" style={{ padding: '14px 0' }}>None set up yet.</div>}
       {isAdmin && (
-        <form onSubmit={add} style={{ display: 'flex', gap: 6, marginTop: 12 }}>
+        <form onSubmit={add} style={{ display: 'flex', gap: 6, padding: '10px 0 8px', borderTop: '1px solid var(--border-s)' }}>
           <input className="inp" style={{ flex: 1 }} value={name} onChange={e => setName(e.target.value)} placeholder={list.placeholder} maxLength={60} aria-label={`New ${list.noun}`} />
           {list.kind === 'categories' && (
             <input className="inp" style={{ width: 70 }} value={code} onChange={e => setCode(e.target.value)} placeholder="Code" maxLength={10} aria-label="Type code" />
@@ -87,7 +90,7 @@ const CatalogCard = ({ list, entries, isAdmin, onChanged }: {
           <Btn variant="primary" sm disabled={saving || !name.trim()}>{saving ? 'Adding…' : 'Add'}</Btn>
         </form>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -101,21 +104,19 @@ const ContainerCatalog = ({ role }: { role?: string }) => {
 
   return (
     <div className="page-scroll">
-      <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="page-header" style={{ padding: 0, border: 'none', marginBottom: 0 }}>
-          <div>
-            <div className="page-title">Container Catalog</div>
-            <div className="page-desc">
-              Sizes, condition grades and container types offered on inquiries, sales and inventory.
-              {isAdmin ? ' Entries in use cannot be deleted; renaming is not offered because inventory matches them by name.' : ' Only admins can change this list.'}
-            </div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Container catalog</h1>
+          <div className="page-desc">
+            The sizes, condition grades and container types you can pick on inquiries, sales and stock. Unit counts live on Stock.
+            {isAdmin ? ' Entries in use cannot be deleted; renaming is not offered because stock matches them by name.' : ' Only admins can change this list.'}
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-          {LISTS.map(list => (
-            <CatalogCard key={list.kind} list={list} entries={byKind[list.kind]} isAdmin={isAdmin} onChanged={() => setRevision(v => v + 1)} />
-          ))}
-        </div>
+      </div>
+      <div className="page-content catalog-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+        {LISTS.map(list => (
+          <CatalogCard key={list.kind} list={list} entries={byKind[list.kind]} isAdmin={isAdmin} onChanged={() => setRevision(v => v + 1)} />
+        ))}
       </div>
     </div>
   )

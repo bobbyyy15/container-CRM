@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../../lib/api';
-import { toast, askReason } from '../../lib/notify';
+import { toast, askReason, askConfirm } from '../../lib/notify';
 import RefreshButton from '../../components/ui/RefreshButton';
 import { TableSkeleton } from '../../components/ui/SkeletonLoader';
 
@@ -17,6 +17,8 @@ type Profile = {
 
 const ROLES: Profile['role'][] = ['admin', 'sales_manager', 'procurement', 'operations'];
 const STATUSES: Profile['status'][] = ['active', 'inactive'];
+const ROLE_LABEL: Record<Profile['role'], string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' };
+const STATUS_LABEL: Record<Profile['status'], string> = { active: 'Active', inactive: 'Inactive' };
 
 export const UserManagement = () => {
   const [users, setUsers] = useState<Profile[]>([]);
@@ -43,6 +45,26 @@ export const UserManagement = () => {
   useEffect(() => { load(); }, [load]);
 
   const update = async (id: string, payload: { role?: Profile['role']; status?: Profile['status'] }) => {
+    const user = users.find(u => u.id === id);
+    const who = user?.full_name || user?.username || user?.email || 'this user';
+    const { confirmed } = await askConfirm(payload.role
+      ? {
+          title: `Make ${who} ${ROLE_LABEL[payload.role]}?`,
+          message: payload.role === 'admin'
+            ? 'Admins can see every record, manage users and change system settings.'
+            : `Their access changes to what the ${ROLE_LABEL[payload.role]} role can see the next time they load a page.`,
+          confirmLabel: 'Change role',
+          danger: payload.role === 'admin',
+        }
+      : {
+          title: payload.status === 'inactive' ? `Deactivate ${who}?` : `Reactivate ${who}?`,
+          message: payload.status === 'inactive'
+            ? 'They will be signed out and can no longer log in. Their records stay in the CRM.'
+            : 'They will be able to log in again with their existing account.',
+          confirmLabel: payload.status === 'inactive' ? 'Deactivate' : 'Reactivate',
+          danger: payload.status === 'inactive',
+        });
+    if (!confirmed) return;
     setSavingId(id);
     try {
       const res = await api.patch(`/admin/users/${id}`, payload);
@@ -76,86 +98,88 @@ export const UserManagement = () => {
   if (loading) return <div className="loading-row"><span className="spinner" />Loading users…</div>;
 
   return (
-    <div className="page-scroll">
-      <div className="page-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-          <div>
-            <div className="page-title">User Management</div>
-            <div className="page-desc">Manage roles and account status for everyone in the CRM. Assign PIC identities so users can own pipeline data.</div>
-          </div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Users</h1>
+          <div className="page-desc">Roles and account status for everyone in the CRM. A user needs a PIC identity to own pipeline records.</div>
+        </div>
+        <div className="page-actions">
           <RefreshButton label="Users" onRefresh={load} />
         </div>
+      </div>
 
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <table className="crm" style={{ width: '100%' }}>
-            <thead>
-              <tr>
-                <th>Email / Name</th>
-                <th>PIC Identity (Data Ownership)</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            {loading && users.length === 0 ? (
-              <TableSkeleton rows={4} cols={5} asTable={true} />
-            ) : (
-              <tbody>
-                {users.map(u => {
+      <div className="table-wrap">
+        <table className="crm list">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>PIC identity</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          {loading && users.length === 0 ? (
+            <TableSkeleton rows={4} cols={5} asTable={true} />
+          ) : (
+            <tbody>
+              {users.map(u => {
                 const isSelf = u.id === selfId;
                 const isSaving = savingId === u.id;
                 const hasPic = u.pics && u.pics.length > 0;
+                const name = u.full_name || u.username || u.email;
                 return (
                   <tr key={u.id}>
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--t1)' }}>{u.full_name || u.username || '—'}</div>
-                      <div style={{ fontSize: 11, color: 'var(--t4)' }}>{u.email}</div>
+                      <div className="cell-main">{name}{isSelf && <span className="muted" style={{ fontWeight: 400 }}> (you)</span>}</div>
+                      <div className="cell-sub">{u.email}</div>
                     </td>
                     <td>
                       {hasPic ? (
-                        <div className="badge badge-blue">✓ {u.pics![0].name}</div>
+                        <span className="status ok">{u.pics![0].name}</span>
                       ) : (
-                        <button 
-                          className="btn" 
-                          style={{ fontSize: 11, padding: '4px 8px' }}
-                          onClick={() => assignPic(u.id, u.full_name)}
-                          disabled={isSaving}
-                        >
-                          + Assign PIC
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => assignPic(u.id, u.full_name)} disabled={isSaving}>
+                          Assign PIC
                         </button>
                       )}
                     </td>
                     <td>
                       <select
-                        className="inp"
+                        className="sel"
+                        aria-label={`Role for ${name}`}
                         value={u.role}
                         disabled={isSelf || isSaving}
                         title={isSelf ? 'Use a different admin account to change your own role.' : undefined}
                         onChange={e => update(u.id, { role: e.target.value as Profile['role'] })}
+                        style={{ height: 30 }}
                       >
-                        {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                        {ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                       </select>
                     </td>
                     <td>
-                      <select
-                        className="inp"
-                        value={u.status}
-                        disabled={isSelf || isSaving}
-                        title={isSelf ? 'Use a different admin account to change your own status.' : undefined}
-                        onChange={e => update(u.id, { status: e.target.value as Profile['status'] })}
-                      >
-                        {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
+                      <span className="status-select">
+                        <span className="status-select-dot" style={{ background: u.status === 'active' ? 'var(--green-dot)' : 'var(--t4)' }} aria-hidden="true" />
+                        <select
+                          aria-label={`Status for ${name}`}
+                          value={u.status}
+                          disabled={isSelf || isSaving}
+                          title={isSelf ? 'Use a different admin account to change your own status.' : undefined}
+                          onChange={e => update(u.id, { status: e.target.value as Profile['status'] })}
+                        >
+                          {STATUSES.map(st => <option key={st} value={st}>{STATUS_LABEL[st]}</option>)}
+                        </select>
+                      </span>
                     </td>
-                    <td>{new Date(u.created_at).toLocaleDateString()}</td>
+                    <td className="muted">{new Date(u.created_at).toLocaleDateString()}</td>
                   </tr>
                 );
               })}
             </tbody>
-            )}
-          </table>
-        </div>
+          )}
+        </table>
       </div>
     </div>
   );
 };
+

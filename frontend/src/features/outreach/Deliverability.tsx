@@ -25,15 +25,16 @@ const effectLabel = (o: Outcome) => o.effect.kind === 'remove'
   ? 'Removed'
   : o.effect.kind === 'sms' ? `SMS: ${o.effect.value}` : `Email: ${o.effect.value}`
 
-const effectColor = (o: Outcome) => o.effect.kind === 'remove'
-  ? 'var(--red)'
-  : o.effect.kind === 'email' ? 'var(--amber)' : o.effect.value === 'Call/Text' ? 'var(--green)' : 'var(--brand)'
+/** Status-dot tone for an outcome's effect, in the design system's status colours. */
+const effectTone = (o: Outcome) => o.effect.kind === 'remove'
+  ? 'bad'
+  : o.effect.kind === 'email' ? 'warn' : o.effect.value === 'Call/Text' ? 'ok' : 'info'
 
-const ACTION_STYLE: Record<ResultRow['action'], string> = {
-  removed: 'var(--red)',
-  already_removed: 'var(--t4)',
-  updated: 'var(--green)',
-  unmatched: 'var(--t4)',
+const ACTION_TONE: Record<ResultRow['action'], string> = {
+  removed: 'bad',
+  already_removed: 'off',
+  updated: 'ok',
+  unmatched: 'off',
 }
 
 /**
@@ -87,93 +88,96 @@ const Deliverability = () => {
   }
 
   const counts = results.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.action]: (acc[r.action] ?? 0) + 1 }), {})
+  const noun = tab === 'phone' ? 'numbers' : 'emails'
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className="page-scroll">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Deliverability</h1>
+          <div className="page-desc">Paste the results of an outreach run and say what happened. Only removal outcomes add to the shared opt-out list; the rest update your prospects' SMS or email deliverability.</div>
+        </div>
+        <div className="page-actions">
+          <Btn variant="primary" sm onClick={openPaste} disabled={tabOutcomes.length === 0}><Ic n={I.copy} size={13} /> Paste {noun} with an outcome</Btn>
+        </div>
+      </div>
       <div className="tabs">
         {([['email', 'Email'], ['phone', 'Phone / SMS']] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
-      <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
-        <Btn variant="secondary" sm onClick={openPaste} disabled={tabOutcomes.length === 0}>
-          <Ic n={I.copy} size={13} /> Paste {tab === 'phone' ? 'Numbers' : 'Emails'} With An Outcome
-        </Btn>
-        <div style={{ padding: '6px 12px', background: 'var(--s2)', borderRadius: 8, fontSize: 12, color: 'var(--t3)' }}>
-          Paste one {tab === 'phone' ? 'number' : 'email'} per line and say what happened. Only removal outcomes add to the shared suppression list; the rest update your prospects' deliverability.
-        </div>
-      </div>
-      <div style={{ flex: 1, overflow: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border-s)', fontWeight: 600, fontSize: 13, color: 'var(--t1)' }}>
-            Processing Results
-            {resultOutcome && (
-              <span style={{ color: 'var(--t4)', fontWeight: 500 }}>
-                {' '}— {resultOutcome.label}: {[
-                  counts.removed && `${counts.removed} removed`,
-                  counts.already_removed && `${counts.already_removed} already suppressed`,
-                  counts.updated && `${counts.updated} updated`,
-                  counts.unmatched && `${counts.unmatched} not matched`,
-                ].filter(Boolean).join(', ')}
-              </span>
-            )}
-          </div>
-          <table className="crm">
-            <thead><tr><th>Pasted Value</th><th>Matched Company</th><th>Contact</th><th>Type</th><th>Result</th></tr></thead>
-            <tbody>
-              {results.map((r, i) => (
-                <tr key={i}>
-                  <td className="mono" style={{ fontSize: 12 }}>{r.raw_value}</td>
-                  <td style={{ fontWeight: 600, fontSize: 12.5 }}>{r.company_name || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                  <td style={{ fontSize: 12.5 }}>{r.contact_name || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                  <td><span className="badge b-blue">{r.identity_type}</span></td>
-                  <td><span style={{ fontSize: 12.5, fontWeight: 600, color: ACTION_STYLE[r.action] }}>{r.detail}</span></td>
-                </tr>
-              ))}
-              {results.length === 0 && (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)', fontSize: 13 }}>Paste a list to get started.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>
-            {tab === 'email' ? 'Email Deliverability Rules' : 'SMS & Phone Deliverability Rules'}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {tabOutcomes.map(o => (
-              <div key={o.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 11px', background: 'var(--s2)', borderRadius: 8 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--t3)', flex: 1 }}>{o.label}</span>
-                <Ic n={I.arrowRight} size={12} style={{ color: 'var(--border)', flexShrink: 0 }} />
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: effectColor(o) }}>{effectLabel(o)}</span>
+      <div className="page-content dash" style={{ paddingTop: 16 }}>
+        <section className="chart-card flush">
+          <div className="card-head">
+            <div>
+              <h2 className="chart-title">Results</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>
+                {resultOutcome
+                  ? `${resultOutcome.label}: ${[
+                      counts.removed && `${counts.removed} removed`,
+                      counts.already_removed && `${counts.already_removed} already opted out`,
+                      counts.updated && `${counts.updated} updated`,
+                      counts.unmatched && `${counts.unmatched} not matched`,
+                    ].filter(Boolean).join(', ')}`
+                  : 'From your last paste'}
               </div>
-            ))}
+            </div>
           </div>
-          <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--t4)' }}>
-            A phone outcome never changes a contact's email, and an email outcome never changes their phone -- unless it removes them.
+          <div style={{ overflowX: 'auto' }}>
+            <table className="crm list">
+              <thead><tr><th>Pasted value</th><th>Matched company</th><th>Contact</th><th>Type</th><th>Result</th></tr></thead>
+              <tbody>
+                {results.map((r, i) => (
+                  <tr key={i}>
+                    <td className="mono">{r.raw_value}</td>
+                    <td style={{ fontWeight: 500 }}>{r.company_name || <span className="nil">—</span>}</td>
+                    <td>{r.contact_name || <span className="nil">—</span>}</td>
+                    <td className="muted">{r.identity_type}</td>
+                    <td><span className={`status ${ACTION_TONE[r.action]}`}>{r.detail}</span></td>
+                  </tr>
+                ))}
+                {results.length === 0 && (
+                  <tr><td colSpan={5} className="empty-line" style={{ textAlign: 'center', padding: 28, color: 'var(--t4)' }}>Paste a list to see what it matched.</td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </section>
+
+        <section className="chart-card flush">
+          <div className="card-head">
+            <div>
+              <h2 className="chart-title">{tab === 'email' ? 'What happens to each email result' : 'What happens to each phone result'}</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>A phone outcome never changes a contact's email, and an email outcome never changes their phone, unless it removes them.</div>
+            </div>
+          </div>
+          {tabOutcomes.map(o => (
+            <div key={o.key} className="list-row">
+              <span className="list-title" style={{ fontWeight: 400 }}>{o.label}</span>
+              <span className={`status ${effectTone(o)}`}>{effectLabel(o)}</span>
+            </div>
+          ))}
+        </section>
       </div>
       {showPaste && (
         <div className="overlay" onClick={() => !submitting && setShowPaste(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <div className="modal-title">Paste {tab === 'phone' ? 'Numbers' : 'Emails'}</div>
-              <Btn variant="ghost" sm onClick={() => setShowPaste(false)}><Ic n={I.x} size={16} /></Btn>
+              <div className="modal-title">Paste {noun}</div>
+              <Btn variant="ghost" sm className="btn-icon" ariaLabel="Close" onClick={() => setShowPaste(false)}><Ic n={I.x} size={14} /></Btn>
             </div>
             <div className="modal-body">
-              {error && <div style={{ padding: '9px 11px', borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12, marginBottom: 10 }}>{error}</div>}
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--t2)', marginBottom: 6 }}>What happened?</label>
+              {error && <div role="alert" className="inline-error" style={{ margin: '0 0 10px' }}>{error}</div>}
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--t2)', marginBottom: 6 }}>What happened?</label>
               <select className="inp" value={outcomeKey} onChange={e => setOutcomeKey(e.target.value)} style={{ marginBottom: 6 }}>
                 {tabOutcomes.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
               </select>
               {selected && (
-                <div style={{ fontSize: 11.5, marginBottom: 12, color: effectColor(selected), fontWeight: 600 }}>
+                <p style={{ fontSize: 13, color: 'var(--t3)', margin: '0 0 12px' }}>
                   {selected.effect.kind === 'remove'
-                    ? 'These will be added to the shared Removed list and dropped from every pipeline list.'
-                    : `Matching prospects will be set to ${effectLabel(selected)}. Nothing is removed.`}
-                </div>
+                    ? 'Matching contacts are added to the shared opt-out list and dropped from every pipeline list.'
+                    : `Matching prospects are set to ${effectLabel(selected)}. Nothing is removed.`}
+                </p>
               )}
               <textarea
                 className="inp"
@@ -183,16 +187,17 @@ const Deliverability = () => {
                 placeholder={tab === 'phone' ? '+1-206-555-0088\n(701) 555-0341' : 'bounce@example.com\nfull@example.org'}
                 style={{ height: 'auto', padding: '10px 12px', fontFamily: 'var(--mono)', fontSize: 12 }}
               />
-              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
             </div>
             <div className="modal-footer">
-              <Btn variant="ghost" onClick={() => setShowPaste(false)}>Cancel</Btn>
+              <Btn variant="secondary" onClick={() => setShowPaste(false)}>Cancel</Btn>
               <button
+                type="button"
                 className={`btn ${selected?.effect.kind === 'remove' ? 'btn-danger' : 'btn-primary'}`}
                 disabled={submitting || detectedCount === 0 || !selected}
                 onClick={submitPaste}
               >
-                {submitting ? 'Applying…' : selected?.effect.kind === 'remove' ? 'Match & Remove' : 'Match & Update'}
+                {submitting ? 'Applying…' : selected?.effect.kind === 'remove' ? 'Match and remove' : 'Match and update'}
               </button>
             </div>
           </div>

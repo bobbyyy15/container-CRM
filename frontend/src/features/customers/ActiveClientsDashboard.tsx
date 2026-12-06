@@ -80,16 +80,18 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="page-header">
         <div>
-          <div className="page-title">{isAdmin ? 'Active clients' : 'Your active clients'}</div>
+          <h1 className="page-title">{isAdmin ? 'Active clients' : 'Your active clients'}</h1>
           <div className="page-desc">
             {isAdmin
-              ? 'Every customer account with a purchase in the last three months, across the company.'
-              : 'Your repeat buyers: customer accounts you have sold to in the last three months.'}
+              ? 'Every customer account with a purchase in the last three months, across the company. Start a repeat inquiry or sale straight from its row.'
+              : 'Your repeat buyers: customer accounts you have sold to in the last three months. Start a repeat inquiry or sale straight from their row.'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Btn variant="secondary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.inquiry} size={13} /> New Inquiry</Btn>
-          <Btn variant="primary" sm onClick={() => setShowManualSale(true)}><Ic n={I.plus} size={13} /> Record Sale</Btn>
+        <div className="page-actions">
+          <RefreshButton cacheKey="customers" label="Active clients" onRefresh={() => setRevision(r => r + 1)} />
+          <ExportMenu data={filtered} filename="active-clients" />
+          <Btn variant="secondary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.inquiry} size={13} /> New inquiry</Btn>
+          <Btn variant="primary" sm onClick={() => setShowManualSale(true)}><Ic n={I.plus} size={13} /> Record sale</Btn>
         </div>
         {showNewInquiry && (
           <NewInquiryDialog
@@ -122,18 +124,18 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         )}
       </div>
 
-      {/* Sales Portfolio KPI Strip */}
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-s)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, flexShrink: 0 }}>
+      <div className="stat-strip in-page" aria-label="Portfolio totals">
         {[
-          { label: 'Active Accounts', val: activeCount.toString(), color: 'var(--green)' },
-          { label: 'Floating Accounts', val: floatingCount.toString(), color: '#F59E0B' },
-          { label: 'Total Units Sold', val: totalUnits.toLocaleString(), color: '#7C3AED' },
-          { label: 'Portfolio Revenue', val: `$${totalRevenue.toLocaleString()}`, color: 'var(--brand)' },
-          { label: 'Gross Profit (Margin)', val: `$${totalGrossProfit.toLocaleString()} (${avgMargin}%)`, color: 'var(--green)' },
-        ].map(k => (
-          <div key={k.label} style={{ textAlign: 'center', padding: '8px 0', borderRight: '1px solid var(--border-s)' }}>
-            <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{k.label}</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: k.color, fontFamily: 'var(--mono)' }}>{k.val}</div>
+          { label: <span className="status ok">Active accounts</span>, val: activeCount.toLocaleString(), sub: null },
+          { label: <span className="status warn">Floating accounts</span>, val: floatingCount.toLocaleString(), sub: null },
+          { label: 'Units sold', val: totalUnits.toLocaleString(), sub: null },
+          { label: 'Revenue', val: `$${Math.round(totalRevenue).toLocaleString()}`, sub: null },
+          { label: 'Gross profit', val: `$${Math.round(totalGrossProfit).toLocaleString()}`, sub: `${avgMargin}% margin` },
+        ].map((k, i) => (
+          <div key={i} className="stat-cell">
+            <div className="stat-label">{k.label}</div>
+            <div className="stat-value">{k.val}</div>
+            {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
       </div>
@@ -144,20 +146,18 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         ))}
       </div>
 
-      <div className="toolbar">
+      <div className="toolbar" style={{ paddingTop: 12 }}>
         <div className="search-field">
           <Ic n={I.search} size={13} />
-          <input placeholder="Search active clients by company…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder="Search by company…" aria-label="Search active clients" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div className="toolbar-right">
-          <RefreshButton cacheKey="customers" label="Active clients" onRefresh={() => setRevision(r => r + 1)} />
-          <span className="count-label">{filtered.length} accounts</span>
-          <ExportMenu data={filtered} filename="active-clients" />
+          <span className="count-label">{filtered.length.toLocaleString()} accounts</span>
         </div>
       </div>
 
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead>
             <tr>
               <th>Company</th>
@@ -167,10 +167,10 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
               <th className="r">Sales</th>
               <th className="r">Units</th>
               <th className="r">Revenue</th>
-              <th className="r">Gross Profit</th>
-              <th>Last Purchase</th>
+              <th className="r">Gross profit</th>
+              <th>Last purchase</th>
               <th>Status</th>
-              <th className="col-actions">Actions</th>
+              <th className="col-actions"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -182,37 +182,33 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
                 subtitle={search || tab !== 'All'
                   ? 'No clients match your filters. Try clearing the search or filter tab.'
                   : 'Your portfolio fills up as your sales are won. Record a sale to get started.'}
-                actionLabel="Record Sale"
+                actionLabel="Record sale"
                 onAction={() => setShowManualSale(true)}
               />
             ) : (
               filtered.map(c => (
                 <tr key={c.id}>
                   <td>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t1)' }}>{c.co}</div>
-                    <div style={{ fontSize: 11, color: 'var(--t4)', fontFamily: 'var(--mono)' }}>
-                      {c.phone !== '-' ? c.phone : (c.email !== '-' ? c.email : '')}
-                    </div>
+                    <div className="cell-main" title={c.co}>{c.co}</div>
+                    <div className="cell-sub">{c.phone !== '-' ? c.phone : (c.email !== '-' ? c.email : '')}</div>
                   </td>
-                  <td style={{ fontSize: 12.5 }}>{c.contact}</td>
-                  <td>
-                    <span className="badge b-gray" style={{ fontFamily: 'var(--mono)' }}>{c.state}</span>
-                  </td>
-                  <td style={{ fontSize: 12, color: 'var(--t3)' }}>{c.firstTransaction}</td>
-                  <td className="r mono bold">{c.sales}</td>
-                  <td className="r mono bold">{c.units}</td>
+                  <td>{c.contact}</td>
+                  <td className="muted">{c.state}</td>
+                  <td className="muted">{c.firstTransaction}</td>
+                  <td className="r">{c.sales}</td>
+                  <td className="r">{c.units}</td>
                   <td className="r revenue-cell">${c.revenue.toLocaleString()}</td>
                   <td className="r profit-cell">${c.profit.toLocaleString()}</td>
-                  <td style={{ fontSize: 12, color: 'var(--t3)' }}>{c.last}</td>
+                  <td className="muted">{c.last}</td>
                   <td><Badge status={c.status as BadgeStatus} /></td>
                   <td className="col-actions">
-                    <div className="row-actions" style={{ display: 'flex', gap: 4 }}>
-                      <Btn variant="secondary" sm onClick={() => handleFastInquiry(c)} title="Fast 1-Click Inquiry for this account"><Ic n={I.inquiry} size={12} /> Inquiry</Btn>
-                      <Btn variant="ghost" sm onClick={() => handleFastSale(c)} title="Fast direct sale for this account"><Ic n={I.plus} size={12} /> Sale</Btn>
+                    <div className="row-actions">
+                      <Btn variant="ghost" sm onClick={() => handleFastInquiry(c)} title="New inquiry for this client">Inquiry</Btn>
+                      <Btn variant="ghost" sm onClick={() => handleFastSale(c)} title="Record a sale for this client">Sale</Btn>
                       <Btn variant="ghost" sm onClick={() => setViewRow(c)}>View</Btn>
                       {canDelete && (
-                        <Btn variant="danger" sm onClick={() => handleDelete(c)} title="Delete this account and its Won sales">
-                          <Ic n={I.removed} size={12} /> Delete
+                        <Btn variant="ghost" sm className="icon-danger" title="Delete this client and its Won sales" ariaLabel={`Delete ${c.co}`} onClick={() => handleDelete(c)}>
+                          <Ic n={I.removed} size={13} />
                         </Btn>
                       )}
                     </div>
@@ -238,11 +234,11 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
             { label: 'Country', value: viewRow.country },
             { label: 'Status', value: <Badge status={viewRow.status as BadgeStatus} /> },
             { label: 'PIC', value: viewRow.pic },
-            { label: 'Sales Count', value: viewRow.sales },
-            { label: 'Total Units', value: viewRow.units },
+            { label: 'Sales', value: viewRow.sales },
+            { label: 'Units', value: viewRow.units },
             { label: 'Revenue', value: `$${viewRow.revenue.toLocaleString()}` },
-            { label: 'Gross Profit', value: `$${viewRow.profit.toLocaleString()}` },
-            { label: 'Last Purchase', value: viewRow.last },
+            { label: 'Gross profit', value: `$${viewRow.profit.toLocaleString()}` },
+            { label: 'Last purchase', value: viewRow.last },
           ]}
           extra={<AccountInquiries accountId={viewRow.id} companyId={viewRow.companyId} onOpen={openInquiry} />}
         />

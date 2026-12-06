@@ -521,49 +521,47 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
       )}
       <div className="page-header">
         <div>
-          <div className="page-title">Contact Outreach Sheet</div>
-          <div className="page-desc">Select eligible contacts to send separate Gmail messages, or copy contact details for RingCentral and SMS campaigns.</div>
+          <h1 className="page-title">Outreach</h1>
+          <div className="page-desc">Tick contacts to send separate Gmail messages, or copy contact details for RingCentral and SMS campaigns. Opted-out contacts are left out.</div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {selected.length > 0 && <Btn variant="primary" sm disabled={selectedEmailRows.length === 0 || sendingEmail} onClick={() => openEmailComposer(selectedEmailRows)}><Ic n={I.mail} size={13} /> Compose Selected ({selectedEmailRows.length})</Btn>}
+        <div className="page-actions">
+          {selected.length > 0 && <Btn variant="primary" sm disabled={selectedEmailRows.length === 0 || sendingEmail} onClick={() => openEmailComposer(selectedEmailRows)}><Ic n={I.mail} size={13} /> Compose selected ({selectedEmailRows.length})</Btn>}
           <select className="sel" value={copySeparator} onChange={e => setCopySeparator(e.target.value as CopySeparator)} aria-label="Copy format">
             {COPY_SEPARATORS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', 'phones')}><Ic n={I.copy} size={13} /> Copy Numbers</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Emails', 'emails')}><Ic n={I.copy} size={13} /> Copy Emails</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', 'name_phone')}><Ic n={I.copy} size={13} /> Name + Number</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', 'name_email')}><Ic n={I.copy} size={13} /> Name + Email</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Full rows', 'full')}><Ic n={I.copy} size={13} /> Full Rows</Btn>
+          <div className="btn-group" role="group" aria-label="Copy to clipboard">
+            <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', 'phones')}>Numbers</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Emails', 'emails')}>Emails</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', 'name_phone')}>Name + number</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', 'name_email')}>Name + email</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Full rows', 'full')}>Full rows</Btn>
+          </div>
         </div>
       </div>
 
       {copied && (
-        <div style={{ padding: '10px 20px', background: 'var(--green-bg)', borderBottom: '1px solid #D1FAE5', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <Ic n={I.check} size={14} style={{ color: 'var(--green)' }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-text)' }}>
-            Copied "{copied.label}" — {copied.count.toLocaleString()} eligible contact{copied.count === 1 ? '' : 's'} to clipboard. Excluded: {copied.excluded}.
-          </span>
-          <Btn variant="ghost" sm onClick={() => setCopied(null)}><Ic n={I.x} size={13} /></Btn>
+        <div role="status" className="notice ok notice-action">
+          <span>Copied {copied.label.toLowerCase()} for {copied.count.toLocaleString()} eligible contact{copied.count === 1 ? '' : 's'}. Left out: {copied.excluded}.</span>
+          <Btn variant="ghost" sm className="btn-icon" ariaLabel="Dismiss" onClick={() => setCopied(null)}><Ic n={I.x} size={13} /></Btn>
         </div>
       )}
 
-      {/* Eligibility summary */}
-      <div style={{ padding: '8px 20px', display: 'flex', gap: 16, fontSize: 12, color: 'var(--t3)', borderBottom: '1px solid var(--border-s)', flexShrink: 0 }}>
+      <div className="stat-strip in-page" aria-label="Eligibility for the rows below">
         {[
-          { label: 'Call Eligible', val: withElig.filter(r => r.callable).length, color: 'var(--teal)' },
-          { label: 'Text Eligible', val: withElig.filter(r => r.textable).length, color: 'var(--purple)' },
-          { label: 'Email Eligible', val: withElig.filter(r => r.emailable).length, color: 'var(--brand)' },
-          { label: 'Removed / Excluded', val: withElig.filter(r => r.cat === 'Removed').length, color: 'var(--red)' },
+          { label: 'Call eligible', val: withElig.filter(r => r.callable).length },
+          { label: 'Text eligible', val: withElig.filter(r => r.textable).length },
+          { label: 'Email eligible', val: withElig.filter(r => r.emailable).length },
+          { label: 'Opted out', val: withElig.filter(r => r.cat === 'Removed').length },
         ].map(e => (
-          <div key={e.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <strong style={{ color: e.color, fontFamily: 'var(--mono)' }}>{e.val}</strong> {e.label}
+          <div key={e.label} className="stat-cell">
+            <div className="stat-label">{e.label}</div>
+            <div className="stat-value">{e.val.toLocaleString()}</div>
           </div>
         ))}
-        {selected.length > 0 && <div style={{ marginLeft: 'auto', fontWeight: 600 }}>{selected.length} selected</div>}
       </div>
 
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search contacts…" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Company, name, phone or email…" aria-label="Search contacts" value={search} onChange={e => setSearch(e.target.value)} /></div>
         <select className="sel" value={channel} onChange={e => { setChannel(e.target.value as OutreachChannel); setSelected([]) }} aria-label="Outreach channel">
           {CHANNELS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
@@ -575,19 +573,21 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
           <Btn variant="ghost" sm onClick={() => { setChannel('all'); setStateFilter(''); setSearch(''); setSelected([]) }}><Ic n={I.x} size={13} /> Clear</Btn>
         )}
         <div className="toolbar-right">
-          <span className="count-label">{withElig.length.toLocaleString()} contacts</span>
+          <span className="count-label" role="status">
+            {selected.length > 0 ? `${selected.length.toLocaleString()} selected` : `${withElig.length.toLocaleString()} contacts`}
+          </span>
           <RefreshButton cacheKey="leads:prospects" label="Contacts" onRefresh={() => setRevision(r => r + 1)} />
-          <Btn variant="primary" sm style={{ background: '#1F2937' }} onClick={() => handleCopy('RingCentral Format', 'phones', 'newline')}><Ic n={I.copy} size={13} /> Copy RingCentral Format</Btn>
+          <Btn variant="primary" sm onClick={() => handleCopy('RingCentral Format', 'phones', 'newline')}><Ic n={I.copy} size={13} /> Copy for RingCentral</Btn>
         </div>
       </div>
 
       <div className="table-wrap" ref={scrollRef}>
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
-            <th className="col-check"><input type="checkbox" className="cb" checked={allSelected} onChange={toggleAll} /></th>
+            <th className="col-check"><input type="checkbox" className="cb" aria-label="Select all contacts" checked={allSelected} onChange={toggleAll} /></th>
             <th>Company</th><th>Contact</th><th>Phone</th><th>Email</th>
-            <th>City / State</th><th>PIC</th><th style={{ textAlign: 'center' }}>Call</th>
-            <th style={{ textAlign: 'center' }}>Text</th><th style={{ textAlign: 'center' }}>Email</th><th className="col-actions">Action</th>
+            <th>City, state</th><th>PIC</th><th style={{ textAlign: 'center' }}>Call</th>
+            <th style={{ textAlign: 'center' }}>Text</th><th style={{ textAlign: 'center' }}>Email</th><th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
             {withElig.length === 0 && (
@@ -602,23 +602,23 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
             )}
             {padTop > 0 && <tr style={{ height: padTop }}><td colSpan={COLUMN_COUNT} /></tr>}
             {shown.map(r => (
-              <tr key={r.id} className="row-fixed" style={{ height: ROW_HEIGHT, background: r.cat === 'Removed' ? 'var(--red-bg)' : undefined }}>
-                <td className="col-check"><input type="checkbox" className="cb" checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} /></td>
-                <td style={{ fontWeight: 700, fontSize: 13, color: 'var(--t1)' }}>{r.company}</td>
-                <td style={{ fontSize: 12.5 }}>{r.contact}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{r.phone}</td>
-                <td className="mono" style={{ fontSize: 12, color: 'var(--brand)' }}>{r.emailAddr || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                <td style={{ fontSize: 12 }}>{r.city}, {r.state}</td>
+              <tr key={r.id} className={`row-fixed${selected.includes(r.id) ? ' selected' : ''}${r.cat === 'Removed' ? ' opted-out' : ''}`} style={{ height: ROW_HEIGHT }}>
+                <td className="col-check"><input type="checkbox" className="cb" aria-label={`Select ${r.contact || r.company}`} checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} /></td>
+                <td title={r.company} style={{ fontWeight: 500 }}>{r.company}{r.cat === 'Removed' && <span className="status bad" style={{ marginLeft: 8, fontWeight: 400 }}>opted out</span>}</td>
+                <td>{r.contact || <span className="nil">—</span>}</td>
+                <td className="mono">{r.phone || <span className="nil">—</span>}</td>
+                <td title={r.emailAddr || undefined}>{r.emailAddr || <span className="nil">—</span>}</td>
+                <td className="muted">{[r.city, r.state].filter(Boolean).join(', ') || <span className="nil">—</span>}</td>
                 <td><ChipPIC label={r.pic} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.callable} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.textable} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.emailable} /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.callable} label="Call" /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.textable} label="Text" /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.emailable} label="Email" /></td>
                 <td className="col-actions"><Btn variant="ghost" sm disabled={!r.emailable} onClick={() => openEmailComposer([r])}>Compose</Btn></td>
               </tr>
             ))}
             {padBottom > 0 && <tr style={{ height: padBottom }}><td colSpan={COLUMN_COUNT} /></tr>}
             {withElig.length === 0 && (
-              <tr><td colSpan={11} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)', fontSize: 13 }}>No contacts match.</td></tr>
+              <tr><td colSpan={COLUMN_COUNT} className="empty-line" style={{ textAlign: 'center', padding: 30, color: 'var(--t4)' }}>No contacts match.</td></tr>
             )}
           </tbody>
         </table>

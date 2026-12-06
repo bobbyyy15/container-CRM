@@ -56,94 +56,89 @@ const InquiryFunnel = ({ role }: { role?: string }) => {
 
   return (
     <div className="page-scroll">
-      <div className="page-content">
-        <div className="page-header" style={{ padding: 0, border: 'none', marginBottom: 16 }}>
-          <div>
-            <div className="page-title">Inquiry Funnel</div>
-            <div className="page-desc">{scopeNote}: where {total.toLocaleString()} inquiries stand today, stage by stage, and why the rest closed.</div>
-          </div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Inquiry funnel</h1>
+          <div className="page-desc">{scopeNote}: where {total.toLocaleString()} inquiries stand today, stage by stage, and why the rest closed.</div>
         </div>
-        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {stageCounts.map((s, i) => {
-              const pctOfMax = (s.count / maxCount) * 100
-              return (
-                <div key={s.label}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t2)' }}>{i + 1}. {s.label}</span>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--t1)' }}>{s.count} <span style={{ color: 'var(--t4)', fontWeight: 500 }}>({pct(s.count, total)}%)</span></span>
-                  </div>
-                  <div style={{ height: 22, borderRadius: 6, background: 'var(--s2)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${pctOfMax}%`, background: s.color, borderRadius: 6, transition: 'width 0.3s ease', minWidth: s.count > 0 ? 4 : 0 }} />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+      </div>
+      <div className="page-content dash" style={{ paddingTop: 0 }}>
+        <div className="stat-strip" aria-label="Funnel totals">
+          <div className="stat-cell"><div className="stat-label">All inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{converted.toLocaleString()} <span className="muted" style={{ fontSize: 13 }}>{pct(converted, total)}%</span></div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost, rejected or removed</span></div><div className="stat-value">{closedCount.toLocaleString()} <span className="muted" style={{ fontSize: 13 }}>{pct(closedCount, total)}%</span></div></div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>All Inquiries</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--t1)', fontFamily: 'var(--mono)' }}>{total}</div>
-          </div>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Converted to Sale</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--green)', fontFamily: 'var(--mono)' }}>{converted} <span style={{ fontSize: 13, color: 'var(--t4)' }}>{pct(converted, total)}%</span></div>
-          </div>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Lost / Rejected / Removed</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--red)', fontFamily: 'var(--mono)' }}>{closedCount} <span style={{ fontSize: 13, color: 'var(--t4)' }}>{pct(closedCount, total)}%</span></div>
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-s)' }}>
-              <div className="chart-title">Loss Reasons</div>
-              <div className="chart-sub" style={{ marginBottom: 0 }}>Lost, validation-rejected and quote-rejected inquiries, by the reason given</div>
+        <section className="chart-card">
+          <div className="chart-header">
+            <div>
+              <h2 className="chart-title">By stage</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>Share of all inquiries at each open stage.</div>
             </div>
-            <table className="crm" style={{ width: '100%' }}>
+          </div>
+          {stageCounts.map((s, i) => {
+            const pctOfMax = (s.count / maxCount) * 100
+            return (
+              <div key={s.label} className="bar-row funnel-row">
+                <span className="bar-label"><span className="muted" style={{ width: 16 }}>{i + 1}</span>{s.label}</span>
+                <span className="bar-num">{s.count} <span className="muted">· {pct(s.count, total)}%</span></span>
+                <span className="bar-track"><span style={{ width: `${pctOfMax}%`, minWidth: s.count > 0 ? 4 : 0, background: s.color }} /></span>
+              </div>
+            )
+          })}
+        </section>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+          <section className="chart-card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="chart-header" style={{ padding: '16px 20px 8px' }}>
+              <div>
+                <h2 className="chart-title">Loss reasons</h2>
+                <div className="chart-sub" style={{ margin: 0 }}>Lost, validation-rejected and quote-rejected inquiries, by the reason given.</div>
+              </div>
+            </div>
+            <table className="crm list">
               <thead><tr><th>Reason</th><th className="r">Inquiries</th></tr></thead>
               <tbody>
                 {lossReasons.map(([reason, count]) => (
-                  <tr key={reason}><td style={{ fontSize: 12.5 }}>{reason}</td><td className="r mono bold">{count}</td></tr>
+                  <tr key={reason}><td className="trunc" title={reason}>{reason}</td><td className="r mono">{count}</td></tr>
                 ))}
                 {lossReasons.length === 0 && (
-                  <tr><td colSpan={2} style={{ textAlign: 'center', padding: 18, color: 'var(--t4)', fontSize: 12 }}>No reasons recorded yet.</td></tr>
+                  <tr><td colSpan={2} className="empty-line" style={{ textAlign: 'center', padding: 18 }}>No reasons recorded yet.</td></tr>
                 )}
               </tbody>
             </table>
-          </div>
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-s)' }}>
-              <div className="chart-title">Special Arrangements</div>
-              <div className="chart-sub" style={{ marginBottom: 0 }}>Inquiries with special requirements, against the rest</div>
+          </section>
+          <section className="chart-card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="chart-header" style={{ padding: '16px 20px 8px' }}>
+              <div>
+                <h2 className="chart-title">Special arrangements</h2>
+                <div className="chart-sub" style={{ margin: 0 }}>Inquiries with special requirements, against the rest.</div>
+              </div>
             </div>
-            <table className="crm" style={{ width: '100%' }}>
-              <thead><tr><th></th><th className="r">Inquiries</th><th className="r">Converted</th><th className="r">Closed</th></tr></thead>
+            <table className="crm list">
+              <thead><tr><th><span className="sr-only">Group</span></th><th className="r">Inquiries</th><th className="r">Converted</th><th className="r">Closed</th></tr></thead>
               <tbody>
                 {([['With special requirements', special.mine], ['Without', special.rest]] as const).map(([label, o]) => (
                   <tr key={label}>
-                    <td style={{ fontSize: 12.5, fontWeight: 600 }}>{label}</td>
+                    <td>{label}</td>
                     <td className="r mono">{o.total}</td>
-                    <td className="r mono" style={{ color: 'var(--green)' }}>{o.converted} <span style={{ color: 'var(--t4)' }}>({pct(o.converted, o.total)}%)</span></td>
-                    <td className="r mono" style={{ color: 'var(--red)' }}>{o.closed} <span style={{ color: 'var(--t4)' }}>({pct(o.closed, o.total)}%)</span></td>
+                    <td className="r mono">{o.converted} <span className="muted">({pct(o.converted, o.total)}%)</span></td>
+                    <td className="r mono">{o.closed} <span className="muted">({pct(o.closed, o.total)}%)</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {special.recent.length > 0 && (
-              <div style={{ padding: '10px 18px 14px', borderTop: '1px solid var(--border-s)' }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', marginBottom: 6 }}>Most recent</div>
+              <div style={{ padding: '10px 20px 14px', borderTop: '1px solid var(--border-s)' }}>
+                <div className="stat-label" style={{ marginBottom: 6 }}>Most recent</div>
                 {special.recent.map(r => (
-                  <div key={r.id} style={{ fontSize: 12, color: 'var(--t2)', padding: '3px 0', display: 'flex', gap: 8 }}>
-                    <span className="mono" style={{ color: 'var(--t4)' }}>{r.ref}</span>
+                  <div key={r.id} style={{ fontSize: 13, color: 'var(--t2)', padding: '3px 0', display: 'flex', gap: 8 }}>
+                    <span className="mono muted">{r.ref}</span>
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.specialRequirements}>{r.specialRequirements}</span>
-                    <span style={{ color: 'var(--t3)' }}>{r.status}</span>
+                    <span className="muted">{r.status}</span>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
     </div>

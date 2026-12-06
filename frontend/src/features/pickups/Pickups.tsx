@@ -69,15 +69,18 @@ const Pickups = ({ role }: { role?: string }) => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="page-header">
         <div>
-          <div className="page-title">Pickup Tracking</div>
-          <div className="page-desc">Manage container dispatch and warehouse fulfillment.</div>
+          <h1 className="page-title">Pickups</h1>
+          <div className="page-desc">Set pickup dates and move each pickup to its next step as the container leaves the yard.</div>
+        </div>
+        <div className="page-actions">
+          <RefreshButton cacheKey="contracts" label="Pickups" onRefresh={() => setRevision(r => r + 1)} />
         </div>
       </div>
       
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search pickups…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={pickStatus} onChange={e => setPickStatus(e.target.value)}>
-          <option>All Pickup Statuses</option>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search pickups…" aria-label="Search pickups" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="Pickup status" value={pickStatus} onChange={e => setPickStatus(e.target.value)}>
+          <option value="All Pickup Statuses">All pickup statuses</option>
           <option>Pending</option>
           <option>Scheduled</option>
           <option>Confirmed</option>
@@ -85,16 +88,15 @@ const Pickups = ({ role }: { role?: string }) => {
           <option>Overdue</option>
         </select>
         <div className="toolbar-right">
-          <RefreshButton cacheKey="contracts" label="Pickups" onRefresh={() => setRevision(r => r + 1)} />
-          <span className="count-label">{contracts.length} pickups</span>
+          <span className="count-label">{contracts.length.toLocaleString()} pickups</span>
         </div>
       </div>
 
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
-            <th>Contract #</th><th>Company</th><th>Container</th><th className="r">Qty</th>
-            <th>Target Date</th><th>Status</th><th>PIC</th><th className="col-actions">Actions</th>
+            <th>Contract</th><th>Company</th><th>Container</th><th className="r">Qty</th>
+            <th>Pickup date</th><th>Status</th><th>PIC</th><th className="col-actions">Next step</th>
           </tr></thead>
           {contracts.loading && contracts.length === 0 ? (
             <TableSkeleton rows={8} cols={8} asTable={true} />
@@ -111,41 +113,43 @@ const Pickups = ({ role }: { role?: string }) => {
                 />
               )}
             {contracts.map(c => (
-              <tr key={c.id} style={{ background: c.pickStatus === 'Overdue' ? 'var(--red-bg)' : undefined }}>
-                <td><span className="ref-id" style={{ color: 'var(--teal)' }}>{c.ref}</span></td>
+              <tr key={c.id}>
+                <td><span className="ref-id">{c.ref}</span></td>
                 <td>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--t1)' }}>{c.co}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>{c.contact}</div>
+                  <div className="cell-main" title={c.co}>{c.co}</div>
+                  <div className="cell-sub">{c.contact}</div>
                 </td>
                 <td>
-                  <div style={{ fontWeight: 500, fontSize: 12 }}>{c.size}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>{c.category}</div>
+                  <div className="cell-main">{c.size}</div>
+                  <div className="cell-sub">{c.category}</div>
                 </td>
-                <td className="r" style={{ fontWeight: 600 }}>{c.qty}</td>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><input type="date" className="inp" aria-label={`Pickup date for ${c.ref}`} value={pickupDates[c.id] ?? c.pickupDateRaw} onChange={e => setPickupDates(values => ({ ...values, [c.id]: e.target.value }))} disabled={c.storedPickStatus === 'Picked Up'} style={{ minWidth: 132, padding: '5px 7px', fontSize: 11 }} />{pickupDates[c.id] && pickupDates[c.id] !== c.pickupDateRaw && <Btn variant="ghost" sm onClick={() => savePickupDate(c)}>Save</Btn>}</div></td>
+                <td className="r">{c.qty}</td>
+                <td><div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><input type="date" className="inp" aria-label={`Pickup date for ${c.ref}`} value={pickupDates[c.id] ?? c.pickupDateRaw} onChange={e => setPickupDates(values => ({ ...values, [c.id]: e.target.value }))} disabled={c.storedPickStatus === 'Picked Up'} style={{ minWidth: 140, height: 30, padding: '0 8px', fontSize: 13 }} />{pickupDates[c.id] && pickupDates[c.id] !== c.pickupDateRaw && <Btn variant="ghost" sm onClick={() => savePickupDate(c)}>Save</Btn>}</div></td>
                 <td>
-                  <span className={`badge ${c.pickStatus === 'Picked Up' ? 'b-green' : c.pickStatus === 'Overdue' ? 'b-red' : c.pickStatus === 'Confirmed' ? 'b-brand' : 'b-amber'}`}>
+                  <span className={`status ${c.pickStatus === 'Picked Up' ? 'ok' : c.pickStatus === 'Overdue' ? 'bad' : c.pickStatus === 'Confirmed' ? 'info' : 'warn'}`}>
                     {c.pickStatus}
                   </span>
                 </td>
-                <td style={{ fontSize: 12, color: 'var(--t2)' }}>{c.pic}</td>
+                <td><span className="pic">{c.pic || '—'}</span></td>
                 <td className="col-actions">
+                  <div className="row-actions">
                   <select 
                     className="sel" 
                     value=""
                     aria-label={`Update ${c.ref} pickup status`}
                     onChange={e => { if (e.target.value) handleUpdateStatus(c, e.target.value) }}
                     disabled={(pickupTransitions[c.storedPickStatus] || []).length === 0}
-                    style={{ padding: '4px 8px', fontSize: 11, minWidth: 110 }}
+                    style={{ minWidth: 128 }}
                   >
                     <option value="">Next step…</option>
                     {(pickupTransitions[c.storedPickStatus] || []).map(next => <option key={next} value={next}>{next}</option>)}
                   </select>
                   {canDelete && c.storedPickStatus !== 'Picked Up' && c.status !== 'Completed' && (
-                    <Btn variant="danger" sm onClick={() => handleDelete(c)} title="Permanently delete the underlying contract">
-                      <Ic n={I.removed} size={12} /> Delete
+                    <Btn variant="ghost" sm className="icon-danger" onClick={() => handleDelete(c)} title="Permanently delete the underlying contract" ariaLabel={`Delete contract ${c.ref}`}>
+                      <Ic n={I.removed} size={13} />
                     </Btn>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}

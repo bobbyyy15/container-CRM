@@ -58,32 +58,37 @@ const Contracts = ({ role }: { role?: string }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {overdueContracts.length > 0 && (
-        <div style={{ padding: '10px 20px', background: 'var(--red-bg)', borderBottom: '1px solid #FECACA', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <Ic n={I.warning} size={15} style={{ color: 'var(--red)', flexShrink: 0 }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--red-text)' }}>
-            {overdueContracts.length === 1
-              ? `1 pickup is overdue — ${overdueContracts[0].co} · ${overdueContracts[0].ref}`
-              : `${overdueContracts.length} pickups are overdue`}
-          </span>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Contracts</h1>
+          <div className="page-desc">Contracts raised against won sales, with their reserved stock and pickup date.</div>
         </div>
-      )}
-      <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search contracts…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={status} onChange={e => setStatus(e.target.value)}><option>All Statuses</option><option>Pending Signature</option><option>Active</option><option>Completed</option><option>Cancelled</option></select>
-        <select className="sel" value={pickStatus} onChange={e => setPickStatus(e.target.value)}><option>All Pickup Statuses</option><option>Pending</option><option>Scheduled</option><option>Confirmed</option><option>Picked Up</option><option>Overdue</option></select>
-        <div className="toolbar-right">
+        <div className="page-actions">
           <RefreshButton cacheKey="contracts" label="Contracts" onRefresh={() => setRevision(r => r + 1)} />
-          <Btn variant="primary" sm onClick={() => setShowNew(true)}><Ic n={I.plus} size={13} /> New Contract</Btn>
+          <Btn variant="primary" sm onClick={() => setShowNew(true)}><Ic n={I.plus} size={13} /> New contract</Btn>
           {showNew && <NewContractDialog sales={sales} onClose={() => setShowNew(false)} onSaved={() => { setShowNew(false); setRevision(r => r + 1); }} />}
         </div>
       </div>
+
+      {overdueContracts.length > 0 && (
+        <div role="alert" className="notice bad">
+          {overdueContracts.length === 1
+            ? <><b>1 pickup is overdue:</b> {overdueContracts[0].co}, {overdueContracts[0].ref}</>
+            : <><b>{overdueContracts.length} pickups are overdue.</b> Filter by pickup status to see them.</>}
+        </div>
+      )}
+
+      <div className="toolbar">
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search contracts…" aria-label="Search contracts" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="Contract status" value={status} onChange={e => setStatus(e.target.value)}><option value="All Statuses">All statuses</option><option>Pending Signature</option><option>Active</option><option>Completed</option><option>Cancelled</option></select>
+        <select className="sel" aria-label="Pickup status" value={pickStatus} onChange={e => setPickStatus(e.target.value)}><option value="All Pickup Statuses">All pickup statuses</option><option>Pending</option><option>Scheduled</option><option>Confirmed</option><option>Picked Up</option><option>Overdue</option></select>
+      </div>
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
-            <th>Contract #</th><th>Company</th><th>Container</th><th className="r">Qty</th>
-            <th className="r">Value</th><th>Pickup Date</th><th>Pickup Status</th>
-            <th>Status</th><th>PIC</th><th>Release #</th><th className="col-actions">Actions</th>
+            <th>Contract</th><th>Company</th><th>Container</th><th className="r">Qty</th>
+            <th className="r">Value</th><th>Pickup date</th><th>Pickup status</th>
+            <th>Status</th><th>PIC</th><th>Release #</th><th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           {contracts.loading && contracts.length === 0 ? (
             <TableSkeleton rows={8} cols={11} asTable={true} />
@@ -97,32 +102,32 @@ const Contracts = ({ role }: { role?: string }) => {
                   subtitle={search || status !== 'All Statuses' || pickStatus !== 'All Pickup Statuses'
                     ? 'No contracts match your filters. Try clearing the search or dropdowns.'
                     : 'Contracts are raised against Won sales. Create one to get started.'}
-                  actionLabel="New Contract"
+                  actionLabel="New contract"
                   onAction={() => setShowNew(true)}
                 />
               )}
             {contracts.map(c => (
-              <tr key={c.id} style={{ background: c.pickStatus === 'Overdue' ? 'var(--red-bg)' : undefined }}>
-                <td><span className="ref-id" style={{ color: 'var(--teal)' }}>{c.ref}</span></td>
+              <tr key={c.id}>
+                <td><span className="ref-id">{c.ref}</span></td>
                 <td>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--t1)' }}>{c.co}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>{c.contact}</div>
+                  <div className="cell-main" title={c.co}>{c.co}</div>
+                  <div className="cell-sub">{c.contact}</div>
                 </td>
-                <td style={{ fontSize: 12.5 }}>{c.category} · {c.size}</td>
-                <td className="r mono bold">{c.qty}</td>
+                <td>{c.category} · {c.size}</td>
+                <td className="r">{c.qty}</td>
                 <td className="r revenue-cell">${c.value.toLocaleString()}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{c.pickup}</td>
+                <td>{c.pickup}</td>
                 <td><Badge status={c.pickStatus as BadgeStatus} /></td>
                 <td><Badge status={c.status as BadgeStatus} /></td>
                 <td><ChipPIC label={c.pic} /></td>
-                <td><span className="ref-id" style={{ color: 'var(--green)', fontSize: 11 }}>{c.sale}</span></td>
+                <td><span className="ref-id" style={{ color: 'var(--t3)' }}>{c.sale || '—'}</span></td>
                 <td className="col-actions">
                   <div className="row-actions">
                     <Btn variant="ghost" sm onClick={() => setViewRow(c)}>View</Btn>
-                    {contractTransitions(c).length > 0 && <select className="sel" value="" aria-label={`Update ${c.ref} status`} onChange={e => { if (e.target.value) updateContractStatus(c.id, e.target.value) }} style={{ padding: '4px 8px', fontSize: 11, minWidth: 110 }}><option value="">Change status…</option>{contractTransitions(c).map(next => <option key={next}>{next}</option>)}</select>}
+                    {contractTransitions(c).length > 0 && <select className="sel" value="" aria-label={`Update ${c.ref} status`} onChange={e => { if (e.target.value) updateContractStatus(c.id, e.target.value) }} style={{ minWidth: 128 }}><option value="">Change status…</option>{contractTransitions(c).map(next => <option key={next}>{next}</option>)}</select>}
                     {canDelete && c.storedPickStatus !== 'Picked Up' && c.status !== 'Completed' && (
-                      <Btn variant="danger" sm onClick={() => handleDelete(c)} title="Permanently delete this contract and release its stock">
-                        <Ic n={I.removed} size={12} /> Delete
+                      <Btn variant="ghost" sm className="icon-danger" onClick={() => handleDelete(c)} title="Permanently delete this contract and release its stock" ariaLabel={`Delete contract ${c.ref}`}>
+                        <Ic n={I.removed} size={13} />
                       </Btn>
                     )}
                   </div>
