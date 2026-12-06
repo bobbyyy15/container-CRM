@@ -24,6 +24,7 @@ import ContainerCatalog from '../features/catalog/ContainerCatalog'
 import PICPerformance from '../features/analytics/PICPerformance'
 import ProfitAnalytics from '../features/analytics/ProfitAnalytics'
 import BestClients from '../features/analytics/BestClients'
+import StateAnalytics from '../features/analytics/StateAnalytics'
 import InquiryFunnel from '../features/analytics/InquiryFunnel'
 import InquiryValidation from '../features/procurement/InquiryValidation'
 import InventoryManagement from '../features/inventory/InventoryManagement'
@@ -104,7 +105,8 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'pickups':             return <Pickups role={currentProfile?.role} />
       case 'masterpay':           return ['admin', 'operations'].includes(currentProfile?.role ?? '') ? <Masterpay role={currentProfile?.role} /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'best-clients':        return <BestClients />
-      case 'inquiry-funnel':      return <InquiryFunnel />
+      case 'state-analytics':     return <StateAnalytics role={currentProfile?.role} />
+      case 'inquiry-funnel':      return <InquiryFunnel role={currentProfile?.role} />
       case 'monthly-report':     return <MonthlyReport />
       default:                    return <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
     }

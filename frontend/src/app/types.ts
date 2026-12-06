@@ -19,7 +19,7 @@ export type Screen =
   | 'customers' | 'contact-outreach' | 'contracts' | 'pickups' | 'masterpay'
   | 'daily-tasks' | 'removed' | 'deliverability'
   | 'container-catalog'
-  | 'pic-performance' | 'best-clients' | 'profit-analytics' | 'inquiry-funnel'
+  | 'pic-performance' | 'best-clients' | 'profit-analytics' | 'inquiry-funnel' | 'state-analytics'
   | 'service-territories' | 'daily-targets' | 'system-settings' | 'profile-settings'
   | 'user-management' | 'inquiry-validation' | 'inventory-management' | 'monthly-report'
 

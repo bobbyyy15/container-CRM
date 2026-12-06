@@ -37,6 +37,7 @@ export const mapInquiryRow = (row: any) => {
       : row.backfilled_warm_leads?.id || null,
     entryOrigin: row.entry_origin || (row.source_warm_lead_id ? 'warm_lead_conversion' : 'direct'),
     rejectionReason: row.rejection_reason || '',
+    specialRequirements: (row.special_requirements || '').trim(),
     altSize: row.alt_size?.name || '',
     altCondition: row.alt_condition?.name || '',
     altQuantity: row.alt_quantity ?? null,
