@@ -22,46 +22,48 @@ const ProfitAnalytics = () => {
   const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
   return (
   <div className="page-scroll">
-    <div className="greeting-bar" style={{ marginBottom: 0 }}>
-      <p className="greeting-title">Profit Analytics</p>
-      {/* Not a dropdown: these KPIs are all-time totals, not year-scoped -- labeled
-          accordingly rather than a "2024 YTD" claim the numbers don't back up. */}
-      <div className="date-range" style={{ cursor: 'default' }} title="All-time totals">
-        <Ic n={I.calendar} size={13} /><span>All-Time</span>
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">Profit</h1>
+        {/* All-time totals, not year-scoped. */}
+        <div className="page-desc">All-time revenue, cost and gross profit across every recorded sale.</div>
       </div>
     </div>
-    <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+    <div className="page-content dash" style={{ paddingTop: 0 }}>
+      <div className="stat-strip" aria-label="All-time totals">
         {[
-          { label: 'Total Revenue', val: money(revenue), color: 'var(--brand)' },
-          { label: 'Total Buying Cost', val: money(buyingCost), color: 'var(--t3)' },
-          { label: 'Total Gross Profit', val: money(grossProfit), color: 'var(--green)' },
-          { label: 'Avg Profit Margin', val: `${margin.toFixed(1)}%`, color: 'var(--teal)' },
+          { label: 'Gross profit', val: money(grossProfit) },
+          { label: 'Revenue', val: money(revenue) },
+          { label: 'Buying cost', val: money(buyingCost) },
+          { label: 'Profit margin', val: `${margin.toFixed(1)}%` },
         ].map(k => (
-          <div key={k.label} className="kpi-card">
-            <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value" style={{ color: k.color }}>{k.val}</div>
+          <div key={k.label} className="stat-cell">
+            <div className="stat-label">{k.label}</div>
+            <div className="stat-value">{k.val}</div>
           </div>
         ))}
       </div>
-      <div className="chart-card">
+      <section className="chart-card">
         <div className="chart-header">
           <div>
-            <div className="chart-title">Monthly Gross Profit vs Revenue</div>
-            <div className="chart-sub">$5,000/month target line shown as dashed</div>
+            <h2 className="chart-title">Revenue and gross profit by month</h2>
+            <div className="chart-sub" style={{ margin: 0 }}>
+              <span className="status" style={{ marginRight: 14 }}><span className="sr-only">Line: </span>Revenue</span>
+              <span className="status info">Gross profit</span>
+            </div>
           </div>
         </div>
-        <ResponsiveContainer width="100%" height={220}>
-          <AreaChart data={profitChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-s)" vertical={false} />
-            <XAxis dataKey="m" tick={{ fontSize: 11, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={40} />
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12 }} formatter={(v: any) => [`$${Number(v).toLocaleString()}`, '']} />
-            <Area type="monotone" dataKey="revenue" stroke="#315EF6" fill="#315EF608" strokeWidth={2} name="Revenue" />
-            <Area type="monotone" dataKey="profit" stroke="#059669" fill="#05966910" strokeWidth={2} name="Profit" />
+        <ResponsiveContainer width="100%" height={240}>
+          <AreaChart data={profitChartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke="var(--border-s)" vertical={false} />
+            <XAxis dataKey="m" tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={44} />
+            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13 }} formatter={(v: any, name: any) => [`$${Math.round(Number(v)).toLocaleString()}`, name]} />
+            <Area type="monotone" dataKey="revenue" stroke="var(--t4)" fill="transparent" strokeWidth={1.5} name="Revenue" />
+            <Area type="monotone" dataKey="profit" stroke="var(--brand)" fill="var(--brand-bg)" strokeWidth={2} name="Gross profit" />
           </AreaChart>
         </ResponsiveContainer>
-      </div>
+      </section>
     </div>
   </div>
   );

@@ -43,15 +43,18 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="page-header">
         <div>
-          <div className="page-title">Customer Accounts (Master)</div>
-          <div className="page-desc">Centralized company-wide accounts compiled across all sales managers and PICs.</div>
+          <h1 className="page-title">Customer accounts</h1>
+          <div className="page-desc">Every customer across all PICs, built from won sales. Recording a sale is what adds a company here.</div>
         </div>
-        {/* Customers are derived from purchase history (see page-desc above), so
-            there's no standalone "customer" record to create -- this records a sale,
-            which is what actually makes a company show up on this list. */}
-        <Btn variant="primary" sm onClick={() => setShowNewCustomer(true)} title="Customers are created by recording a sale">
-          <Ic n={I.plus} size={13} /> Record Sale → New Customer
-        </Btn>
+        <div className="page-actions">
+          <RefreshButton cacheKey="customers" label="Customer accounts" onRefresh={() => setRevision(r => r + 1)} />
+          <ExportMenu data={filtered} filename="customer-accounts-master" />
+          {/* Customers are derived from purchase history, so there's no standalone
+              customer record to create: this records a sale, which adds the company. */}
+          <Btn variant="primary" sm onClick={() => setShowNewCustomer(true)} title="Customers are created by recording a sale">
+            <Ic n={I.plus} size={13} /> Record sale
+          </Btn>
+        </div>
         {showNewCustomer && (
           <NewManualSaleDialog
             onClose={() => setShowNewCustomer(false)}
@@ -64,30 +67,28 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
-      <div className="toolbar">
+      <div className="toolbar" style={{ paddingTop: 12 }}>
         <div className="search-field">
           <Ic n={I.search} size={13} />
-          <input placeholder="Search master customer accounts…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input placeholder="Company, contact or phone…" aria-label="Search customer accounts" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         {isOpsOrAdmin && (
-          <select className="sel" value={picFilter} onChange={e => setPicFilter(e.target.value)}>
+          <select className="sel" aria-label="PIC" value={picFilter} onChange={e => setPicFilter(e.target.value)}>
             <option value="">All PICs</option>
             {pics.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
         <div className="toolbar-right">
-          <RefreshButton cacheKey="customers" label="Customer accounts" onRefresh={() => setRevision(r => r + 1)} />
-          <span className="count-label">{filtered.length} customers</span>
-          <ExportMenu data={filtered} filename="customer-accounts-master" />
+          <span className="count-label">{filtered.length.toLocaleString()} customers</span>
         </div>
       </div>
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
             <th>Company</th><th>Contact</th><th>State</th><th>PIC</th>
             <th className="r">Sales</th><th className="r">Units</th><th className="r">Revenue</th>
-            <th className="r">Gross Profit</th><th>Last Purchase</th><th>Status</th>
-            <th className="col-actions">Actions</th>
+            <th className="r">Gross profit</th><th>Last purchase</th><th>Status</th>
+            <th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           {customers.loading && filtered.length === 0 ? (
             <TableSkeleton rows={8} cols={11} asTable={true} />
@@ -101,30 +102,30 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
                   subtitle={search || tab !== 'All'
                     ? 'No accounts match your filters. Try clearing the search or filter tab.'
                     : 'Customer accounts are compiled from Won sales. Record a sale to create one.'}
-                  actionLabel="Record Sale"
+                  actionLabel="Record sale"
                   onAction={() => setShowNewCustomer(true)}
                 />
               ) : filtered.map(c => (
                 <tr key={c.id}>
                   <td>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t1)' }}>{c.co}</div>
-                    <div style={{ fontSize: 11, color: 'var(--t4)', fontFamily: 'var(--mono)' }}>{c.phone}</div>
+                    <div className="cell-main" title={c.co}>{c.co}</div>
+                    <div className="cell-sub">{c.phone}</div>
                   </td>
-                  <td style={{ fontSize: 12.5 }}>{c.contact}</td>
-                  <td><span className="badge b-gray" style={{ fontFamily: 'var(--mono)' }}>{c.state}</span></td>
+                  <td>{c.contact}</td>
+                  <td className="muted">{c.state}</td>
                   <td><ChipPIC label={c.pic} /></td>
-                  <td className="r mono bold">{c.sales}</td>
-                  <td className="r mono bold">{c.units}</td>
+                  <td className="r">{c.sales}</td>
+                  <td className="r">{c.units}</td>
                   <td className="r revenue-cell">${c.revenue.toLocaleString()}</td>
                   <td className="r profit-cell">${c.profit.toLocaleString()}</td>
-                  <td style={{ fontSize: 12, color: 'var(--t3)' }}>{c.last}</td>
+                  <td className="muted">{c.last}</td>
                   <td><Badge status={c.status as BadgeStatus} /></td>
                   <td className="col-actions">
                     <div className="row-actions">
                       <Btn variant="ghost" sm onClick={() => setViewRow(c)}>View</Btn>
                       {canDelete && (
-                        <Btn variant="danger" sm onClick={() => handleDelete(c)} title="Delete this customer account and its Won sales">
-                          <Ic n={I.removed} size={12} /> Delete
+                        <Btn variant="ghost" sm className="icon-danger" onClick={() => handleDelete(c)} title="Delete this customer account and its Won sales" ariaLabel={`Delete ${c.co}`}>
+                          <Ic n={I.removed} size={13} />
                         </Btn>
                       )}
                     </div>
@@ -147,8 +148,8 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
             { label: 'Country', value: viewRow.country },
             { label: 'Status', value: <Badge status={viewRow.status as BadgeStatus} /> },
             { label: 'PIC', value: viewRow.pic },
-            { label: 'Sales Count', value: viewRow.sales },
-            { label: 'Total Units', value: viewRow.units },
+            { label: 'Sales', value: viewRow.sales },
+            { label: 'Units', value: viewRow.units },
             { label: 'Revenue', value: `$${viewRow.revenue.toLocaleString()}` },
             { label: 'Gross profit', value: `$${viewRow.profit.toLocaleString()}` },
             { label: 'Last purchase', value: viewRow.last },

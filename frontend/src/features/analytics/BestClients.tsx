@@ -14,51 +14,49 @@ const BestClients = () => {
   const ranked = [...customers].sort((a, b) => b.profit - a.profit)
 
   return (
-    <div className="page-scroll">
-      <div className="page-content">
-        <div className="page-header" style={{ padding: 0, border: 'none', marginBottom: 16 }}>
-          <div>
-            <div className="page-title">Best Clients</div>
-            <div className="page-desc">Every customer, ranked by gross profit generated.</div>
-          </div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Best clients</h1>
+          <div className="page-desc">Every customer, ranked by the gross profit they've brought in.</div>
         </div>
-        <div className="toolbar" style={{ padding: 0, marginBottom: 14 }}>
-          <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search clients…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-          <div className="toolbar-right">
-            <span className="count-label">{ranked.length} clients</span>
-            <ExportMenu data={ranked} filename="best-clients" />
-          </div>
+        <div className="page-actions">
+          <ExportMenu data={ranked} filename="best-clients" />
         </div>
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <table className="crm" style={{ width: '100%' }}>
-            <thead><tr>
-              <th style={{ width: 44 }}>#</th><th>Company</th><th>Contact</th><th>PIC</th>
-              <th className="r">Sales</th><th className="r">Units</th><th className="r">Revenue</th>
-              <th className="r">Gross Profit</th><th>Last Purchase</th><th>Status</th>
-            </tr></thead>
-            <tbody>
-              {ranked.map((c, i) => (
-                <tr key={c.id}>
-                  <td>
-                    <RankBadge index={i} />
-                  </td>
-                  <td style={{ fontWeight: 700, fontSize: 13, color: 'var(--t1)' }}>{c.co}</td>
-                  <td style={{ fontSize: 12.5 }}>{c.contact}</td>
-                  <td><ChipPIC label={c.pic} /></td>
-                  <td className="r mono bold">{c.sales}</td>
-                  <td className="r mono bold">{c.units}</td>
-                  <td className="r revenue-cell">${c.revenue.toLocaleString()}</td>
-                  <td className="r profit-cell">${c.profit.toLocaleString()}</td>
-                  <td style={{ fontSize: 12, color: 'var(--t3)' }}>{c.last}</td>
-                  <td><Badge status={c.status as BadgeStatus} /></td>
-                </tr>
-              ))}
-              {ranked.length === 0 && (
-                <tr><td colSpan={10} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)', fontSize: 13 }}>No customers with a purchase history yet.</td></tr>
-              )}
-            </tbody>
-          </table>
+      </div>
+      <div className="toolbar">
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search clients…" aria-label="Search clients" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <div className="toolbar-right">
+          <span className="count-label">{ranked.length.toLocaleString()} clients</span>
         </div>
+      </div>
+      <div className="table-wrap">
+        <table className="crm list">
+          <thead><tr>
+            <th style={{ width: 60 }}>Rank</th><th>Company</th><th>Contact</th><th>PIC</th>
+            <th className="r">Sales</th><th className="r">Units</th><th className="r">Revenue</th>
+            <th className="r">Gross profit</th><th>Last purchase</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+            {ranked.map((c, i) => (
+              <tr key={c.id}>
+                <td><RankBadge index={i} /></td>
+                <td className="trunc" title={c.co} style={{ fontWeight: 500, maxWidth: 260 }}>{c.co}</td>
+                <td>{c.contact}</td>
+                <td><ChipPIC label={c.pic} /></td>
+                <td className="r">{c.sales}</td>
+                <td className="r">{c.units}</td>
+                <td className="r">${c.revenue.toLocaleString()}</td>
+                <td className="r" style={{ fontWeight: 500 }}>${c.profit.toLocaleString()}</td>
+                <td className="muted">{c.last}</td>
+                <td><Badge status={c.status as BadgeStatus} /></td>
+              </tr>
+            ))}
+            {ranked.length === 0 && (
+              <tr><td colSpan={10} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)' }}>No customers with a purchase history yet.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   )

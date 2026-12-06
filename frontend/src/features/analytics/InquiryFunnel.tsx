@@ -26,46 +26,37 @@ const InquiryFunnel = () => {
 
   return (
     <div className="page-scroll">
-      <div className="page-content">
-        <div className="page-header" style={{ padding: 0, border: 'none', marginBottom: 16 }}>
-          <div>
-            <div className="page-title">Inquiry Funnel</div>
-            <div className="page-desc">Where {total} tracked inquiries stand today, stage by stage.</div>
-          </div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Inquiry funnel</h1>
+          <div className="page-desc">Where {total} tracked inquiries stand today, stage by stage.</div>
         </div>
-        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {stageCounts.map((s, i) => {
-              const pctOfMax = (s.count / maxCount) * 100
-              const pctOfTotal = total > 0 ? (s.count / total) * 100 : 0
-              return (
-                <div key={s.label}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t2)' }}>{i + 1}. {s.label}</span>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--t1)' }}>{s.count} <span style={{ color: 'var(--t4)', fontWeight: 500 }}>({pctOfTotal.toFixed(0)}%)</span></span>
-                  </div>
-                  <div style={{ height: 22, borderRadius: 6, background: 'var(--s2)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${pctOfMax}%`, background: s.color, borderRadius: 6, transition: 'width 0.3s ease', minWidth: s.count > 0 ? 4 : 0 }} />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+      </div>
+      <div className="page-content dash" style={{ paddingTop: 0 }}>
+        <div className="stat-strip" aria-label="Funnel totals">
+          <div className="stat-cell"><div className="stat-label">Tracked inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{stageCounts[stageCounts.length - 1].count.toLocaleString()}</div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost or removed</span></div><div className="stat-value">{lostCount.toLocaleString()}</div></div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Total Tracked Inquiries</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--t1)', fontFamily: 'var(--mono)' }}>{total}</div>
+        <section className="chart-card">
+          <div className="chart-header">
+            <div>
+              <h2 className="chart-title">By stage</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>Share of all tracked inquiries at each stage.</div>
+            </div>
           </div>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Converted to Sale</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--green)', fontFamily: 'var(--mono)' }}>{stageCounts[stageCounts.length - 1].count}</div>
-          </div>
-          <div className="card" style={{ padding: 18, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t4)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Lost / Removed</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--red)', fontFamily: 'var(--mono)' }}>{lostCount}</div>
-          </div>
-        </div>
+          {stageCounts.map((s, i) => {
+            const pctOfMax = (s.count / maxCount) * 100
+            const pctOfTotal = total > 0 ? (s.count / total) * 100 : 0
+            return (
+              <div key={s.label} className="bar-row funnel-row">
+                <span className="bar-label"><span className="muted" style={{ width: 16 }}>{i + 1}</span>{s.label}</span>
+                <span className="bar-num">{s.count} <span className="muted">· {pctOfTotal.toFixed(0)}%</span></span>
+                <span className="bar-track"><span style={{ width: `${pctOfMax}%`, minWidth: s.count > 0 ? 4 : 0, background: 'var(--brand)' }} /></span>
+              </div>
+            )
+          })}
+        </section>
       </div>
     </div>
   )

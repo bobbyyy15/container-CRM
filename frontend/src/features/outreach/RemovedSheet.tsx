@@ -125,43 +125,45 @@ const RemovedSheet = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ padding: '10px 20px', background: '#FFF1F2', borderBottom: '1px solid #FECDD3', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-        <Ic n={I.warning} size={15} style={{ color: 'var(--red)' }} />
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: '#9F1239' }}>All records here are excluded from call, text, and email outreach automatically.</span>
-      </div>
-      <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search removed records, company, contact, reason…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        <select className="sel" value={typeFilter} onChange={e => setTypeFilter(e.target.value as any)}>
-          <option value="">All Types</option>
-          <option value="company">Company Block</option>
-          <option value="contact">Contact Opt-Out</option>
-          <option value="phone">Phone Only</option>
-          <option value="email">Email Only</option>
-        </select>
-        {selected.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', background: 'var(--brand-bg)', borderRadius: 7, fontSize: 12, fontWeight: 600, color: 'var(--brand)' }}>
-            <span>{selected.length} selected</span>
-            <Btn variant="ghost" sm onClick={handleBulkRestore} title="Restore selected records back to active pipeline">
-              <Ic n={I.sync} size={13} /> Restore Selected
-            </Btn>
-            <Btn variant="ghost" sm onClick={() => setSelected([])}>
-              Clear
-            </Btn>
-          </div>
-        )}
-        <div className="toolbar-right">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Opt-outs</h1>
+          <div className="page-desc">People and companies that asked not to be contacted, or whose email bounced. Everything here is left out of calls, texts and email automatically.</div>
+        </div>
+        <div className="page-actions">
           <RefreshButton label="Removed records" onRefresh={() => setRevision(r => r + 1)} />
-          <Btn variant="danger" sm onClick={() => setShowPaste(true)}><Ic n={I.plus} size={13} /> Paste Opted-Out / Bounced</Btn>
           <ExportMenu data={data} filename="removed" />
+          <Btn variant="primary" sm onClick={() => setShowPaste(true)}><Ic n={I.plus} size={13} /> Paste opt-outs</Btn>
         </div>
       </div>
+      <div className="toolbar">
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Company, contact, phone or reason…" aria-label="Search opt-outs" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="sel" aria-label="Type" value={typeFilter} onChange={e => setTypeFilter(e.target.value as any)}>
+          <option value="">All types</option>
+          <option value="company">Company block</option>
+          <option value="contact">Contact opt-out</option>
+          <option value="phone">Phone only</option>
+          <option value="email">Email only</option>
+        </select>
+        <div className="toolbar-right">
+          <span className="count-label">{filtered.length.toLocaleString()} records</span>
+        </div>
+      </div>
+      {selected.length > 0 && (
+        <div className="bulk-bar" role="toolbar" aria-label="Actions for selected records">
+          <span className="bulk-count">{selected.length.toLocaleString()} selected</span>
+          <button type="button" aria-label="Restore selected" onClick={handleBulkRestore}><Ic n={I.sync} size={14} /><span className="bb-label">Restore to pipeline</span></button>
+          <button type="button" className="bulk-close" aria-label="Clear selection" onClick={() => setSelected([])}><Ic n={I.x} size={14} /></button>
+        </div>
+      )}
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
-            <th style={{ width: 44, textAlign: 'center' }}>
+            <th className="col-check">
               <input
                 type="checkbox"
                 className="cb"
+                aria-label="Select all records"
                 checked={allFilteredSelected}
                 onChange={e => {
                   if (e.target.checked) {
@@ -173,10 +175,10 @@ const RemovedSheet = () => {
                 }}
               />
             </th>
-            <th>Date</th><th>Removal Type</th><th>Phone</th><th>Email</th>
+            <th>Date</th><th>Type</th><th>Phone</th><th>Email</th>
             <th>Company</th><th>Contact</th><th>Reason</th><th>Channel</th>
-            <th>Prev Status</th><th>Curr Status</th><th>Added By</th>
-            <th style={{ width: 90, textAlign: 'center' }}>Action</th>
+            <th>Was</th><th>Now</th><th>Added by</th>
+            <th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
             {filtered.length === 0 && (
@@ -188,11 +190,12 @@ const RemovedSheet = () => {
               />
             )}
             {filtered.map((r, i) => (
-              <tr key={r.id || i} style={{ background: 'var(--red-bg)' }}>
-                <td style={{ textAlign: 'center', width: 44 }}>
+              <tr key={r.id || i} className={selected.includes(r.id) ? 'selected' : undefined}>
+                <td className="col-check">
                   <input
                     type="checkbox"
                     className="cb"
+                    aria-label={`Select ${r.co || r.contact || r.phone || r.email || 'record'}`}
                     checked={selected.includes(r.id)}
                     onChange={e => {
                       if (e.target.checked) {
@@ -203,21 +206,21 @@ const RemovedSheet = () => {
                     }}
                   />
                 </td>
-                <td className="mono" style={{ fontSize: 12 }}>{r.date}</td>
-                <td><span className={r.type === 'company' ? 'badge b-amber' : 'badge b-red'}>{r.type === 'company' ? 'Company Block' : r.type === 'contact' ? 'Contact' : r.type}</span></td>
-                <td className="mono" style={{ fontSize: 12, color: r.phone ? 'var(--t2)' : 'var(--t4)' }}>{r.phone || '—'}</td>
-                <td className="mono" style={{ fontSize: 12, color: r.email ? 'var(--t2)' : 'var(--t4)' }}>{r.email || '—'}</td>
-                <td style={{ fontWeight: 600, fontSize: 12.5 }}>{r.co || '—'}</td>
-                <td style={{ fontSize: 12.5 }}>{r.contact || '—'}</td>
-                <td style={{ fontSize: 12.5 }}>{r.reason}</td>
-                <td style={{ fontSize: 12 }}>{r.channel}</td>
+                <td>{r.date}</td>
+                <td><span className={`status ${r.type === 'company' ? 'warn' : 'bad'}`}>{r.type === 'company' ? 'Company block' : r.type === 'contact' ? 'Contact' : r.type === 'phone' ? 'Phone only' : r.type === 'email' ? 'Email only' : r.type}</span></td>
+                <td className="mono">{r.phone || <span className="nil">—</span>}</td>
+                <td className="trunc" title={r.email || undefined}>{r.email || <span className="nil">—</span>}</td>
+                <td className="trunc" title={r.co || undefined} style={{ fontWeight: 500 }}>{r.co || <span className="nil">—</span>}</td>
+                <td>{r.contact || <span className="nil">—</span>}</td>
+                <td className="trunc" title={r.reason}>{r.reason}</td>
+                <td className="muted">{r.channel}</td>
                 <td><Badge status={r.prevStatus as BadgeStatus} /></td>
                 <td><Badge status={r.currStatus as BadgeStatus} /></td>
-                <td style={{ fontSize: 12, color: 'var(--t3)' }}>{r.by}</td>
-                <td style={{ textAlign: 'center' }}>
-                  <Btn variant="ghost" sm onClick={() => handleRestore(r)} title="Restore back to active pipeline">
-                    <Ic n={I.sync} size={13} /> Restore
-                  </Btn>
+                <td className="muted">{r.by}</td>
+                <td className="col-actions">
+                  <div className="row-actions">
+                    <Btn variant="ghost" sm onClick={() => handleRestore(r)} title="Restore to the active pipeline">Restore</Btn>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -229,11 +232,11 @@ const RemovedSheet = () => {
         <div className="overlay" onClick={() => setShowPaste(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <div className="modal-title">Paste Opted-Out Contacts & Companies</div>
-              <Btn variant="ghost" sm onClick={() => setShowPaste(false)}><Ic n={I.x} size={16} /></Btn>
+              <div className="modal-title">Paste opt-outs and bounces</div>
+              <Btn variant="ghost" sm className="btn-icon" ariaLabel="Close" onClick={() => setShowPaste(false)}><Ic n={I.x} size={14} /></Btn>
             </div>
             <div className="modal-body">
-              <p style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 12 }}>Paste phone numbers, email addresses, or company names (one per line). The system will find and update matching CRM records.</p>
+              <p style={{ fontSize: 13, color: 'var(--t3)', margin: '0 0 12px' }}>One phone number, email address or company name per line. Matching records are removed from outreach.</p>
               <textarea
                 className="inp"
                 rows={8}
@@ -243,7 +246,7 @@ const RemovedSheet = () => {
                 placeholder={'+1-206-555-0088\nbounce@example.com\nAcme Industrial Corp\n+1-701-555-0341'}
                 style={{ height: 'auto', padding: '10px 12px', fontFamily: 'var(--mono)', fontSize: 12 }}
               />
-              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
 
               <div style={{ marginTop: 14, padding: '10px 12px', background: 'var(--s2)', borderRadius: 8, border: '1px solid var(--border-s)' }}>
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', userSelect: 'none' }}>
@@ -254,8 +257,8 @@ const RemovedSheet = () => {
                     style={{ accentColor: 'var(--red)', width: 16, height: 16, marginTop: 2, cursor: 'pointer' }}
                   />
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>Remove all customers on same company</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--t3)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--t1)' }}>Also block everyone at the same company</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>
                       If checked, any company matched from the pasted details will have all associated customers, contacts, and pipeline records removed and blocked from outreach.
                     </div>
                   </div>
@@ -263,8 +266,8 @@ const RemovedSheet = () => {
               </div>
             </div>
             <div className="modal-footer">
-              <Btn variant="ghost" onClick={() => setShowPaste(false)}>Cancel</Btn>
-              <Btn variant="danger" onClick={submitPaste} disabled={submitting || !detectedCount}>{submitting ? 'Removing…' : 'Match & Remove'}</Btn>
+              <Btn variant="secondary" onClick={() => setShowPaste(false)}>Cancel</Btn>
+              <Btn variant="danger" onClick={submitPaste} disabled={submitting || !detectedCount}>{submitting ? 'Removing…' : 'Match and remove'}</Btn>
             </div>
           </div>
         </div>

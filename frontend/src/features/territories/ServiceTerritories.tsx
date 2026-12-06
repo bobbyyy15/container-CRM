@@ -41,55 +41,45 @@ const ServiceTerritories = () => {
   if (loading) return <div className="loading-row"><span className="spinner" />Loading territories…</div>
 
   const regions = [...new Set(rows.map(r => r.region))]
-  const palette: Record<string, { color: string; bg: string }> = {
-    'Northern United States': { color: 'var(--brand)', bg: 'var(--brand-bg)' },
-    'Canadian Provinces':     { color: 'var(--green)', bg: 'var(--green-bg)' },
-  }
 
   return (
     <div className="page-scroll">
-      <div className="page-content">
-        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <div className="page-title">Service Territory Settings</div>
-            <div className="page-desc">Click a state or province to enable or disable it, then save.</div>
-          </div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Territories</h1>
+          <div className="page-desc">The states and provinces you serve. Click one to turn it on or off, then save.</div>
+        </div>
+        <div className="page-actions">
           <Btn variant="primary" sm onClick={save} disabled={saving}>
-            <Ic n={I.check} size={13} /> {saving ? 'Saving…' : 'Save Changes'}
+            {saving ? 'Saving…' : 'Save changes'}
           </Btn>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-          {regions.map(region => {
-            const tone = palette[region] ?? { color: 'var(--purple)', bg: 'var(--purple-bg)' }
-            const inRegion = rows.filter(r => r.region === region)
-            return (
-              <div key={region} className="card" style={{ padding: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)' }}>{region}</div>
-                  <div style={{ fontSize: 11, color: 'var(--t4)' }}>{inRegion.filter(r => r.enabled).length} of {inRegion.length} active</div>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                  {inRegion.map(t => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => toggle(t.id)}
-                      style={{
-                        padding: '5px 10px', borderRadius: 7, border: '1px solid transparent',
-                        background: t.enabled ? tone.bg : 'var(--s3)',
-                        color: t.enabled ? tone.color : 'var(--t4)',
-                        fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font)',
-                        textDecoration: t.enabled ? 'none' : 'line-through',
-                      }}
-                    >
-                      {t.enabled ? '✓' : '○'} {t.name}
-                    </button>
-                  ))}
-                </div>
+      </div>
+      <div className="page-content catalog-grid" style={{ maxWidth: 'none' }}>
+        {regions.map(region => {
+          const inRegion = rows.filter(r => r.region === region)
+          return (
+            <section key={region} className="settings-section" aria-label={region}>
+              <div className="settings-head">
+                <h2 className="chart-title">{region}</h2>
+                <span className="muted" style={{ fontSize: 12.5 }}>{inRegion.filter(r => r.enabled).length} of {inRegion.length} on</span>
               </div>
-            )
-          })}
-        </div>
+              <div className="territory-chips">
+                {inRegion.map(t => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`territory-chip${t.enabled ? ' on' : ''}`}
+                    aria-pressed={t.enabled}
+                    onClick={() => toggle(t.id)}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )
+        })}
       </div>
     </div>
   )

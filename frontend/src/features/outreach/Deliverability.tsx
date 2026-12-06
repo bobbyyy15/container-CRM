@@ -42,87 +42,91 @@ const Deliverability = () => {
         : results
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className="page-scroll">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Deliverability</h1>
+          <div className="page-desc">Paste bounced emails or failed numbers. Each is matched to a contact and added to the opt-out list, so it drops out of every outreach list.</div>
+        </div>
+        <div className="page-actions">
+          <Btn variant="primary" sm onClick={() => setShowPaste(true)}><Ic n={I.copy} size={13} /> Paste {tab === 'Phone / SMS' ? 'failed numbers' : 'bounced emails'}</Btn>
+        </div>
+      </div>
       <div className="tabs">
         {['Email', 'Phone / SMS', 'Unmatched'].map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
-      <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
-        <Btn variant="secondary" sm onClick={() => setShowPaste(true)}><Ic n={I.copy} size={13} /> Paste {tab === 'Phone / SMS' ? 'Failed Numbers' : 'Bounced Emails'}</Btn>
-        <div style={{ padding: '6px 12px', background: 'var(--s2)', borderRadius: 8, fontSize: 12, color: 'var(--t3)' }}>
-          Paste one email or phone number per line. Each one is matched against existing contacts and added to the shared suppression list -- it's then filtered out of every prospect/warm-lead/inquiry list automatically.
-        </div>
-      </div>
-      <div style={{ flex: 1, overflow: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border-s)', fontWeight: 600, fontSize: 13, color: 'var(--t1)' }}>
-            Processing Results {results.length > 0 && <span style={{ color: 'var(--t4)', fontWeight: 500 }}>({visibleResults.length} of {results.length})</span>}
+      <div className="page-content dash" style={{ paddingTop: 16 }}>
+        <section className="chart-card flush">
+          <div className="card-head">
+            <div>
+              <h2 className="chart-title">Results</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>{results.length > 0 ? `${visibleResults.length} of ${results.length} pasted values` : 'From your last paste'}</div>
+            </div>
           </div>
-          <table className="crm">
-            <thead><tr><th>Pasted Value</th><th>Matched Company</th><th>Contact</th><th>Type</th><th>Status</th></tr></thead>
-            <tbody>
-              {visibleResults.map((r, i) => (
-                <tr key={i}>
-                  <td className="mono" style={{ fontSize: 12 }}>{r.raw_value}</td>
-                  <td style={{ fontWeight: 600, fontSize: 12.5 }}>{r.company_name || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                  <td style={{ fontSize: 12.5 }}>{r.contact_name || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                  <td><span className="badge b-blue">{r.identity_type}</span></td>
-                  <td>
-                    {r.was_new
-                      ? <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--red)' }}>Added to Removed list</span>
-                      : <span style={{ fontSize: 12.5, color: 'var(--t4)' }}>Already suppressed</span>}
-                  </td>
-                </tr>
-              ))}
-              {visibleResults.length === 0 && (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)', fontSize: 13 }}>
-                  {results.length === 0 ? 'Paste a list to get started.' : 'Nothing in this tab yet.'}
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="crm list">
+              <thead><tr><th>Pasted value</th><th>Matched company</th><th>Contact</th><th>Type</th><th>Result</th></tr></thead>
+              <tbody>
+                {visibleResults.map((r, i) => (
+                  <tr key={i}>
+                    <td className="mono">{r.raw_value}</td>
+                    <td style={{ fontWeight: 500 }}>{r.company_name || <span className="nil">—</span>}</td>
+                    <td>{r.contact_name || <span className="nil">—</span>}</td>
+                    <td className="muted">{r.identity_type}</td>
+                    <td>
+                      {r.was_new
+                        ? <span className="status bad">Added to opt-outs</span>
+                        : <span className="status off">Already opted out</span>}
+                    </td>
+                  </tr>
+                ))}
+                {visibleResults.length === 0 && (
+                  <tr><td colSpan={5} className="empty-line" style={{ textAlign: 'center', padding: 28, color: 'var(--t4)' }}>
+                    {results.length === 0 ? 'Paste a list to see what it matched.' : 'Nothing in this tab yet.'}
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-        {/* Rules legend */}
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>
-            {tab === 'Email' ? 'Email Deliverability Rules' : 'SMS & Phone Deliverability Rules'}
+        <section className="chart-card flush">
+          <div className="card-head">
+            <h2 className="chart-title">{tab === 'Email' ? 'What happens to each email result' : 'What happens to each phone result'}</h2>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {(tab === 'Email' ? [
-              { from: 'Hard Bounce', to: 'Removed', color: 'var(--red)' },
-              { from: 'Recipient Not Found', to: 'Removed', color: 'var(--red)' },
-              { from: 'Unsubscribed', to: 'Removed', color: 'var(--red)' },
-              { from: 'Spam Complaint', to: 'Removed', color: 'var(--red)' },
-              { from: 'Soft Bounce', to: 'Mail Delivery Report + Warning', color: 'var(--amber)' },
-              { from: 'Mailbox Full', to: 'Mail Delivery Report + Warning', color: 'var(--amber)' },
-            ] : [
-              { from: 'Opted Out', to: 'Removed', color: 'var(--red)' },
-              { from: 'Invalid Number', to: 'Removed', color: 'var(--red)' },
-              { from: 'Landline', to: 'Calls Only', color: 'var(--brand)' },
-              { from: 'SMS Undeliverable + Calls Work', to: 'Calls Only', color: 'var(--brand)' },
-              { from: 'Calls & SMS Work', to: 'Call/Text', color: 'var(--green)' },
-            ]).map((rule, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 11px', background: 'var(--s2)', borderRadius: 8 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--t3)', flex: 1 }}>{rule.from}</span>
-                <Ic n={I.arrowRight} size={12} style={{ color: 'var(--border)', flexShrink: 0 }} />
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: rule.color }}>{rule.to}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+          {(tab === 'Email' ? [
+            { from: 'Hard bounce', to: 'Opted out', tone: 'bad' },
+            { from: 'Recipient not found', to: 'Opted out', tone: 'bad' },
+            { from: 'Unsubscribed', to: 'Opted out', tone: 'bad' },
+            { from: 'Spam complaint', to: 'Opted out', tone: 'bad' },
+            { from: 'Soft bounce', to: 'Delivery report and warning', tone: 'warn' },
+            { from: 'Mailbox full', to: 'Delivery report and warning', tone: 'warn' },
+          ] : [
+            { from: 'Opted out', to: 'Opted out', tone: 'bad' },
+            { from: 'Invalid number', to: 'Opted out', tone: 'bad' },
+            { from: 'Landline', to: 'Calls only', tone: 'info' },
+            { from: 'SMS undeliverable, calls work', to: 'Calls only', tone: 'info' },
+            { from: 'Calls and SMS work', to: 'Call and text', tone: 'ok' },
+          ]).map((rule, i) => (
+            <div key={i} className="list-row">
+              <span className="list-title" style={{ fontWeight: 400 }}>{rule.from}</span>
+              <span className={`status ${rule.tone}`}>{rule.to}</span>
+            </div>
+          ))}
+        </section>
       </div>
       {showPaste && (
         <div className="overlay" onClick={() => !submitting && setShowPaste(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <div className="modal-title">Paste {tab === 'Phone / SMS' ? 'Failed Numbers' : 'Bounced Emails'}</div>
-              <Btn variant="ghost" sm onClick={() => setShowPaste(false)}><Ic n={I.x} size={16} /></Btn>
+              <div className="modal-title">Paste {tab === 'Phone / SMS' ? 'failed numbers' : 'bounced emails'}</div>
+              <Btn variant="ghost" sm className="btn-icon" ariaLabel="Close" onClick={() => setShowPaste(false)}><Ic n={I.x} size={14} /></Btn>
             </div>
             <div className="modal-body">
-              <p style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 12 }}>Paste phone numbers or email addresses (one per line). Matching CRM contacts are found automatically and added to the shared suppression list.</p>
-              {error && <div style={{ padding: '9px 11px', borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12, marginBottom: 10 }}>{error}</div>}
+              <p style={{ fontSize: 13, color: 'var(--t3)', margin: '0 0 12px' }}>One phone number or email address per line. Matching contacts are added to the opt-out list.</p>
+              {error && <div role="alert" className="inline-error" style={{ margin: '0 0 10px' }}>{error}</div>}
               <textarea
                 className="inp"
                 rows={8}
@@ -131,12 +135,12 @@ const Deliverability = () => {
                 placeholder={'+1-206-555-0088\nbounce@example.com\n+1-701-555-0341'}
                 style={{ height: 'auto', padding: '10px 12px', fontFamily: 'var(--mono)', fontSize: 12 }}
               />
-              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--t4)' }}>Detected: {detectedCount} {detectedCount === 1 ? 'entry' : 'entries'}</div>
             </div>
             <div className="modal-footer">
-              <Btn variant="ghost" onClick={() => setShowPaste(false)}>Cancel</Btn>
-              <button className="btn btn-danger" disabled={submitting || detectedCount === 0} onClick={submitPaste}>
-                {submitting ? 'Matching…' : 'Match & Remove'}
+              <Btn variant="secondary" onClick={() => setShowPaste(false)}>Cancel</Btn>
+              <button type="button" className="btn btn-danger" disabled={submitting || detectedCount === 0} onClick={submitPaste}>
+                {submitting ? 'Matching…' : 'Match and remove'}
               </button>
             </div>
           </div>

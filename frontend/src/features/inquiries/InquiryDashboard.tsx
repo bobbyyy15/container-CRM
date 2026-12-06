@@ -20,58 +20,58 @@ const InquiryDashboard = () => {
   const pct = (v: number) => funnelTotal > 0 ? Math.round((v / funnelTotal) * 100) : 0
   return (
   <div className="page-scroll">
-    <div className="greeting-bar">
-      <p className="greeting-title">Inquiry Dashboard</p>
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">Inquiry board</h1>
+        <div className="page-desc">Every inquiry by status, how far approved ones get, and why the rest were lost.</div>
+      </div>
     </div>
-    <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12 }}>
+    <div className="page-content dash" style={{ paddingTop: 0 }}>
+      <div className="stat-strip" aria-label="Inquiry counts">
         {[
-          { label: 'Total Inquiries', val: String(total) },
-          { label: 'Pending Validation', val: String(pendingValidation) },
-          { label: 'Approved / Under Review', val: String(underReview) },
-          { label: 'Converted to Sale', val: String(convertedToSale) },
-          { label: 'Validation Rejected', val: String(validationRejected) },
+          { label: 'Total inquiries', val: total, tone: '' },
+          { label: 'Pending validation', val: pendingValidation, tone: 'warn' },
+          { label: 'Approved', val: underReview, tone: 'info' },
+          { label: 'Converted to sale', val: convertedToSale, tone: 'ok' },
+          { label: 'Validation rejected', val: validationRejected, tone: 'bad' },
         ].map(k => (
-          <div key={k.label} className="kpi-card">
-            <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value" style={{ fontSize: 26 }}>{k.val}</div>
+          <div key={k.label} className="stat-cell">
+            <div className="stat-label">{k.tone ? <span className={`status ${k.tone}`}>{k.label}</span> : k.label}</div>
+            <div className="stat-value">{k.val.toLocaleString()}</div>
           </div>
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <div className="chart-card">
-          <div className="chart-title">Inquiry Conversion Funnel</div>
-          <div className="chart-sub" style={{ marginBottom: 14 }}>Approved tickets, by stage</div>
+      <div className="dash-row dash-row-2">
+        <section className="chart-card">
+          <h2 className="chart-title">Approved inquiries by stage</h2>
+          <div className="chart-sub">Share of approved tickets that reached each stage.</div>
           {[
-            { label: 'Under Review', v: underReview, pct: pct(underReview), color: '#315EF6' },
-            { label: 'Quotation Created', v: quotationCreated, pct: pct(quotationCreated), color: '#0D9488' },
-            { label: 'Converted to Sale', v: convertedToSale, pct: pct(convertedToSale), color: '#059669' },
+            { label: 'Approved', v: underReview, pct: pct(underReview) },
+            { label: 'Quotation created', v: quotationCreated, pct: pct(quotationCreated) },
+            { label: 'Converted to sale', v: convertedToSale, pct: pct(convertedToSale) },
           ].map(r => (
-            <div key={r.label} style={{ marginBottom: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--t2)' }}>{r.label}</span>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--t1)' }}>{r.v}</span>
-                  <span style={{ fontSize: 11, color: 'var(--t4)', width: 32, textAlign: 'right' }}>{r.pct}%</span>
-                </div>
-              </div>
-              <Prog pct={r.pct} color={r.color} />
+            <div key={r.label} className="bar-row">
+              <span className="bar-label">{r.label}</span>
+              <span className="bar-num">{r.v} <span className="muted">· {r.pct}%</span></span>
+              <span className="bar-track"><span style={{ width: `${r.pct}%`, background: 'var(--brand)' }} /></span>
             </div>
           ))}
-        </div>
-        <div className="chart-card">
-          <div className="chart-title">Loss Reason Analysis</div>
-          <div className="chart-sub" style={{ marginBottom: 14 }}>Why inquiries were lost</div>
+        </section>
+        <section className="chart-card flush">
+          <div className="card-head">
+            <div>
+              <h2 className="chart-title">Why inquiries were lost</h2>
+              <div className="chart-sub" style={{ margin: 0 }}>Reasons given when an inquiry was closed.</div>
+            </div>
+          </div>
           {LOSS_REASONS.map(r => (
-            <div key={r.reason} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-s)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ width: 8, height: 8, borderRadius: 2, background: r.color, flexShrink: 0 }} />
-                <span style={{ fontSize: 12.5 }}>{r.reason}</span>
-              </div>
-              <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: r.color }}>{r.count}</span>
+            <div key={r.reason} className="list-row">
+              <span className="list-title" style={{ fontWeight: 400 }}>{r.reason}</span>
+              <span className="bar-num">{r.count}</span>
             </div>
           ))}
-        </div>
+          {LOSS_REASONS.length === 0 && <div className="list-row"><span className="empty-line">No lost inquiries yet.</span></div>}
+        </section>
       </div>
     </div>
   </div>

@@ -1333,3 +1333,17 @@ table.crm tbody tr.opted-out td { color: var(--t3); }
 .settings-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--s3); color: var(--t2); }
 .settings-avatar { width: 32px; height: 32px; flex: none; border-radius: var(--r-sm); font-size: 12px; background: var(--s3); color: var(--t1); }
 .settings-notice { margin: 0 0 10px; }
+.catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding-top: 0; max-width: 960px; }
+@media (max-width: 760px) { .catalog-grid { grid-template-columns: 1fr; } }
+.funnel-row .bar-track { height: 8px; }
+.target-field { display: grid; grid-template-columns: minmax(0, 1fr) 160px; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--border-s); }
+.target-field .inp { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .target-field { grid-template-columns: 1fr 120px; } }
+.dash-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .dash-row-2 { grid-template-columns: minmax(0, 1fr); } }
+.territory-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--r-sm); background: transparent; color: var(--t4); font: 500 13px var(--font); cursor: pointer; transition: background-color .12s, color .12s, border-color .12s; }
+.territory-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--t4); }
+.territory-chip:hover { color: var(--t1); }
+.territory-chip.on { border-style: solid; background: var(--ws); color: var(--t1); box-shadow: var(--shadow); }
+.territory-chip.on::before { background: var(--green-dot); box-shadow: none; }
+.territory-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 14px; }
