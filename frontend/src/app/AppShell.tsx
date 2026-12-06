@@ -4,6 +4,7 @@ import { ToastHost, ConfirmHost } from '../lib/notify'
 import Sidebar from '../components/layout/Sidebar'
 import TopBar from '../components/layout/TopBar'
 import type { Screen, NavIntent } from './types'
+import { pathFor, screenFromPath, titleFor } from './route'
 import Dashboard from '../features/dashboard/Dashboard'
 import OutreachDashboard from '../features/outreach/OutreachDashboard'
 import InquiryDashboard from '../features/inquiries/InquiryDashboard'
@@ -45,8 +46,12 @@ type AppShellProps = {
 // Owns screen selection and the surrounding chrome. Session and profile are
 // resolved by App and passed in, so this component never touches auth.
 export default function AppShell({ session, currentProfile }: AppShellProps) {
+  // The address picks the first screen, so a shared or bookmarked link opens where it points.
+  // The Google sign-in callback returns to the root with ?google_sync, for System Settings.
   const [screen, setScreen] = useState<Screen>(() =>
-    new URLSearchParams(window.location.search).has('google_sync') ? 'system-settings' : 'dashboard'
+    new URLSearchParams(window.location.search).has('google_sync')
+      ? 'system-settings'
+      : screenFromPath(window.location.pathname) ?? 'dashboard'
   )
   const [sidebarPinned, setSidebarPinnedState] = useState<boolean>(() => {
     const stored = localStorage.getItem('sidebarMode')
@@ -77,7 +82,28 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
     setNavIntent(intent ?? null)
     setScreen(s)
     setMobileNavOpen(false)
+    // A new history entry per screen, so Back returns to the previous one.
+    if (window.location.pathname !== pathFor(s)) window.history.pushState({ screen: s }, '', pathFor(s))
   }, [])
+
+  // Back / Forward: show the screen the address now names. A filter handed over by the
+  // screen that navigated here is not replayed.
+  useEffect(() => {
+    const onPop = () => {
+      setNavIntent(null)
+      setScreen(screenFromPath(window.location.pathname) ?? 'dashboard')
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // Keep the address and tab title in step when the screen changes without a click --
+  // the first load, or a role sent to its own home screen -- without adding history.
+  useEffect(() => {
+    document.title = titleFor(screen)
+    const path = pathFor(screen)
+    if (window.location.pathname !== path) window.history.replaceState({ screen }, '', path + window.location.search)
+  }, [screen])
 
   // Roles without a dashboard land on their own home screen instead.
   useEffect(() => {
