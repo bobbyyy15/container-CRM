@@ -1,43 +1,28 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import React, { useState, lazy } from 'react'
 import { api } from '../../lib/api'
-import { toast, askConfirm, askReason } from '../../lib/notify'
+import { toast, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
-import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import type { Screen, BadgeStatus } from '../../app/types'
 import AssignPicModal from '../../components/ui/AssignPicModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
 import { Skeleton, TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import { confirmDelete } from '../../lib/deleteRecord'
-const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog'))
 import { NewWarmLeadDialog, NewProspectDialog, NewInquiryDialog, usePics, type WarmLeadOption } from '../pipeline/PipelineDialogs'
-import { mapPipelineRow } from '../../hooks/mapPipelineRow'
 import { useProspects } from '../../hooks/useProspects'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
-import { exportToCSV, readDensity, writeDensity } from '../../lib/exporters'
-import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
-import SuggestInput from '../../components/ui/SuggestInput'
-import {
-  COUNTRY_OPTIONS,
-  STATE_PROVINCE_OPTIONS,
-  COMMON_CITIES,
-  formatCountryAbbr,
-  formatStateAbbr,
-  formatCityTitleCase,
-  getStatesForCountry,
-  getCountryForState,
-  getCitiesForState,
-  getCitiesForCountry,
-  lookupCity,
-  getCountrySuggestOptions,
-  getStateSuggestOptions,
-  getCitySuggestOptions,
-} from '../../lib/places'
+import { readDensity, writeDensity } from '../../lib/exporters'
 import type { DensityOption } from '../../app/types'
 import SegmentPill from '../../components/ui/SegmentPill'
+import { buildColumns, VIEW_FIELDS, isEditableField } from './prospectColumns'
+import { useCellEdits } from './useCellEdits'
+import { useGridSelection } from './useGridSelection'
+import CellEditor from './CellEditor'
+
+const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog'))
 
 const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen) => void; role?: string }) => {
   const isAdmin = role === 'admin'
@@ -72,17 +57,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   })
   const pics = usePics()
 
-  const [localOverrides, setLocalOverrides] = useState<Record<string, Record<string, any>>>({})
-  const [editingCell, setEditingCell] = useState<{
-    r: number;
-    c: number;
-    rowId: string;
-    field: string;
-    value: string;
-    originalValue: string;
-    isCustom?: boolean;
-  } | null>(null)
-
   const scopeParam = isAdmin ? picScope : undefined
   const _prospectsData = useProspects(revision, mode === 'prospect' ? status : 'active', mode === 'prospect', scopeParam)
   const _warmData = useWarmLeads(revision, mode === 'warm', scopeParam)
@@ -92,94 +66,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const isStale = !!(mode === 'warm' ? _warmData.stale : _prospectsData.stale)
   const listMeta = mode === 'warm' ? _warmData.meta : _prospectsData.meta
 
-  const commitCellEdit = async (rowId: string, field: string, newValue: string, oldValue: string) => {
-    setEditingCell(null);
-    let finalValue = newValue.trim();
-
-    if (field === 'phone' || field === 'phone2') {
-      finalValue = formatPhoneNumber(finalValue);
-    } else if (field === 'emailAddr' || field === 'email2') {
-      if (finalValue && !hasAtSymbol(finalValue)) {
-        toast('Email must contain an "@"', 'error');
-        return;
-      }
-    } else if (field === 'country') {
-      finalValue = formatCountryAbbr(finalValue);
-    } else if (field === 'state') {
-      finalValue = formatStateAbbr(finalValue);
-    } else if (field === 'city') {
-      finalValue = formatCityTitleCase(finalValue);
-    }
-
-    if (finalValue === oldValue) return;
-
-    const newOverrides: Record<string, string> = { [field]: finalValue };
-    let autoFilledState: string | undefined;
-    let autoFilledCountry: string | undefined;
-
-    if (field === 'city' && finalValue) {
-      const currentRow = prospectsData.find(r => r.id === rowId);
-      const currentState = localOverrides[rowId]?.state || (currentRow as any)?.state || '';
-      const currentCountry = localOverrides[rowId]?.country || (currentRow as any)?.country || '';
-      const match = lookupCity(finalValue, currentState);
-      if (match) {
-        if (!currentState || currentState !== match.state) {
-          autoFilledState = match.state;
-          newOverrides['state'] = match.state;
-        }
-        if (!currentCountry || currentCountry !== match.country) {
-          autoFilledCountry = match.country;
-          newOverrides['country'] = match.country;
-        }
-      }
-    } else if (field === 'state' && finalValue) {
-      const inferred = getCountryForState(finalValue);
-      const currentRow = prospectsData.find(r => r.id === rowId);
-      const currentCountry = localOverrides[rowId]?.country || (currentRow as any)?.country || '';
-      if (inferred && (!currentCountry || currentCountry !== inferred)) {
-        autoFilledCountry = inferred;
-        newOverrides['country'] = inferred;
-      }
-    }
-
-    setLocalOverrides(prev => ({
-      ...prev,
-      [rowId]: { ...(prev[rowId] || {}), ...newOverrides },
-    }));
-
-    const stage = mode === 'prospect' ? 'prospect' : 'warm_lead';
-    try {
-      await api.patch(`/leads/${stage}/${rowId}/cell`, {
-        field,
-        value: finalValue,
-      });
-      if (autoFilledState) {
-        await api.patch(`/leads/${stage}/${rowId}/cell`, {
-          field: 'state',
-          value: autoFilledState,
-        }).catch(() => {});
-      }
-      if (autoFilledCountry) {
-        await api.patch(`/leads/${stage}/${rowId}/cell`, {
-          field: 'country',
-          value: autoFilledCountry,
-        }).catch(() => {});
-      }
-      toast('Saved', 'success');
-    } catch (err: any) {
-      toast(err.response?.data?.error?.message ?? 'Failed to update cell', 'error');
-      setLocalOverrides(prev => {
-        const next = { ...prev };
-        if (next[rowId]) {
-          delete next[rowId][field];
-          if (autoFilledState) delete next[rowId]['state'];
-          if (autoFilledCountry) delete next[rowId]['country'];
-        }
-        return next;
-      });
-      setRevision(v => v + 1);
-    }
-  };
+  const { localOverrides, editingCell, setEditingCell, getVal, commitCellEdit } =
+    useCellEdits({ mode, rows: prospectsData, onReload: () => setRevision(v => v + 1) })
 
   const handleConvert = async (id: string) => {
     try {
@@ -254,40 +142,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const emailElig = filtered.filter(r => r.cat === 'Proceed' && r.emailAddr).length
   const missingContact = prospectsData.filter(r => r.contactMissing).length
 
-  const COLS = [
-    // Company and Contact lead every view and stay frozen while the grid scrolls sideways.
-    { key: 'K', label: 'Company', field: 'company', w: 210 },
-    { key: 'L', label: 'Contact', field: 'contact', w: 160 },
-    { key: 'A', label: 'Date Added', field: 'added', w: 108 },
-    { key: 'B', label: 'PIC', field: 'pic', w: 70 },
-    ...(mode === 'warm' ? [{ key: 'B2', label: 'Entry Path', field: 'entryPath', w: 112 }] : []),
-    { key: 'C', label: 'Category', field: 'cat', w: 90, badge: true },
-    { key: 'D', label: 'SMS Deliv.', field: 'sms', w: 100, badge: true },
-    { key: 'E', label: 'Email Deliv.', field: 'email', w: 148, badge: true },
-    { key: 'F', label: 'Industry', field: 'industry', w: 110 },
-    { key: 'G', label: 'Territory', field: 'territory', w: 110 },
-    { key: 'H', label: 'Country', field: 'country', w: 120 },
-    { key: 'I', label: 'State/Province', field: 'state', w: 120 },
-    { key: 'J', label: 'City', field: 'city', w: 108 },
-    { key: 'M', label: 'Direct Line', field: 'phone', w: 148, mono: true },
-    { key: 'N', label: 'Phone 2', field: 'phone2', w: 140, mono: true },
-    { key: 'O', label: 'Email — Active', field: 'emailAddr', w: 200, mono: true },
-    { key: 'P', label: 'Email 2', field: 'email2', w: 180, mono: true },
-    { key: 'Q', label: 'Address', field: 'address', w: 260 },
-  ]
+  const COLS = buildColumns(mode)
 
-  const getVal = (row: ReturnType<typeof mapPipelineRow>, field: string): string => {
-    if (localOverrides[row.id]?.[field] !== undefined) return localOverrides[row.id][field];
-    return (row as any)[field] || '';
-  }
-
-  // Each tab is a real column subset of COLS rather than a decorative label --
-  // null means "show everything."
-  const VIEW_FIELDS: Record<string, string[] | null> = {
-    'Standard View':  null,
-    'Address Prep':   ['company', 'contact', 'country', 'state', 'city', 'address', 'phone'],
-    'Compact Outreach': ['company', 'contact', 'pic', 'cat', 'phone', 'emailAddr'],
-  }
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
   // Checkbox + row-number column. It grows with the largest row number so 3-,
   // 4- and 5-digit numbers never run under the Company column:
@@ -309,163 +165,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   }
   const rowHeight = density === 'Compact' ? 30 : density === 'Comfortable' ? 46 : 38
 
-  // ── Spreadsheet-style cell selection & keyboard navigation ─────────────────
-  type CellRef = { r: number; c: number }
-  const [anchor, setAnchor] = useState<CellRef | null>(null)
-  const [focusCell, setFocusCell] = useState<CellRef | null>(null)
-  const draggingRef = useRef(false)
-
-  const bounds = anchor && focusCell
-    ? {
-        r1: Math.min(anchor.r, focusCell.r), r2: Math.max(anchor.r, focusCell.r),
-        c1: Math.min(anchor.c, focusCell.c), c2: Math.max(anchor.c, focusCell.c),
-      }
-    : null
-
-  const inSelection = (r: number, c: number) =>
-    !!bounds && r >= bounds.r1 && r <= bounds.r2 && c >= bounds.c1 && c <= bounds.c2
-
-  const beginSelect = (r: number, c: number, extend: boolean) => {
-    draggingRef.current = true
-    if (extend && anchor) setFocusCell({ r, c })
-    else { setAnchor({ r, c }); setFocusCell({ r, c }) }
-  }
-
-  useEffect(() => {
-    const stop = () => { draggingRef.current = false }
-    window.addEventListener('mouseup', stop)
-    return () => window.removeEventListener('mouseup', stop)
-  }, [])
-
-  // Keyboard navigation & activation for spreadsheet grid
-  useEffect(() => {
-    if (!bounds || editingCell) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setAnchor(null)
-        setFocusCell(null)
-      } else if (event.key === 'Enter' || event.key === 'F2') {
-        if (bounds.r1 === bounds.r2 && bounds.c1 === bounds.c2) {
-          const row = filtered[bounds.r1]
-          const col = visibleCols[bounds.c1]
-          if (row && col && !['added', 'entryPath'].includes(col.field)) {
-            event.preventDefault()
-            const val = getVal(row, col.field)
-            setEditingCell({
-              r: bounds.r1,
-              c: bounds.c1,
-              rowId: row.id,
-              field: col.field,
-              value: String(val || ''),
-              originalValue: String(val || ''),
-            })
-          }
-        }
-      } else if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          const currR = focusCell?.r ?? bounds.r2
-          const nextR = Math.min(filtered.length - 1, currR + 1)
-          setFocusCell(prev => prev ? { ...prev, r: nextR } : { r: nextR, c: bounds.c1 })
-        } else {
-          const currR = focusCell?.r ?? bounds.r2
-          const currC = focusCell?.c ?? bounds.c1
-          const nextR = Math.min(filtered.length - 1, currR + 1)
-          setAnchor({ r: nextR, c: currC })
-          setFocusCell({ r: nextR, c: currC })
-        }
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          const currR = focusCell?.r ?? bounds.r1
-          const nextR = Math.max(0, currR - 1)
-          setFocusCell(prev => prev ? { ...prev, r: nextR } : { r: nextR, c: bounds.c1 })
-        } else {
-          const currR = focusCell?.r ?? bounds.r1
-          const currC = focusCell?.c ?? bounds.c1
-          const nextR = Math.max(0, currR - 1)
-          setAnchor({ r: nextR, c: currC })
-          setFocusCell({ r: nextR, c: currC })
-        }
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          const currC = focusCell?.c ?? bounds.c2
-          const nextC = Math.min(visibleCols.length - 1, currC + 1)
-          setFocusCell(prev => prev ? { ...prev, c: nextC } : { r: bounds.r1, c: nextC })
-        } else {
-          const currR = focusCell?.r ?? bounds.r1
-          const currC = focusCell?.c ?? bounds.c2
-          const nextC = Math.min(visibleCols.length - 1, currC + 1)
-          setAnchor({ r: currR, c: nextC })
-          setFocusCell({ r: currR, c: nextC })
-        }
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          const currC = focusCell?.c ?? bounds.c1
-          const nextC = Math.max(0, currC - 1)
-          setFocusCell(prev => prev ? { ...prev, c: nextC } : { r: bounds.r1, c: nextC })
-        } else {
-          const currR = focusCell?.r ?? bounds.r1
-          const currC = focusCell?.c ?? bounds.c1
-          const nextC = Math.max(0, currC - 1)
-          setAnchor({ r: currR, c: nextC })
-          setFocusCell({ r: currR, c: nextC })
-        }
-      } else if (event.key === 'Tab') {
-        event.preventDefault()
-        const currR = focusCell?.r ?? bounds.r1
-        const currC = focusCell?.c ?? bounds.c1
-        if (event.shiftKey) {
-          if (currC > 0) {
-            setAnchor({ r: currR, c: currC - 1 })
-            setFocusCell({ r: currR, c: currC - 1 })
-          } else if (currR > 0) {
-            setAnchor({ r: currR - 1, c: visibleCols.length - 1 })
-            setFocusCell({ r: currR - 1, c: visibleCols.length - 1 })
-          }
-        } else {
-          if (currC < visibleCols.length - 1) {
-            setAnchor({ r: currR, c: currC + 1 })
-            setFocusCell({ r: currR, c: currC + 1 })
-          } else if (currR < filtered.length - 1) {
-            setAnchor({ r: currR + 1, c: 0 })
-            setFocusCell({ r: currR + 1, c: 0 })
-          }
-        }
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [bounds, anchor, focusCell, editingCell, filtered, visibleCols, localOverrides])
-
-  // Ctrl/Cmd+C over the grid copies the selected block, not the whole page.
-  useEffect(() => {
-    if (!bounds) return
-    const onCopy = (event: KeyboardEvent) => {
-      if (!(event.key === 'c' && (event.ctrlKey || event.metaKey))) return
-      const target = event.target as HTMLElement | null
-      // Don't hijack copying out of an input the user is editing.
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-
-      const rows = filtered.slice(bounds.r1, bounds.r2 + 1)
-      const cols = visibleCols.slice(bounds.c1, bounds.c2 + 1)
-      const tsv = rows.map(row => cols.map(col => getVal(row, col.field)).join('\t')).join('\n')
-      if (!tsv) return
-      event.preventDefault()
-      navigator.clipboard.writeText(tsv).then(() => {
-        const cellCount = rows.length * cols.length
-        toast(`Copied ${cellCount} cell${cellCount === 1 ? '' : 's'}.`, 'success')
-      }).catch(() => toast('Could not copy to the clipboard.', 'error'))
-    }
-    window.addEventListener('keydown', onCopy)
-    return () => window.removeEventListener('keydown', onCopy)
-  }, [bounds, filtered, visibleCols, localOverrides])
+  // Spreadsheet-style selection, keyboard navigation and Ctrl/Cmd+C (see useGridSelection).
+  const { anchor, setAnchor, setFocusCell, draggingRef, bounds, inSelection, beginSelect, selectCell } =
+    useGridSelection({ rows: filtered, cols: visibleCols, getVal, editingCell, setEditingCell })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -725,7 +427,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                   const val = getVal(row, col.field)
                   const picked = inSelection(ri, ci)
                   const isEditing = editingCell && editingCell.r === ri && editingCell.c === ci
-                  const isEditable = !['added', 'entryPath'].includes(col.field)
+                  const isEditable = isEditableField(col.field)
 
                   const cellCountry = localOverrides[row.id]?.country || (row as any)?.country || ''
                   const cellState = localOverrides[row.id]?.state || (row as any)?.state || ''
@@ -772,195 +474,32 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                       title={isEditable ? 'Double-click or press Enter to edit' : undefined}
                     >
                       {isEditing ? (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            zIndex: 20,
-                            background: 'var(--ws, #ffffff)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            boxShadow: '0 0 0 2px var(--brand, #315EF6)',
+                        <CellEditor
+                          field={col.field}
+                          value={editingCell.value}
+                          onChange={value => setEditingCell({ ...editingCell, value })}
+                          commit={(value = editingCell.value) => commitCellEdit(row.id, col.field, value, editingCell.originalValue)}
+                          cancel={() => setEditingCell(null)}
+                          pics={pics}
+                          country={cellCountry}
+                          state={cellState}
+                          onEnter={() => { if (ri < filtered.length - 1) selectCell(ri + 1, ci) }}
+                          onTab={backwards => {
+                            const nextCi = backwards ? Math.max(0, ci - 1) : Math.min(visibleCols.length - 1, ci + 1)
+                            selectCell(ri, nextCi)
+                            const nextCol = visibleCols[nextCi]
+                            if (nextCol && isEditableField(nextCol.field)) {
+                              setEditingCell({
+                                r: ri,
+                                c: nextCi,
+                                rowId: row.id,
+                                field: nextCol.field,
+                                value: String(getVal(row, nextCol.field) || ''),
+                                originalValue: String(getVal(row, nextCol.field) || ''),
+                              })
+                            }
                           }}
-                          onClick={e => e.stopPropagation()}
-                          onMouseDown={e => e.stopPropagation()}
-                        >
-                          {col.field === 'cat' ? (
-                            <select
-                              autoFocus
-                              className="inp"
-                              style={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 6px', fontSize: 12, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={e => setEditingCell({ ...editingCell, value: e.target.value })}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                if (e.key === 'Escape') setEditingCell(null)
-                              }}
-                            >
-                              <option value="Proceed">Proceed</option>
-                              <option value="Removed">Removed</option>
-                            </select>
-                          ) : col.field === 'sms' ? (
-                            <select
-                              autoFocus
-                              className="inp"
-                              style={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 6px', fontSize: 12, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={e => setEditingCell({ ...editingCell, value: e.target.value })}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                if (e.key === 'Escape') setEditingCell(null)
-                              }}
-                            >
-                              <option value="">—</option>
-                              <option value="Call/Text">Call/Text</option>
-                              <option value="Calls Only">Calls Only</option>
-                              <option value="Text Only">Text Only</option>
-                            </select>
-                          ) : col.field === 'email' ? (
-                            <select
-                              autoFocus
-                              className="inp"
-                              style={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 6px', fontSize: 12, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={e => setEditingCell({ ...editingCell, value: e.target.value })}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                if (e.key === 'Escape') setEditingCell(null)
-                              }}
-                            >
-                              <option value="Available">Available</option>
-                              <option value="Unavailable">Unavailable</option>
-                              <option value="Mail Delivery Report">Mail Delivery Report</option>
-                              <option value="Bounced">Bounced</option>
-                              <option value="Hard Bounce">Hard Bounce</option>
-                              <option value="Soft Bounce">Soft Bounce</option>
-                              <option value="Unsubscribed">Unsubscribed</option>
-                              <option value="Spam Complaint">Spam Complaint</option>
-                            </select>
-                          ) : col.field === 'pic' ? (
-                            <select
-                              autoFocus
-                              className="inp"
-                              style={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 6px', fontSize: 12, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={e => setEditingCell({ ...editingCell, value: e.target.value })}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                if (e.key === 'Escape') setEditingCell(null)
-                              }}
-                            >
-                              <option value="">Unassigned</option>
-                              {pics.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
-                            </select>
-                          ) : col.field === 'country' ? (
-                            <SuggestInput
-                              autoFocus
-                              className="inp"
-                              inputStyle={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 8px', fontSize: 12.5, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={val => setEditingCell({ ...editingCell, value: val })}
-                              onSelect={item => commitCellEdit(row.id, col.field, item.value, editingCell.originalValue)}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              options={getCountrySuggestOptions()}
-                              placeholder="US or CA..."
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                } else if (e.key === 'Escape') {
-                                  setEditingCell(null)
-                                }
-                              }}
-                            />
-                          ) : col.field === 'state' ? (
-                            <SuggestInput
-                              autoFocus
-                              className="inp"
-                              inputStyle={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 8px', fontSize: 12.5, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={val => setEditingCell({ ...editingCell, value: val })}
-                              onSelect={item => commitCellEdit(row.id, col.field, item.value, editingCell.originalValue)}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              options={getStateSuggestOptions(cellCountry)}
-                              placeholder="e.g. TX, CA..."
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                } else if (e.key === 'Escape') {
-                                  setEditingCell(null)
-                                }
-                              }}
-                            />
-                          ) : col.field === 'city' ? (
-                            <SuggestInput
-                              autoFocus
-                              className="inp"
-                              inputStyle={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 8px', fontSize: 12.5, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={val => setEditingCell({ ...editingCell, value: val })}
-                              onSelect={item => commitCellEdit(row.id, col.field, item.value, editingCell.originalValue)}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              options={getCitySuggestOptions(cellState, cellCountry)}
-                              placeholder="Type city..."
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                } else if (e.key === 'Escape') {
-                                  setEditingCell(null)
-                                }
-                              }}
-                            />
-                          ) : (
-                            <input
-                              autoFocus
-                              className="inp"
-                              style={{ width: '100%', height: '100%', border: 'none', borderRadius: 0, padding: '0 8px', fontSize: 12.5, background: 'transparent' }}
-                              value={editingCell.value}
-                              onChange={e => {
-                                const isPhone = ['phone', 'phone2'].includes(col.field)
-                                setEditingCell({ ...editingCell, value: isPhone ? formatPhoneAsYouType(e.target.value) : e.target.value })
-                              }}
-                              onFocus={e => e.target.select()}
-                              onBlur={() => commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                  if (ri < filtered.length - 1) {
-                                    setAnchor({ r: ri + 1, c: ci })
-                                    setFocusCell({ r: ri + 1, c: ci })
-                                  }
-                                } else if (e.key === 'Tab') {
-                                  e.preventDefault()
-                                  commitCellEdit(row.id, col.field, editingCell.value, editingCell.originalValue)
-                                  const nextCi = e.shiftKey ? Math.max(0, ci - 1) : Math.min(visibleCols.length - 1, ci + 1)
-                                  setAnchor({ r: ri, c: nextCi })
-                                  setFocusCell({ r: ri, c: nextCi })
-                                  const nextCol = visibleCols[nextCi]
-                                  if (nextCol && !['added', 'entryPath'].includes(nextCol.field)) {
-                                    setEditingCell({
-                                      r: ri,
-                                      c: nextCi,
-                                      rowId: row.id,
-                                      field: nextCol.field,
-                                      value: String(getVal(row, nextCol.field) || ''),
-                                      originalValue: String(getVal(row, nextCol.field) || ''),
-                                    })
-                                  }
-                                } else if (e.key === 'Escape') {
-                                  setEditingCell(null)
-                                }
-                              }}
-                            />
-                          )}
-                        </div>
+                        />
                       ) : col.field === 'contact' && row.contactMissing ? (
                         <span className="status warn">No contact yet</span>
                       ) : col.badge && val ? (
