@@ -16,6 +16,7 @@ import {
   UpdateLeadCellSchema,
 } from '../schemas/lead.schema';
 import { supabaseAdmin } from '../config/supabase';
+import { NotifyService } from '../services/notify.service';
 import { assertOwnsRecord, statusFor, STAGE_TABLES, STAGE_LABELS } from '../services/ownership';
 
 const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
@@ -606,6 +607,17 @@ export class LeadController {
       const actorPicId = requirePicId(req, res);
       if (!actorPicId) return;
       const updated = await LeadService.applyInquiryAlternative(req.params.entityId as string, req.auth!.user.id, actorPicId);
+      // Procurement suggested the alternative; tell whoever validated it that it was taken.
+      const inquiry = updated as any;
+      if (inquiry?.validated_by) {
+        await NotifyService.profile(inquiry.validated_by, req.auth!.profile.id, {
+          type: 'alternative_accepted',
+          title: 'Alternative offer accepted',
+          message: `INQ-${String(inquiry.id).slice(0, 8).toUpperCase()} now uses the alternative you suggested and is back in review.`,
+          entityType: 'inquiry',
+          entityId: inquiry.id,
+        });
+      }
       res.json({ success: true, data: updated });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });

@@ -10,6 +10,22 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_pending_validation: { icon: I.inquiry, color: 'var(--amber)' },
   inquiry_approved: { icon: I.check, color: 'var(--green)' },
   inquiry_rejected: { icon: I.x, color: 'var(--red)' },
+  alternative_accepted: { icon: I.check, color: 'var(--green)' },
+  sale_recorded: { icon: I.sales, color: 'var(--green)' },
+  contract_created: { icon: I.contract, color: 'var(--brand)' },
+  contract_updated: { icon: I.contract, color: 'var(--brand)' },
+  pickup_completed: { icon: I.pickup, color: 'var(--green)' },
+}
+
+/** Where a notification leads, by what it is about and who is reading it. */
+const notificationScreen = (entityType: string | null | undefined, role?: string): Screen | null => {
+  switch (entityType) {
+    case 'inquiry':   return role === 'procurement' ? 'inquiry-validation' : 'inquiries'
+    case 'quotation': return 'quotations'
+    case 'sale':      return role === 'operations' ? 'masterpay' : 'sales-tracker'
+    case 'contract':  return role === 'operations' ? 'pickups' : 'contracts'
+    default:          return null
+  }
 }
 
 const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolean; onToggleDark: () => void; session: any; onNav: (s: Screen) => void; role?: string }) => {
@@ -137,7 +153,11 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role }: { isDark: boolea
                     notifications.map(n => {
                       const style = NOTIFICATION_STYLE[n.type] || { icon: I.bell, color: 'var(--brand)' }
                       return (
-                        <div key={n.id} onClick={() => !n.read && markRead(n.id)} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 12, cursor: n.read ? 'default' : 'pointer', background: !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent'}>
+                        <div key={n.id} onClick={() => {
+                          if (!n.read) markRead(n.id)
+                          const screen = notificationScreen(n.entity_type, role)
+                          if (screen) { onNav(screen); setShowNotifs(false) }
+                        }} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', gap: 12, cursor: n.read && !notificationScreen(n.entity_type, role) ? 'default' : 'pointer', background: !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--s2)'} onMouseLeave={e => e.currentTarget.style.background = !n.read ? 'rgba(49, 94, 246, 0.03)' : 'transparent'}>
                           <div style={{ width: 32, height: 32, borderRadius: 8, background: `${style.color}15`, color: style.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                             <Ic n={style.icon} size={14} />
                           </div>

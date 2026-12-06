@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { NotifyService, saleRef } from '../services/notify.service';
 import { DealService } from '../services/deal.service';
 import { assertOwnsRecord, statusFor } from '../services/ownership';
 import { withPayment } from '../services/masterpay-rows';
@@ -132,6 +133,17 @@ export class DealController {
       payload.picId = picId;
 
       const sale = await DealService.createManualSale(payload, userId);
+      // Operations sets up payment and fulfilment for every won sale.
+      if (sale) {
+        const s = sale as any;
+        await NotifyService.role('operations', req.auth!.profile.id, {
+          type: 'sale_recorded',
+          title: 'New sale to set up',
+          message: `${saleRef(s)} -- ${s.total_units ?? '?'} unit(s). Record its payment in Masterpay.`,
+          entityType: 'sale',
+          entityId: s.id,
+        });
+      }
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: readableError(error) } });
@@ -175,6 +187,17 @@ export class DealController {
       const userId = req.auth!.user.id;
       await assertOwnsRecord('quotations', id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Quotation');
       const sale = await DealService.convertToSale(id, payload, userId);
+      // Operations sets up payment and fulfilment for every won sale.
+      if (sale) {
+        const s = sale as any;
+        await NotifyService.role('operations', req.auth!.profile.id, {
+          type: 'sale_recorded',
+          title: 'New sale to set up',
+          message: `${saleRef(s)} -- ${s.total_units ?? '?'} unit(s). Record its payment in Masterpay.`,
+          entityType: 'sale',
+          entityId: s.id,
+        });
+      }
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
       res.status(statusFor(error)).json({ success: false, error: { message: readableError(error) } });

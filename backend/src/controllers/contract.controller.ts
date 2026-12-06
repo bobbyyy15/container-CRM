@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { NotifyService } from '../services/notify.service';
 import { CreateContractSchema, UpdateContractSchema } from '../schemas/contract.schema';
 
 export class ContractController {
@@ -81,6 +82,26 @@ export class ContractController {
       }).single();
 
       if (error) throw error;
+      const contract = data as any;
+      const contractRef = contract?.contract_number || 'A contract';
+      // The salesperson hears when someone else raises a contract on their sale; Operations
+      // hears when a salesperson raises one, since they fulfil it.
+      await NotifyService.picOwner(sale.pic_id, req.auth!.profile.id, {
+        type: 'contract_created',
+        title: 'Contract raised on your sale',
+        message: `${contractRef} was created for ${allocation_quantity} unit(s).`,
+        entityType: 'contract',
+        entityId: contract?.id ?? sale_id,
+      });
+      if (actorRole === 'sales_manager') {
+        await NotifyService.role('operations', req.auth!.profile.id, {
+          type: 'contract_created',
+          title: 'New contract to fulfil',
+          message: `${contractRef} -- ${allocation_quantity} unit(s) reserved from inventory.`,
+          entityType: 'contract',
+          entityId: contract?.id ?? sale_id,
+        });
+      }
       res.status(201).json({ success: true, data });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });
@@ -121,6 +142,24 @@ export class ContractController {
       }).single();
 
       if (error) throw error;
+      // Pickups and contract status are mostly moved by Operations on a salesperson's deal,
+      // so the salesperson hears about each change someone else makes.
+      const changes: string[] = [];
+      if (payload.status) changes.push(`contract is now ${payload.status}`);
+      if (payload.pickup_status) changes.push(`pickup is now ${payload.pickup_status}`);
+      if (Object.prototype.hasOwnProperty.call(payload, 'pickup_date')) {
+        changes.push(payload.pickup_date ? `pickup date set to ${String(payload.pickup_date).slice(0, 10)}` : 'pickup date cleared');
+      }
+      if (changes.length > 0) {
+        const updated = data as any;
+        await NotifyService.picOwner((saleData as any)?.pic_id, req.auth!.profile.id, {
+          type: payload.pickup_status === 'Picked Up' ? 'pickup_completed' : 'contract_updated',
+          title: payload.pickup_status === 'Picked Up' ? 'Containers picked up' : 'Contract updated',
+          message: `${updated?.contract_number || 'Your contract'}: ${changes.join(', ')}.`,
+          entityType: 'contract',
+          entityId: String(id),
+        });
+      }
       res.json({ success: true, data });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });
