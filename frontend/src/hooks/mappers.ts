@@ -77,13 +77,15 @@ export const mapSaleRow = (row: any) => {
   return {
     id: row.id,
     ref: `SAL-${row.id.slice(0, 8).toUpperCase()}`,
-    date: new Date(row.created_at).toLocaleDateString(),
+    // sale_date is the day the deal closed; created_at is only when it was entered.
+    // A bare YYYY-MM-DD parses as UTC midnight, so add a local time to keep the day.
+    date: (row.sale_date ? new Date(`${row.sale_date}T00:00:00`) : new Date(row.created_at)).toLocaleDateString(),
     createdAt: row.created_at,
     company: row.companies?.name || '',
     contact: fullName(quote.contacts) || fullName(companyContact),
-    category: item?.description || 'Container',
-    size: '—',
-    condition: '—',
+    category: row.container_categories?.name || item?.description || 'Container',
+    size: row.container_sizes?.name || '—',
+    condition: row.container_conditions?.name || '—',
     qty: units,
     buyPU: units ? buyingCost / units : 0,
     sellPU: units ? revenue / units : 0,

@@ -11,7 +11,7 @@ import { useAnalytics } from '../../hooks/useAnalytics'
 import type { ProfitChartPoint } from '../../app/types'
 
 const ProfitAnalytics = () => {
-  const analytics = useAnalytics();
+  const analytics = useAnalytics('all');
   const profitChartData: ProfitChartPoint[] = analytics?.charts?.profitChartData || [];
   const revenue = analytics?.metrics?.total_revenue ?? 0;
   const grossProfit = analytics?.metrics?.total_gross_profit ?? 0;

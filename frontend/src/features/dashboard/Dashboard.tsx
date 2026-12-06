@@ -5,8 +5,7 @@ import { toast } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, Trend, Prog, RankBadge } from '../../components/ui/primitives'
-import { useAnalytics } from '../../hooks/useAnalytics'
-import { useCustomers } from '../../hooks/useCustomers'
+import { useAnalytics, type DashboardRange } from '../../hooks/useAnalytics'
 import { useContracts } from '../../hooks/useContracts'
 import { downloadPdfDocument } from '../../lib/exporters'
 import type { Screen, ProfitChartPoint, ChartSlice, PicPerformanceRow, LossReasonRow } from '../../app/types'
@@ -85,7 +84,27 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
 
   const isAdmin = userRole === 'admin'
 
-  const analytics = useAnalytics();
+  const [dateRange, setDateRange] = useState('This month')
+  const [showDateMenu, setShowDateMenu] = useState(false)
+  const RANGE_PARAM: Record<string, DashboardRange> = {
+    'This month': 'month',
+    'This quarter': 'quarter',
+    'This year': 'year',
+    'All time': 'all',
+  }
+  const range = RANGE_PARAM[dateRange] ?? 'month'
+
+  const analytics = useAnalytics(range);
+  const changes = analytics?.changes ?? null
+  const conv = analytics?.conversion ?? {}
+  // Same number of days in the previous month/quarter/year (see the analytics endpoint).
+  const compareLabel = range === 'all' ? 'all recorded sales' : `vs same days last ${range}`
+  // A KPI's change, rendered only when there is a previous period to compare with.
+  const changeTrend = (value: number | null | undefined, { white, points }: { white?: boolean; points?: boolean } = {}) => {
+    if (value === null || value === undefined) return null
+    const rounded = Math.round(value * 10) / 10
+    return <Trend val={`${Math.abs(rounded)}${points ? ' pts' : '%'}`} up={rounded > 0 ? true : rounded < 0 ? false : undefined} white={white} />
+  }
   const m = analytics?.metrics || {};
   const monthlyProfitTarget = Number(analytics?.targets?.monthly_gross_profit_target) || 0;
   const profitTargetPct = monthlyProfitTarget > 0 ? Math.round(((m.total_gross_profit || 0) / monthlyProfitTarget) * 100) : 0;
@@ -94,11 +113,12 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   
   const profitChartData: ProfitChartPoint[] = c.profitChartData || [];
   const categoryData: ChartSlice[] = c.categoryData || [];
+  const categoryUnits = categoryData.reduce((n, d) => n + (Number(d.value) || 0), 0);
   const inquiryStatusData: ChartSlice[] = c.inquiryStatusData || [];
   const PIC_DATA: PicPerformanceRow[] = c.PIC_DATA || [];
   const LOSS_REASONS: LossReasonRow[] = c.LOSS_REASONS || [];
 
-  const topCustomers = useCustomers('All', '', 0, 5);
+  const topCustomers: { id: string; co: string; units: number; profit: number }[] = analytics?.topClients ?? [];
   const overdueContracts = useContracts('All Statuses', 'Overdue', '');
   const OVERDUE_PICKUPS = overdueContracts.map(c => {
     const targetDate = c.pickup === 'Unscheduled' ? new Date() : new Date(c.pickup);
@@ -107,14 +127,10 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   });
   const [chartMetric, setChartMetric] = useState<'profit' | 'revenue' | 'cost'>('profit')
   const chartColor = chartMetric === 'profit' ? '#315EF6' : chartMetric === 'revenue' ? '#059669' : '#6B7280'
-  const conversion = (value: number, previous: number) => previous > 0 ? `${Math.round((value / previous) * 100)}%` : '0%'
 
   const hour = new Date().getHours()
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const userName = session?.user?.user_metadata?.full_name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'User'
-
-  const [dateRange, setDateRange] = useState('This month')
-  const [showDateMenu, setShowDateMenu] = useState(false)
 
   const rangePrefixMap: Record<string, string> = {
     'This month': 'Monthly',
@@ -201,13 +217,18 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             </div>
             <div>
               <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1, marginBottom: 6 }}>${m.total_gross_profit?.toLocaleString() || 0}</div>
-              <Trend val="0" white />
+              {changeTrend(changes?.total_gross_profit, { white: true })}
+              {/* The target is monthly, so it is only meaningful against the month view. */}
               <div style={{ fontSize: 11, opacity: 0.65, marginTop: 6 }}>
-                {monthlyProfitTarget > 0 ? `Target: $${monthlyProfitTarget.toLocaleString()} · ${profitTargetPct}%` : 'No monthly target configured'}
+                {range !== 'month'
+                  ? compareLabel
+                  : monthlyProfitTarget > 0 ? `Target: $${monthlyProfitTarget.toLocaleString()} · ${profitTargetPct}%` : 'No monthly target configured'}
               </div>
-              <div style={{ marginTop: 10, height: 5, background: 'rgba(255,255,255,0.2)', borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.min(100, profitTargetPct)}%`, background: 'rgba(255,255,255,0.8)', borderRadius: 99 }} />
-              </div>
+              {range === 'month' && (
+                <div style={{ marginTop: 10, height: 5, background: 'rgba(255,255,255,0.2)', borderRadius: 99, overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${Math.min(100, profitTargetPct)}%`, background: 'rgba(255,255,255,0.8)', borderRadius: 99 }} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -216,13 +237,13 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             <div className="kpi-card" style={{ flex: 1 }}>
               <div className="kpi-label">{isAdmin ? `${prefix} Revenue` : `Your ${prefix} Revenue`}</div>
               <div className="kpi-value" style={{ fontSize: 22 }}>${m.total_revenue?.toLocaleString() || 0}</div>
-              <Trend val="0"/>
-              <div className="kpi-sub">vs last month</div>
+              {changeTrend(changes?.total_revenue)}
+              <div className="kpi-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
             </div>
             <div className="kpi-card" style={{ flex: 1 }}>
               <div className="kpi-label">{isAdmin ? 'Units Sold' : 'Your Units Sold'}</div>
               <div className="kpi-value" style={{ fontSize: 22 }}>{m.total_units || 0}</div>
-              <Trend val="0"/>
+              {changeTrend(changes?.total_units)}
               <div className="kpi-sub">containers {dateRange.toLowerCase()}</div>
             </div>
           </div>
@@ -231,14 +252,14 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             <div className="kpi-card" style={{ flex: 1 }}>
               <div className="kpi-label">{isAdmin ? 'Active Clients' : 'Your Active Clients'}</div>
               <div className="kpi-value" style={{ fontSize: 22 }}>{m.active_clients || 0}</div>
-              <Trend val="0"/>
-              <div className="kpi-sub">purchased {dateRange.toLowerCase()}</div>
+              {changeTrend(changes?.active_clients)}
+              <div className="kpi-sub">companies that bought {dateRange.toLowerCase()}</div>
             </div>
             <div className="kpi-card" style={{ flex: 1 }}>
               <div className="kpi-label">{isAdmin ? `${prefix} Profit Margin` : `Your ${prefix} Profit Margin`}</div>
               <div className="kpi-value" style={{ fontSize: 22 }}>{m.profit_margin?.toFixed(1) || 0}%</div>
-              <Trend val="0"/>
-              <div className="kpi-sub">vs previous {dateRange.replace('This ', '')}</div>
+              {changeTrend(changes?.profit_margin, { points: true })}
+              <div className="kpi-sub">{range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`}</div>
             </div>
           </div>
 
@@ -283,22 +304,31 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           </div>
           <div className="pipeline-row">
             {[
-              { label: 'Prospects', count: funnel.prospects || 0, pct: '100%', change: '0%', screen: 'prospects' as Screen, color: '#315EF6' },
-              { label: 'Warm Leads', count: funnel.warm_leads || 0, pct: conversion(funnel.warm_leads || 0, funnel.prospects || 0), change: '0%', screen: 'warm-leads' as Screen, color: '#7C3AED' },
-              { label: 'Inquiries', count: funnel.inquiries || 0, pct: conversion(funnel.inquiries || 0, funnel.warm_leads || 0), change: '0%', screen: 'inquiries' as Screen, color: '#D97706' },
-              { label: 'Quotations', count: funnel.quotations || 0, pct: conversion(funnel.quotations || 0, funnel.inquiries || 0), change: '0%', screen: 'quotations' as Screen, color: '#EA580C' },
-              { label: 'Sales', count: funnel.sales || 0, pct: conversion(funnel.sales || 0, funnel.quotations || 0), change: '0%', screen: 'sales-tracker' as Screen, color: '#059669' },
+              { label: 'Prospects', count: funnel.prospects || 0, note: 'open now', rate: undefined, from: '', screen: 'prospects' as Screen, color: '#315EF6' },
+              { label: 'Warm Leads', count: funnel.warm_leads || 0, note: 'open now', rate: conv.prospect_to_warm_lead?.rate, from: 'prospects', screen: 'warm-leads' as Screen, color: '#7C3AED' },
+              { label: 'Inquiries', count: funnel.inquiries || 0, note: 'open now', rate: conv.warm_lead_to_inquiry?.rate, from: 'warm leads', screen: 'inquiries' as Screen, color: '#D97706' },
+              { label: 'Quotations', count: funnel.quotations || 0, note: 'open now', rate: conv.inquiry_to_quotation?.rate, from: 'inquiries', screen: 'quotations' as Screen, color: '#EA580C' },
+              { label: 'Sales', count: funnel.sales || 0, note: `won ${dateRange.toLowerCase()}`, rate: conv.quotation_to_sale?.rate, from: 'quotations', screen: 'sales-tracker' as Screen, color: '#059669' },
             ].map((s, i) => (
               <div key={s.label} className="pipeline-stage" onClick={() => onNav(s.screen)}>
                 {i > 0 && (
                   <div className="ps-arrow" style={{ color: 'var(--border)' }}>›</div>
                 )}
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: `${s.color}18`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 15, fontWeight: 800 }}>{s.count}</div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)', marginBottom: 4 }}>{s.label}</div>
-                <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 4 }}>{s.pct} conversion</div>
-                <Trend val={s.change} />
+                <div style={{ minWidth: 36, height: 36, padding: '0 8px', borderRadius: 10, background: `${s.color}18`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 15, fontWeight: 800 }}>{s.count.toLocaleString()}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--t1)', marginBottom: 2 }}>{s.label}</div>
+                <div style={{ fontSize: 11, color: 'var(--t4)', marginBottom: 4 }}>{s.note}</div>
+                {i > 0 && (
+                  <div style={{ fontSize: 11, color: 'var(--t3)' }}>
+                    {s.rate === null || s.rate === undefined
+                      ? `No new ${s.from} ${dateRange.toLowerCase()}`
+                      : `${Math.round(s.rate)}% of new ${s.from} advanced`}
+                  </div>
+                )}
               </div>
             ))}
+          </div>
+          <div style={{ padding: '8px 20px 12px', fontSize: 11, color: 'var(--t4)', borderTop: '1px solid var(--border-s)' }}>
+            Conversion: of the records that entered each stage {dateRange.toLowerCase()}, the share that has moved on to the next. Manually recorded sales skip the quotation step, so they don't count toward Quotations → Sales.
           </div>
         </div>
 
@@ -328,7 +358,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           {/* Inquiry status donut */}
           <div className="chart-card">
             <div className="chart-title">Inquiry Status</div>
-            <div className="chart-sub">{isAdmin ? 'All open inquiries by status' : 'Your open inquiries by status'}</div>
+            <div className="chart-sub">{isAdmin ? 'All inquiries by status' : 'Your inquiries by status'}</div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <ResponsiveContainer width={110} height={110}>
                 <PieChart>
@@ -369,13 +399,18 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ flex: 1 }}>
+                {categoryData.length === 0 && (
+                  <div style={{ fontSize: 11.5, color: 'var(--t3)' }}>No sales {dateRange.toLowerCase()}</div>
+                )}
                 {categoryData.map((d, i) => {
                   const sliceColor = getCategorySliceColor(d.name, i, d.color);
+                  const share = categoryUnits > 0 ? Math.round((d.value / categoryUnits) * 100) : 0;
                   return (
-                    <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
+                    <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }} title={`${d.value} units`}>
                       <div style={{ width: 7, height: 7, borderRadius: 2, background: sliceColor, flexShrink: 0 }} />
                       <span style={{ fontSize: 11.5, flex: 1, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)' }}>{d.value}%</span>
+                      <span style={{ fontSize: 11.5, color: 'var(--t3)' }}>{d.value}</span>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t1)', minWidth: 32, textAlign: 'right' }}>{share}%</span>
                     </div>
                   );
                 })}
@@ -391,13 +426,16 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div className="chart-title">{isAdmin ? 'Best Clients by Quantity' : 'Your Top Clients by Quantity'}</div>
-                <div className="chart-sub" style={{ marginBottom: 0 }}>Top 5 this month</div>
+                <div className="chart-sub" style={{ marginBottom: 0 }}>Top 5 {dateRange.toLowerCase()} · units</div>
               </div>
               <Btn variant="ghost" sm onClick={() => onNav('best-clients')}>View All →</Btn>
             </div>
             <table className="crm" style={{ width: '100%' }}>
               <thead><tr><th>#</th><th>Company</th><th className="r">Units</th><th className="r">Profit</th></tr></thead>
               <tbody>
+                {topCustomers.length === 0 && (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--t4)', fontSize: 12, padding: 18 }}>No sales {dateRange.toLowerCase()}</td></tr>
+                )}
                 {topCustomers.map((row, idx) => (
                   <tr key={row.id}>
                     <td style={{ width: 36 }}>

@@ -71,10 +71,17 @@ const listActiveLeads = async (
   req: Request,
 ) => {
   const query = LeadListQuerySchema.parse(req.query);
-  const picId = req.auth?.profile.pic_id;
-  if (!picId) {
-    return { data: [], meta: { total: 0, limit: query.limit, offset: query.offset } };
+  const isAdmin = req.auth?.profile.role === 'admin';
+  // Admins can ask for every PIC ('all') or a specific one; everyone else -- and an
+  // admin who asks for nothing -- gets their own PIC's records, as before. Other
+  // screens (outreach, quotations) rely on that default, so it must not change.
+  const scopePic: string | null = isAdmin && query.pic_id
+    ? (query.pic_id === 'all' ? null : query.pic_id)
+    : (req.auth?.profile.pic_id ?? null);
+  if (!scopePic && !(isAdmin && query.pic_id === 'all')) {
+    return { data: [], meta: { total: 0, limit: query.limit, offset: query.offset, scope_total: 0, truncated: false } };
   }
+  const scoped = (q: any): any => (scopePic ? q.eq('pic_id', scopePic) : q);
 
   // Two FKs to container_sizes/container_conditions (the ticket's own spec, and the
   // Procurement-suggested alternative) means PostgREST needs the !column disambiguation
@@ -87,28 +94,35 @@ const listActiveLeads = async (
     : '*, companies(*), contacts(*), pics(name)';
 
   const fetchLimit = Math.min(Math.max(query.limit * 2, 500), 1000);
-  let dbQuery = supabaseAdmin
-    .from(table)
-    .select(select)
-    .eq('pic_id', picId)
-    .order('created_at', { ascending: false })
-    .limit(fetchLimit);
-
-  if (table === 'prospect_clients' && query.status !== 'all') dbQuery = dbQuery.eq('lifecycle_status', query.status);
-  if (table === 'warm_leads' && query.status !== 'all') dbQuery = dbQuery.eq('status', 'active');
-  if (table === 'inquiries' && query.status !== 'all') dbQuery = dbQuery.not('status', 'in', '(Removed,Lost,Quotation Created,Converted to Sale)');
+  const withStatus = (q: any): any => {
+    if (table === 'prospect_clients' && query.status !== 'all') return q.eq('lifecycle_status', query.status);
+    if (table === 'warm_leads' && query.status !== 'all') return q.eq('status', 'active');
+    if (table === 'inquiries' && query.status !== 'all') return q.not('status', 'in', '(Removed,Lost,Quotation Created,Converted to Sale)');
+    return q;
+  };
+  const dbQuery = withStatus(scoped(
+    supabaseAdmin
+      .from(table)
+      .select(select)
+      .order('created_at', { ascending: false })
+      .limit(fetchLimit),
+  ));
+  // How many records exist at this scope before the eligibility filters below, so
+  // the UI can say "showing the newest N of M" when the fetch limit cut the list.
+  const scopeTotalQuery = withStatus(scoped(supabaseAdmin.from(table).select('id', { count: 'exact', head: true })));
 
   const needsDownstreamFilter = table === 'prospect_clients' && query.status === 'active';
   const applySuppressionFilter = table !== 'prospect_clients' || query.status === 'active';
 
-  const [{ data, error }, removedSet, downstream] = await Promise.all([
+  const [{ data, error }, scopeTotal, removedSet, downstream] = await Promise.all([
     dbQuery,
+    scopeTotalQuery,
     applySuppressionFilter ? getCachedRemovedEntries() : Promise.resolve(null),
     needsDownstreamFilter
       ? Promise.all([
-          supabaseAdmin.from('warm_leads').select('company_id, contact_id, companies(name), contacts(email_active, email_2, phone_direct, phone_2)').eq('pic_id', picId).eq('status', 'active'),
-          supabaseAdmin.from('inquiries').select('company_id, contact_id, companies(name), contacts(email_active, email_2, phone_direct, phone_2)').eq('pic_id', picId).not('status', 'in', '(Removed,Lost)'),
-          supabaseAdmin.from('sales').select('company_id, companies(name)').eq('pic_id', picId).eq('status', 'Won'),
+          scoped(supabaseAdmin.from('warm_leads').select('company_id, contact_id, companies(name), contacts(email_active, email_2, phone_direct, phone_2)').eq('status', 'active')),
+          scoped(supabaseAdmin.from('inquiries').select('company_id, contact_id, companies(name), contacts(email_active, email_2, phone_direct, phone_2)').not('status', 'in', '(Removed,Lost)')),
+          scoped(supabaseAdmin.from('sales').select('company_id, companies(name)').eq('status', 'Won')),
         ])
       : Promise.resolve(null),
   ]);
@@ -170,7 +184,13 @@ const listActiveLeads = async (
 
   return {
     data: eligible.slice(query.offset, query.offset + query.limit),
-    meta: { total: eligible.length, limit: query.limit, offset: query.offset },
+    meta: {
+      total: eligible.length,
+      limit: query.limit,
+      offset: query.offset,
+      scope_total: scopeTotal.count ?? eligible.length,
+      truncated: (data?.length ?? 0) >= fetchLimit,
+    },
   };
 };
 

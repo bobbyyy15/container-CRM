@@ -13,3 +13,7 @@ dist
 .DS_Store
 supabase/.temp
 supabase/.branches
+graphify-out/
+
+# Playwright MCP snapshots and screenshots
+.playwright-mcp/

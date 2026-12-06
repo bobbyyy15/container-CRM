@@ -15,12 +15,13 @@ import { NewInquiryDialog, QuotationDialog, type InquiryOption, type WarmLeadOpt
 import { useInquiries } from '../../hooks/useInquiries'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
 
-const InquiryList = () => {
+const InquiryList = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
   const [showNewInquiry, setShowNewInquiry] = useState(false)
   const [quotationInquiryId, setQuotationInquiryId] = useState<string | null>(null)
   const [viewRow, setViewRow] = useState<any>(null)
-  const INQUIRIES = useInquiries(revision)
+  // Admins see every PIC's inquiries; the PIC filter below narrows the view.
+  const INQUIRIES = useInquiries(revision, 'active', role === 'admin' ? 'all' : undefined)
   const warmLeads = useWarmLeads(revision)
   const [tab, setTab] = useState('All')
   const [lookup, setLookup] = useState('')

@@ -89,6 +89,9 @@ export const LeadListQuerySchema = z.object({
   city: z.string().trim().max(100).optional(),
   industry: z.string().trim().max(100).optional(),
   status: z.enum(['active', 'converted', 'removed', 'all']).default('active'),
+  // Admin-only: 'all' for every PIC, or one PIC's id. Ignored for other roles,
+  // who always see their own PIC's records.
+  pic_id: z.union([z.literal('all'), z.string().uuid()]).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
