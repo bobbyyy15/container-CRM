@@ -29,11 +29,17 @@ export class ImportController {
 
   static async getConflicts(req: Request, res: Response) {
     try {
-      const { data, error } = await supabaseAdmin
+      // A sales manager sees the conflicts from their own imports, not every PIC's
+      // rejected rows -- those carry other salespeople's contacts. Admins see all.
+      const isAdmin = req.auth?.profile.role === 'admin';
+      let query = supabaseAdmin
         .from('import_rows')
-        .select('*')
+        .select(isAdmin ? '*' : '*, import_batches!inner(created_by)')
         .in('status', ['conflict', 'error'])
         .order('created_at', { ascending: false });
+      if (!isAdmin) query = query.eq('import_batches.created_by', req.auth!.user.id);
+
+      const { data, error } = await query;
 
       if (error) throw error;
 

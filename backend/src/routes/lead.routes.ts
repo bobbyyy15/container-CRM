@@ -12,7 +12,9 @@ router.get('/client-lookup', LeadController.lookupClient);
 router.get('/inquiries', LeadController.getInquiries);
 router.get('/inquiries/pending-validation', requireRoles('admin', 'procurement'), LeadController.getPendingValidationTickets);
 router.get('/inquiries/board', requireRoles('admin', 'procurement'), LeadController.getInquiryBoard);
-router.get('/removed', LeadController.getRemoved);
+// The suppression list is shared across PICs by design, but it is a sales tool: the
+// Removed Sheet is hidden from Procurement and Operations, so the API is too.
+router.get('/removed', requireRoles('admin', 'sales_manager'), LeadController.getRemoved);
 router.post('/removed/bulk', requireRoles('admin', 'sales_manager'), LeadController.bulkRemove);
 router.post('/removed/:removedId/restore', requireRoles('admin', 'sales_manager'), LeadController.restoreRemoved);
 // Delete, not restore: it drops the suppression record without putting anything
