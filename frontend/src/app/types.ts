@@ -17,7 +17,7 @@ export type Screen =
   | 'dashboard' | 'outreach-dashboard' | 'inquiry-dashboard'
   | 'prospects' | 'warm-leads' | 'inquiries' | 'quotations' | 'sales-tracker' | 'active-clients'
   | 'customers' | 'contact-outreach' | 'contracts' | 'pickups' | 'masterpay'
-  | 'daily-tasks' | 'removed' | 'deliverability'
+  | 'daily-tasks' | 'removed' | 'deliverability' | 'companies' | 'contacts'
   | 'container-catalog'
   | 'pic-performance' | 'best-clients' | 'profit-analytics' | 'inquiry-funnel' | 'state-analytics'
   | 'service-territories' | 'daily-targets' | 'system-settings' | 'profile-settings'

@@ -101,6 +101,7 @@ or flag its email with a warning.
 | Pipeline: prospects, warm leads, inquiries, quotations, sales | Built, hosted e2e tests | `features/prospects`, `inquiries`, `quotations`, `sales` |
 | Spreadsheet grid on Prospects / Warm Leads | Built: multi-cell select, copy, paste and fill, clear, type-to-edit, Enter/Tab, resize, sort, column filters, frozen columns | `features/prospects/ProspectSheet.tsx`, `sheetGrid.ts` |
 | Imports | Built: chunked append with import history; Update matching, Replace existing and Fill empty only (matched by email or phone); sales import | `features/import`, `services/import-modes.*`, `sales-import.ts` |
+| Companies and Contacts | Built (needs migration 077): directory of the companies and contacts your PIC works (admin: all); company detail with contacts and your own pipeline records; edit by admin or account owner | `features/directory`, `services/directory.service.ts` |
 | Inquiry validation (ticketing) | Built, hosted e2e tests | `features/procurement` |
 | Inventory | Built, hosted e2e tests | `features/inventory`, `docs/OPERATIONS_MODULE.md` |
 | Container catalog | Built: admins add entries and delete unused ones (no rename: stock matches by name) | `features/catalog`, `services/catalog.rules.ts` |

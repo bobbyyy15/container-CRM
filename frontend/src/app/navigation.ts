@@ -47,6 +47,8 @@ export const NAV: NavGroup[] = [
   {
     label: 'Lists',
     items: [
+      { id: 'companies', label: 'Companies', icon: I.building, roles: ['admin', 'sales_manager'] },
+      { id: 'contacts', label: 'Contacts', icon: I.customer, roles: ['admin', 'sales_manager'] },
       { id: 'removed', label: 'Opt-outs', icon: I.removed, roles: ['admin', 'sales_manager'] },
       { id: 'deliverability', label: 'Deliverability', icon: I.deliverabil, roles: ['admin', 'sales_manager'] },
     ],
@@ -101,6 +103,8 @@ export const SCREEN_LABELS: Record<Screen, string> = {
   'daily-tasks': 'Daily log',
   'removed': 'Opt-outs',
   'deliverability': 'Deliverability',
+  'companies': 'Companies',
+  'contacts': 'Contacts',
   'container-catalog': 'Container catalog',
   'pic-performance': 'PIC performance',
   'best-clients': 'Best clients',

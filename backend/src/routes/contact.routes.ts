@@ -1,18 +1,16 @@
 import { Router } from 'express';
 import { ContactController } from '../controllers/contact.controller';
+import { DirectoryController } from '../controllers/directory.controller';
 import { requireRoles } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// The shared party master spans every PIC's records, and these handlers read and write
-// it with the service role -- no PIC filter, no ownership check. No screen calls them;
-// pipeline records create and match companies/contacts through their own guarded
-// functions. Until there is a scoped design, only admins may use them directly.
-router.use(requireRoles('admin'));
-
-router.get('/', ContactController.getContacts);
-router.post('/', ContactController.createContact);
-router.get('/:id', ContactController.getContact);
-router.put('/:id', ContactController.updateContact);
+// The Contacts screen. DirectoryService scopes the list to contacts the caller's PIC works
+// (admins: all) and lets only an admin or the owner of one of the contact's company
+// accounts edit one. Reading one contact by id and creating one stay admin-only.
+router.get('/', requireRoles('admin', 'sales_manager'), DirectoryController.listContacts);
+router.put('/:id', requireRoles('admin', 'sales_manager'), DirectoryController.updateContact);
+router.get('/:id', requireRoles('admin'), ContactController.getContact);
+router.post('/', requireRoles('admin'), ContactController.createContact);
 
 export default router;

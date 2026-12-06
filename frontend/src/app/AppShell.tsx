@@ -17,6 +17,8 @@ import ActiveClientsDashboard from '../features/customers/ActiveClientsDashboard
 import ContactOutreach from '../features/outreach/ContactOutreach'
 import DailyTasks from '../features/outreach/DailyTasks'
 import RemovedSheet from '../features/outreach/RemovedSheet'
+import CompanyDirectory from '../features/directory/CompanyDirectory'
+import ContactDirectory from '../features/directory/ContactDirectory'
 import Deliverability from '../features/outreach/Deliverability'
 import Contracts from '../features/contracts/Contracts'
 import Pickups from '../features/pickups/Pickups'
@@ -129,6 +131,8 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'contracts':           return currentProfile?.role === 'operations' ? <Masterpay role={currentProfile?.role} /> : <Contracts role={currentProfile?.role} />
       case 'daily-tasks':         return <DailyTasks />
       case 'removed':             return <RemovedSheet />
+      case 'companies':           return <CompanyDirectory onNav={handleNav} />
+      case 'contacts':            return <ContactDirectory isAdmin={currentProfile?.role === 'admin'} />
       case 'deliverability':      return <Deliverability />
       case 'container-catalog':   return <ContainerCatalog role={currentProfile?.role} />
       case 'pic-performance':     return currentProfile?.role === 'admin' ? <PICPerformance /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
