@@ -1,4 +1,5 @@
-import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
+import { supabaseAdmin } from '../config/supabase';
+import type { Json } from '../types/database.types';
 import type { ImportRow } from '../schemas/import.schema';
 import { googleSheetsError, sheetsClientFor } from './google-sheets-client';
 import { ImportService } from './import.service';
@@ -16,9 +17,6 @@ import {
 /**
  * Two-way sync between a user's own active prospects and a Google Sheet in their Drive.
  * The decisions are in sheet-sync.rules.ts; this file reads and writes both sides.
- *
- * google_sheet_links (migration 076) is reached through supabaseDynamic until that
- * migration is applied and the database types are regenerated.
  */
 
 const TAB = 'Prospects';
@@ -71,13 +69,13 @@ const snapshotOf = (prospects: Map<string, { values: FieldValues }>): Snapshot =
   Object.fromEntries([...prospects.entries()].map(([id, { values }]) => [id, values]));
 
 const getLink = async (userId: string): Promise<LinkRow | null> => {
-  const { data, error } = await supabaseDynamic
+  const { data, error } = await supabaseAdmin
     .from('google_sheet_links')
     .select('profile_id, pic_id, spreadsheet_id, spreadsheet_url, snapshot, last_synced_at')
     .eq('profile_id', userId)
     .maybeSingle();
   if (error) throw error;
-  return (data as LinkRow | null) ?? null;
+  return (data as unknown as LinkRow | null) ?? null;
 };
 
 /** Replaces the tab's contents with the CRM's prospects. */
@@ -151,12 +149,12 @@ export class SheetSyncService {
     }
 
     const now = new Date().toISOString();
-    const { error } = await supabaseDynamic.from('google_sheet_links').insert({
+    const { error } = await supabaseAdmin.from('google_sheet_links').insert({
       profile_id: actor.userId,
       pic_id: picId,
       spreadsheet_id: spreadsheetId,
       spreadsheet_url: url,
-      snapshot: snapshotOf(prospects),
+      snapshot: snapshotOf(prospects) as NonNullable<Json>,
       last_synced_at: now,
     });
     if (error) throw new Error(`The sheet was created but could not be linked: ${error.message}`);
@@ -165,7 +163,7 @@ export class SheetSyncService {
 
   /** Forgets the link. The spreadsheet stays in the user's Drive. */
   static async unlink(actor: Actor) {
-    const { error } = await supabaseDynamic.from('google_sheet_links').delete().eq('profile_id', actor.userId);
+    const { error } = await supabaseAdmin.from('google_sheet_links').delete().eq('profile_id', actor.userId);
     if (error) throw error;
     return { linked: false as const };
   }
@@ -258,9 +256,9 @@ export class SheetSyncService {
       throw googleSheetsError(err, 'Writing the Google Sheet (the CRM changes above were saved)');
     }
     const now = new Date().toISOString();
-    const { error } = await supabaseDynamic
+    const { error } = await supabaseAdmin
       .from('google_sheet_links')
-      .update({ snapshot: snapshotOf(after), last_synced_at: now })
+      .update({ snapshot: snapshotOf(after) as NonNullable<Json>, last_synced_at: now })
       .eq('profile_id', actor.userId);
     if (error) throw new Error(`The sync finished but its record could not be saved: ${error.message}`);
 

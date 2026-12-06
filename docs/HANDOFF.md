@@ -122,7 +122,7 @@ There are only two SQL smoke files in `supabase/tests`. Add **pgTAP** tests that
    Lost or Converted; it closes the inquiry's open quotations as Rejected; and it writes an
    `inquiry_lost` domain event. Migration 074 went to production on 2026-12-06 without a local
    Docker run, so test it first.
-2. **`record_prospect_update_batch`** (migration 075, not yet in production). Chunks that share a
+2. **`record_prospect_update_batch`** (migration 075, in production since 2026-12-06). Chunks that share a
    batch id add up into one batch; a batch id owned by another user or another mode is refused;
    unknown statuses are refused; and a repeated row number replaces its earlier row.
 3. **`process_prospect_import_batch`**. It handles duplicates for the same PIC, rows marked Removed,
@@ -152,8 +152,6 @@ The frontend has 25 vitest tests, all on pure modules. Good next targets are
 
 ## 6. Known gaps (not yours unless you are assigned one)
 
-- Migration 075 (import history for the Update, Replace and Fill-empty modes) is in the repo but has
-  not been run against any database yet. Until it reaches production, those imports still save
-  their changes and show a note that history could not be recorded.
-- Two-way Google Sheets sync (Prospects → Google Sheet) needs migration 076 in production before it
-  works. Until then the button shows a database error.
+- Migrations 075 and 076 went to production on 2026-12-06 without a local run, like 074. Two-way
+  Google Sheets sync (Prospects → Google Sheet) has not yet been tried against a real Google
+  account.

@@ -3,7 +3,7 @@
 Living document. Tracks what is actually built and verified, the business rules the team has
 settled, and what is still open. Update it whenever the flow changes.
 
-Last updated: 2026-12-06. Production database: migration 074, nothing pending.
+Last updated: 2026-12-06. Production database: migration 076, nothing pending.
 
 ---
 
@@ -130,9 +130,8 @@ or flag its email with a warning.
 
 - **Needs a product decision:** RingCentral access scope (`docs/RINGCENTRAL_INTEGRATION.md`);
   whether to adopt the spec's longer inquiry and quotation status lists.
-- **Written, not applied:** migration 075 (import history for the update-mode imports) and 076
-  (two-way Google Sheets sync for Prospects). Both need a local test before they are pushed to
-  production.
+- **Applied without a local test:** migrations 074, 075 and 076 went to production on 2026-12-06
+  with the team's agreement but no local Docker run. Drex's pgTAP tests cover them first.
 - **Testing:** no pgTAP / RLS tests yet. See `docs/HANDOFF.md`. (The backend client is typed
   with the generated database types since 2026-12-06.)
 - **Deployment checklist:** production env vars, the Google redirect URI, Daily Targets values
@@ -158,3 +157,5 @@ or flag its email with a warning.
 | 065–071 | Bulk delete, foreign-key indexes, manual sale details and numbering, inquiry city, Sales Tracker fields. |
 | 072–073 | Customer accounts and Masterpay; first-transaction contact lookup. |
 | 074 | `mark_inquiry_lost`. |
+| 075 | Import history for the Update, Replace and Fill-empty import modes (`record_prospect_update_batch`). |
+| 076 | `google_sheet_links`: two-way Google Sheets sync for Prospects. |

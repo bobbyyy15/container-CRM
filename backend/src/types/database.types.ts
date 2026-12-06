@@ -710,6 +710,52 @@ export type Database = {
           },
         ]
       }
+      google_sheet_links: {
+        Row: {
+          created_at: string
+          last_synced_at: string | null
+          pic_id: string
+          profile_id: string
+          snapshot: NonNullable<Json>
+          spreadsheet_id: string
+          spreadsheet_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last_synced_at?: string | null
+          pic_id: string
+          profile_id: string
+          snapshot?: NonNullable<Json>
+          spreadsheet_id: string
+          spreadsheet_url: string
+        }
+        Update: {
+          created_at?: string
+          last_synced_at?: string | null
+          pic_id?: string
+          profile_id?: string
+          snapshot?: NonNullable<Json>
+          spreadsheet_id?: string
+          spreadsheet_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_sheet_links_pic_id_fkey"
+            columns: ["pic_id"]
+            isOneToOne: false
+            referencedRelation: "pics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "google_sheet_links_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_batches: {
         Row: {
           completed_at: string | null
@@ -721,10 +767,14 @@ export type Database = {
           filename: string | null
           id: string
           imported_rows: number
+          mode: string
           removed_rows: number
           skipped_rows: number
           status: string
           total_rows: number
+          unchanged_rows: number
+          unmatched_rows: number
+          updated_rows: number
         }
         ComputedFields: never
         Insert: {
@@ -737,10 +787,14 @@ export type Database = {
           filename?: string | null
           id?: string
           imported_rows?: number
+          mode?: string
           removed_rows?: number
           skipped_rows?: number
           status?: string
           total_rows?: number
+          unchanged_rows?: number
+          unmatched_rows?: number
+          updated_rows?: number
         }
         Update: {
           completed_at?: string | null
@@ -752,10 +806,14 @@ export type Database = {
           filename?: string | null
           id?: string
           imported_rows?: number
+          mode?: string
           removed_rows?: number
           skipped_rows?: number
           status?: string
           total_rows?: number
+          unchanged_rows?: number
+          unmatched_rows?: number
+          updated_rows?: number
         }
         Relationships: [
           {
@@ -2601,6 +2659,17 @@ export type Database = {
       }
       recompute_company_account_owner: {
         Args: { p_company_id: string | null }
+        Returns: string
+      }
+      record_prospect_update_batch: {
+        Args: {
+          p_actor_id: string | null
+          p_batch_id: string | null
+          p_counts: Json | null
+          p_filename: string | null
+          p_mode: string | null
+          p_rows: Json | null
+        }
         Returns: string
       }
       remove_pipeline_entry: {

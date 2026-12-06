@@ -1,4 +1,4 @@
-import { supabaseAdmin, supabaseDynamic } from '../config/supabase';
+import { supabaseAdmin } from '../config/supabase';
 import type { Json, TablesUpdate } from '../types/database.types';
 import { ImportRow } from '../schemas/import.schema';
 import { formatPhoneNumber } from '../utils/formatters';
@@ -251,14 +251,12 @@ export class ImportModesService {
     let historyError: string | undefined;
     if (history) {
       const entries = historyEntries(results, rows as Record<string, unknown>[]);
-      // supabaseDynamic until migration 075 is applied and the types are regenerated;
-      // then switch back to supabaseAdmin so the arguments are checked.
-      const { error } = await supabaseDynamic.rpc('record_prospect_update_batch', {
+      const { error } = await supabaseAdmin.rpc('record_prospect_update_batch', {
         p_batch_id: history.batchId,
         p_actor_id: actor.userId,
         p_mode: mode,
         p_filename: history.filename ?? null,
-        p_rows: entries.rows,
+        p_rows: entries.rows as unknown as Json,
         p_counts: entries.counts,
       });
       if (error) historyError = `The changes were saved, but import history could not record them: ${error.message}`;
