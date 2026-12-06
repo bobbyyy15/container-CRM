@@ -90,6 +90,26 @@ const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?
     }
   }
 
+  // Closes an open inquiry for good. The reason feeds the loss-reason figures on the
+  // dashboard and the Monthly Report; any quotation still open on it is rejected too.
+  const markLost = async (row: any) => {
+    const answer = await askReason({
+      title: `Mark ${row.ref} lost?`,
+      message: `${row.company || 'This inquiry'} will leave the open list and count as lost. Why was it lost?`,
+      confirmLabel: 'Mark Lost',
+      danger: true,
+    })
+    if (!answer.confirmed) return
+    setActionError('')
+    try {
+      await api.post(`/leads/inquiries/${row.id}/mark-lost`, { reason: answer.reason })
+      toast(`${row.ref} marked lost.`, 'success')
+      setRevision(value => value + 1)
+    } catch (err: any) {
+      setActionError(err.response?.data?.error?.message ?? 'Could not mark the inquiry lost.')
+    }
+  }
+
   const filtered = INQUIRIES.filter(r => {
     const tabMatch = tab === 'All' || r.status === tab
     const term = lookup.trim().toLowerCase()
@@ -347,6 +367,9 @@ const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?
                     )}
                     {row.backfilledWarmLeadId && (
                       <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 600 }}>Warm Lead Added</span>
+                    )}
+                    {!['Converted to Sale', 'Removed', 'Lost'].includes(row.status) && (
+                      <Btn variant="ghost" sm style={{ color: 'var(--red)' }} onClick={() => markLost(row)} title="Close this inquiry as lost, with a reason">Mark Lost</Btn>
                     )}
                     <Btn variant="danger" sm onClick={() => handleDelete(row)} title="Permanently delete this inquiry">
                       <Ic n={I.removed} size={12} /> Delete

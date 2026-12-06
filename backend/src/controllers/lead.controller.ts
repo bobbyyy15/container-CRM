@@ -12,6 +12,7 @@ import {
   BulkRemovedEntriesSchema,
   ValidateInquiryTicketSchema,
   AddInquiryToWarmLeadsSchema,
+  MarkInquiryLostSchema,
   UpdateLeadCellSchema,
 } from '../schemas/lead.schema';
 import { supabaseAdmin } from '../config/supabase';
@@ -336,6 +337,23 @@ export class LeadController {
         success: false,
         error: { message: error.message }
       });
+    }
+  }
+
+  static async markInquiryLost(req: Request, res: Response) {
+    try {
+      const parsed = MarkInquiryLostSchema.safeParse({ inquiryId: req.params.entityId, reason: req.body?.reason });
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: { message: 'A reason of at least 3 characters is required to mark an inquiry lost.' },
+        });
+      }
+      await assertOwnsRecord('inquiries', parsed.data.inquiryId, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Inquiry');
+      const inquiry = await LeadService.markInquiryLost(parsed.data.inquiryId, req.auth!.user.id, parsed.data.reason);
+      res.json({ success: true, data: inquiry, message: 'Inquiry marked lost' });
+    } catch (error: any) {
+      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
     }
   }
 

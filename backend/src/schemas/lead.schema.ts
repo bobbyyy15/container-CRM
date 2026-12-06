@@ -117,6 +117,12 @@ export const AssignPicToEntrySchema = z.object({
   picId: z.string().uuid(),
 });
 
+// Closing an open inquiry as Lost. The reason feeds the loss-reason reports.
+export const MarkInquiryLostSchema = z.object({
+  inquiryId: z.string().uuid(),
+  reason: z.string().trim().min(3).max(500),
+});
+
 export const AddInquiryToWarmLeadsSchema = z.object({
   inquiryId: z.string().uuid(),
 });

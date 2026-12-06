@@ -25,6 +25,7 @@ router.delete('/removed/:removedId', requireRoles('admin', 'sales_manager'), Lea
 // Inquiry ticket validation (Procurement approves/rejects before it's quotable)
 router.post('/inquiries/:entityId/validate', requireRoles('admin', 'procurement'), LeadController.validateTicket);
 router.post('/inquiries/:entityId/apply-alternative', requireRoles('admin', 'sales_manager'), LeadController.applyAlternative);
+router.post('/inquiries/:entityId/mark-lost', requireRoles('admin', 'sales_manager'), LeadController.markInquiryLost);
 router.post('/inquiries/:entityId/add-to-warm-leads', requireRoles('admin', 'sales_manager'), LeadController.addInquiryToWarmLeads);
 
 // Prospect -> Warm Lead

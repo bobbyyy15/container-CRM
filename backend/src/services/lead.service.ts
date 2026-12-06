@@ -182,6 +182,15 @@ export class LeadService {
     return data;
   }
 
+  /** Closes an open inquiry as Lost, rejecting any quotation still open on it. */
+  static async markInquiryLost(inquiryId: string, actorId: string, reason: string) {
+    const { data, error } = await supabaseAdmin
+      .rpc('mark_inquiry_lost', { p_inquiry_id: inquiryId, p_actor_id: actorId, p_reason: reason })
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
   static async addInquiryToWarmLeads(inquiryId: string, actorId: string, actorPicId: string) {
     const { data: inquiry, error: fetchError } = await supabaseAdmin
       .from('inquiries')
