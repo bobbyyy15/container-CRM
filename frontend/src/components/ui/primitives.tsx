@@ -109,8 +109,9 @@ export const Prog = ({ pct, color = '#315EF6', tall }: { pct: number; color?: st
 
 export const Divider = () => <div className="divider" />
 
-export const EligDot = ({ on }: { on: boolean }) => (
-  <div className="elig-dot" style={{ background: on ? '#059669' : '#E5E7EB' }} />
+// Filled dot = eligible, hollow ring = not. Labelled for screen readers.
+export const EligDot = ({ on, label }: { on: boolean; label?: string }) => (
+  <span className={`elig-dot${on ? ' on' : ''}`} role="img" aria-label={`${label ? label + ': ' : ''}${on ? 'yes' : 'no'}`} />
 )
 
 // Plain text: blue is reserved for selection and the current item.

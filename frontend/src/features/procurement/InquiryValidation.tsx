@@ -356,7 +356,7 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
   const rejectingTicket = tickets.find((t: any) => t.id === rejectingId)
 
   return (
-    <div className="page-scroll">
+    <div className="page-scroll fill">
       <div className="page-header">
         <div>
           <h1 className="page-title">Inquiry validation</h1>

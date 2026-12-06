@@ -117,7 +117,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
   const isSidebarExpanded = sidebarPinned || isHoveringSidebar
 
   return (
-    <div data-theme={isDark ? 'dark' : undefined} style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--bg)', position: 'relative' }}>
+    <div data-theme={isDark ? 'dark' : undefined} className="app-frame">
 
       {/* Physical spacer for layout so it doesn't push when hovering */}
       <div className="app-spacer" style={{

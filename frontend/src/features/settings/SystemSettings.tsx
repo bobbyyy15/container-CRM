@@ -61,95 +61,81 @@ const SystemSettings = ({ onNav }: { onNav?: (s: Screen) => void }) => {
 
   return (
   <div className="page-scroll">
-    <div className="page-content" style={{ maxWidth: 700 }}>
-      <div style={{ marginBottom: 20 }}>
-        <div className="page-title">System Settings</div>
-        <div className="page-desc">Integrations, numbering formats, and system configuration.</div>
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">System settings</h1>
+        <div className="page-desc">Integrations and team setup for the whole CRM.</div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* Integrations */}
-        <div className="card" style={{ padding: 20 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)', marginBottom: 14 }}>Integrations</div>
-          {callbackStatus === 'success' && (
-            <div style={{ padding: '10px 12px', marginBottom: 10, borderRadius: 8, background: 'var(--green-bg)', color: 'var(--green-text)', fontSize: 12 }}>
-              Gmail connected successfully.
-            </div>
-          )}
-          {callbackStatus === 'cancelled' && (
-            <div style={{ padding: '10px 12px', marginBottom: 10, borderRadius: 8, background: 'var(--amber-bg)', color: 'var(--amber-text)', fontSize: 12 }}>
-              Google authorization was cancelled.
-            </div>
-          )}
-          {googleError && (
-            <div style={{ padding: '10px 12px', marginBottom: 10, borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red-text)', fontSize: 12 }}>
-              {googleError}
-            </div>
-          )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: '1px solid var(--border-s)' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 9, background: 'var(--brand-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
-              <Ic n={I.mail} size={15} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>Gmail Outreach</div>
-              <div style={{ fontSize: 12, color: 'var(--t4)' }}>
-                {!googleStatus
-                  ? 'Checking connection...'
-                  : !googleStatus.configured
-                    ? 'Google OAuth credentials are not configured on the backend.'
-                    : googleStatus.connected
-                      ? `Connected as ${googleStatus.email}`
-                      : 'Connect a Google account to send approved prospect outreach.'}
-              </div>
-            </div>
-            {googleStatus?.connected ? (
-              <button type="button" className="btn btn-secondary btn-sm" disabled={googleBusy} onClick={disconnectGoogle}>Disconnect</button>
-            ) : (
-              <button type="button" className="btn btn-primary btn-sm" disabled={googleBusy || !googleStatus?.configured} onClick={connectGoogle}>
-                {googleBusy ? 'Connecting...' : 'Connect'}
-              </button>
-            )}
-          </div>
-          {[
-            { name: 'Google Sheets API', status: 'Planned', desc: 'Bidirectional synchronization is not implemented yet', color: 'var(--t4)' },
-            { name: 'RingCentral', status: 'Planned', desc: 'Phone and SMS integration is not implemented yet', color: 'var(--t4)' },
-            { name: 'Excel / CSV Import', status: 'Available', desc: 'Manual import via upload or paste', color: 'var(--brand)' },
-          ].map(i => (
-            <div key={i.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: '1px solid var(--border-s)' }}>
-              <div style={{ width: 36, height: 36, borderRadius: 9, background: `${i.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: i.color }}>
-                <Ic n={I.sync} size={15} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{i.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--t4)' }}>{i.desc}</div>
-              </div>
-              <span className={`badge ${i.status === 'Connected' ? 'b-green' : 'b-blue'}`}>{i.status}</span>
-            </div>
-          ))}
+    </div>
+    <div className="page-content settings-page">
+      <section className="settings-section" aria-labelledby="set-int">
+        <div className="settings-head">
+          <h2 id="set-int" className="chart-title">Integrations</h2>
         </div>
+        {callbackStatus === 'success' && <div role="status" className="notice ok settings-notice">Gmail connected.</div>}
+        {callbackStatus === 'cancelled' && <div role="status" className="notice settings-notice">Google authorization was cancelled.</div>}
+        {googleError && <div role="alert" className="notice bad settings-notice">{googleError}</div>}
 
-        {/* Sales Reps */}
-        <div className="card" style={{ padding: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)' }}>Top Sales Representatives</div>
-              <div style={{ fontSize: 11, color: 'var(--t4)' }}>By profit this month. Manage PIC identities and roles in User Management.</div>
+        <div className="settings-row">
+          <span className="settings-icon"><Ic n={I.mail} size={15} /></span>
+          <div className="settings-text">
+            <div className="list-title">Gmail outreach</div>
+            <div className="list-sub">
+              {!googleStatus
+                ? 'Checking connection…'
+                : !googleStatus.configured
+                  ? 'Google sign-in is not configured on the server yet.'
+                  : googleStatus.connected
+                    ? `Connected as ${googleStatus.email}`
+                    : 'Connect a Google account to send outreach email from the CRM.'}
             </div>
-            <Btn variant="primary" sm onClick={() => onNav?.('user-management')}><Ic n={I.plus} size={13} /> Manage PICs</Btn>
           </div>
-          {PIC_DATA.map((p, i) => (
-            <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--border-s)' }}>
-              <div className="avatar" style={{ width: 34, height: 34, borderRadius: 9, fontSize: 12, background: ['#315EF620','#7C3AED20','#0D948820','#D9770620'][i % 4], color: ['#315EF6','#7C3AED','#0D9488','#D97706'][i % 4] }}>{p.initials}</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{p.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--t4)' }}>{p.sales} sales · ${p.profit.toLocaleString()} profit this month</div>
-              </div>
-            </div>
-          ))}
-          {PIC_DATA.length === 0 && (
-            <div style={{ padding: '16px 0', fontSize: 12.5, color: 'var(--t4)', textAlign: 'center' }}>No sales recorded yet this period.</div>
+          {googleStatus?.connected ? (
+            <>
+              <span className="status ok">Connected</span>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={googleBusy} onClick={disconnectGoogle}>Disconnect</button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-primary btn-sm" disabled={googleBusy || !googleStatus?.configured} onClick={connectGoogle}>
+              {googleBusy ? 'Connecting…' : 'Connect'}
+            </button>
           )}
         </div>
-      </div>
+        {[
+          { name: 'Excel and CSV import', status: 'Available', tone: 'ok', desc: 'Upload a file or paste rows on Prospects and Stock.', icon: I.upload },
+          { name: 'Google Sheets sync', status: 'Planned', tone: 'off', desc: 'Two-way sync is not built yet.', icon: I.sync },
+          { name: 'RingCentral', status: 'Planned', tone: 'off', desc: 'Calling and SMS from the CRM are not built yet. Use the copy buttons on Outreach.', icon: I.phone },
+        ].map(row => (
+          <div key={row.name} className="settings-row">
+            <span className="settings-icon"><Ic n={row.icon} size={15} /></span>
+            <div className="settings-text">
+              <div className="list-title">{row.name}</div>
+              <div className="list-sub">{row.desc}</div>
+            </div>
+            <span className={`status ${row.tone}`}>{row.status}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="settings-section" aria-labelledby="set-team">
+        <div className="settings-head">
+          <div>
+            <h2 id="set-team" className="chart-title">Sales team</h2>
+            <div className="chart-sub">Ranked by profit this month. Roles and PIC identities live on Users.</div>
+          </div>
+          <Btn variant="secondary" sm onClick={() => onNav?.('user-management')}>Manage users</Btn>
+        </div>
+        {PIC_DATA.map(p => (
+          <div key={p.name} className="settings-row">
+            <span className="avatar settings-avatar">{p.initials}</span>
+            <div className="settings-text">
+              <div className="list-title">{p.name}</div>
+              <div className="list-sub">{p.sales} sales · ${Math.round(p.profit).toLocaleString()} profit this month</div>
+            </div>
+          </div>
+        ))}
+        {PIC_DATA.length === 0 && <div className="empty-line" style={{ padding: '14px 0' }}>No sales recorded yet this month.</div>}
+      </section>
     </div>
   </div>
   )

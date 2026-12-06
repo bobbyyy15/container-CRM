@@ -335,111 +335,104 @@ const ContactOutreach = () => {
           >
             <div className="modal-header">
               <div>
-                <div className="modal-title">Compose Outreach Email</div>
+                <div className="modal-title">Compose email</div>
                 <div className="modal-desc">
                   Sending through your connected Google account to <strong>{emailRow.emailAddr}</strong> ({emailRow.company})
                 </div>
               </div>
-              <button type="button" className="btn btn-ghost" onClick={() => setEmailRow(null)} aria-label="Close">×</button>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => setEmailRow(null)} aria-label="Close"><Ic n={I.x} size={14} /></button>
             </div>
 
             <div className="modal-body" style={{ display: 'grid', gap: 14, overflowY: 'auto', padding: '16px 22px' }}>
               {emailError && (
-                <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12 }}>
-                  {emailError}
-                </div>
+                <div role="alert" className="inline-error" style={{ margin: 0 }}>{emailError}</div>
               )}
 
               {/* Template selector */}
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <label className="form-label" style={{ marginBottom: 0 }}>Message Template</label>
-                  <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Template</label>
+                  <span style={{ fontSize: 12.5, color: 'var(--t4)' }}>
                     {TEMPLATES.find(t => t.id === templateKey)?.desc}
                   </span>
                 </div>
                 <select
                   className="sel"
-                  style={{ width: '100%', height: 36, fontWeight: 600 }}
+                  style={{ width: '100%', maxWidth: 'none', height: 36 }}
+                  aria-label="Template"
                   value={templateKey}
                   onChange={e => handleTemplateChange(e.target.value as TemplateKey)}
                 >
                   {TEMPLATES.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {t.id === 'custom' ? '✍️ ' : '📋 '} {t.label}
-                    </option>
+                    <option key={t.id} value={t.id}>{t.label}</option>
                   ))}
                 </select>
               </div>
 
               {/* Fill-in Details Card (when not custom) */}
               {templateKey !== 'custom' && (
-                <div style={{ padding: '12px 14px', borderRadius: 10, background: 'var(--s2)', border: '1px solid var(--border-s)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--t2)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Template Details &amp; Offering
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--brand)', fontWeight: 500 }}>
-                      Type or select suggestions to update the message
-                    </span>
+                <div style={{ padding: '14px', borderRadius: 'var(--r-md)', background: 'var(--s2)', border: '1px solid var(--border-s)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)' }}>Template details</span>
+                    <span style={{ fontSize: 12.5, color: 'var(--t4)' }}>Edits here update the message below.</span>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10, marginBottom: 8 }}>
                     <div>
-                      <label className="form-label" style={{ fontSize: 11 }}>Offering / Equipment</label>
+                      <label className="form-label">Offering</label>
                       <SuggestInput
                         value={fieldOffering}
                         onChange={val => updateFieldAndApply({ offering: val })}
                         options={OFFERING_SUGGESTIONS}
                         placeholder="e.g. 20ft & 40ft shipping containers"
-                        inputStyle={{ height: 32, fontSize: 12 }}
+                        inputStyle={{ height: 34, fontSize: 13 }}
                       />
                     </div>
                     <div>
-                      <label className="form-label" style={{ fontSize: 11 }}>Location / Target Depot</label>
+                      <label className="form-label">Location or depot</label>
                       <SuggestInput
                         value={fieldLocation}
                         onChange={val => updateFieldAndApply({ location: val })}
                         options={locationSuggestions}
                         placeholder="e.g. Chicago, IL or your local area"
-                        inputStyle={{ height: 32, fontSize: 12 }}
+                        inputStyle={{ height: 34, fontSize: 13 }}
                       />
                     </div>
                   </div>
 
                   <div style={{ marginBottom: 8 }}>
-                    <label className="form-label" style={{ fontSize: 11 }}>Offer / Pricing Note</label>
+                    <label className="form-label">Offer or pricing note</label>
                     <SuggestInput
                       value={fieldDetails}
                       onChange={val => updateFieldAndApply({ details: val })}
                       options={OFFER_DETAILS_SUGGESTIONS}
                       placeholder="e.g. Depot-direct pricing with fast release."
-                      inputStyle={{ height: 32, fontSize: 12 }}
+                      inputStyle={{ height: 34, fontSize: 13 }}
                     />
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                     <div>
-                      <label className="form-label" style={{ fontSize: 11 }}>Sign-off / Sender Name</label>
+                      <label className="form-label">Sender name</label>
                       <SuggestInput
                         value={fieldSender}
                         onChange={val => updateFieldAndApply({ sender: val })}
                         options={senderSuggestions}
                         placeholder="e.g. Sales Team"
-                        inputStyle={{ height: 32, fontSize: 12 }}
+                        inputStyle={{ height: 34, fontSize: 13 }}
                       />
                     </div>
                     <div>
-                      <label className="form-label" style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Sign-off Title</span>
-                        <span style={{ fontSize: 10.5, color: 'var(--t4)', fontWeight: 400 }}>(Optional)</span>
+                      <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Sender title</span>
+                        <span style={{ color: 'var(--t4)', fontWeight: 400 }}>Optional</span>
                       </label>
                       <SuggestInput
                         value={fieldTitle}
                         onChange={val => updateFieldAndApply({ title: val })}
                         options={TITLE_SUGGESTIONS}
                         placeholder="e.g. Container Sales Specialist (optional)"
-                        inputStyle={{ height: 32, fontSize: 12 }}
+                        inputStyle={{ height: 34, fontSize: 13 }}
                       />
                     </div>
                   </div>
@@ -461,7 +454,7 @@ const ContactOutreach = () => {
 
               {/* Message Body */}
               <div>
-                <label className="form-label">Message Body</label>
+                <label className="form-label">Message</label>
                 <textarea
                   className="inp"
                   required
@@ -483,7 +476,7 @@ const ContactOutreach = () => {
             </div>
 
             <div className="modal-footer" style={{ borderTop: '1px solid var(--border-s)', padding: '12px 22px' }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setEmailRow(null)}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEmailRow(null)}>
                 Cancel
               </button>
               <button
@@ -498,57 +491,58 @@ const ContactOutreach = () => {
       )}
       <div className="page-header">
         <div>
-          <div className="page-title">Contact Outreach Sheet</div>
-          <div className="page-desc">Select contacts (or leave none selected to use every row below) and copy for RingCentral, email, or SMS campaigns.</div>
+          <h1 className="page-title">Outreach</h1>
+          <div className="page-desc">Tick contacts, or tick none to use every row below, then copy them for RingCentral, email or SMS. Opted-out contacts are left out.</div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', r => r.phone || null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy Numbers</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Emails', r => r.emailAddr || null, r => r.emailable)}><Ic n={I.copy} size={13} /> Copy Emails</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', r => r.phone ? `${r.contact || r.company}\t${r.phone}` : null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy Name + Number</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', r => r.emailAddr ? `${r.contact || r.company}\t${r.emailAddr}` : null, r => r.emailable)}><Ic n={I.copy} size={13} /> Copy Name + Email</Btn>
+        <div className="page-actions">
+          <RefreshButton cacheKey="leads:prospects" label="Contacts" onRefresh={() => setRevision(r => r + 1)} />
+          <div className="btn-group" role="group" aria-label="Copy to clipboard">
+            <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', r => r.phone || null, r => r.callable || r.textable)}>Numbers</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Emails', r => r.emailAddr || null, r => r.emailable)}>Emails</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', r => r.phone ? `${r.contact || r.company}\t${r.phone}` : null, r => r.callable || r.textable)}>Name + number</Btn>
+            <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', r => r.emailAddr ? `${r.contact || r.company}\t${r.emailAddr}` : null, r => r.emailable)}>Name + email</Btn>
+          </div>
+          <Btn variant="primary" sm onClick={() => handleCopy('RingCentral Format', r => r.phone || null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy for RingCentral</Btn>
         </div>
       </div>
 
       {copied && (
-        <div style={{ padding: '10px 20px', background: 'var(--green-bg)', borderBottom: '1px solid #D1FAE5', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <Ic n={I.check} size={14} style={{ color: 'var(--green)' }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-text)' }}>
-            Copied "{copyLabel}" — {eligibleCount} eligible contact{eligibleCount === '1' ? '' : 's'} to clipboard. Excluded: {excludedCount} not eligible/removed.
-          </span>
-          <Btn variant="ghost" sm onClick={() => setCopied('')}><Ic n={I.x} size={13} /></Btn>
+        <div role="status" className="notice ok notice-action">
+          <span>Copied {copyLabel.toLowerCase()} for {eligibleCount} eligible contact{eligibleCount === '1' ? '' : 's'}. {excludedCount} left out as not eligible or opted out.</span>
+          <Btn variant="ghost" sm className="btn-icon" ariaLabel="Dismiss" onClick={() => setCopied('')}><Ic n={I.x} size={13} /></Btn>
         </div>
       )}
 
-      {/* Eligibility summary */}
-      <div style={{ padding: '8px 20px', display: 'flex', gap: 16, fontSize: 12, color: 'var(--t3)', borderBottom: '1px solid var(--border-s)', flexShrink: 0 }}>
+      <div className="stat-strip in-page" aria-label="Eligibility for the rows below">
         {[
-          { label: 'Call Eligible', val: withElig.filter(r => r.callable).length, color: 'var(--teal)' },
-          { label: 'Text Eligible', val: withElig.filter(r => r.textable).length, color: 'var(--purple)' },
-          { label: 'Email Eligible', val: withElig.filter(r => r.emailable).length, color: 'var(--brand)' },
-          { label: 'Removed / Excluded', val: withElig.filter(r => r.cat === 'Removed').length, color: 'var(--red)' },
+          { label: 'Call eligible', val: withElig.filter(r => r.callable).length },
+          { label: 'Text eligible', val: withElig.filter(r => r.textable).length },
+          { label: 'Email eligible', val: withElig.filter(r => r.emailable).length },
+          { label: 'Opted out', val: withElig.filter(r => r.cat === 'Removed').length },
         ].map(e => (
-          <div key={e.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <strong style={{ color: e.color, fontFamily: 'var(--mono)' }}>{e.val}</strong> {e.label}
+          <div key={e.label} className="stat-cell">
+            <div className="stat-label">{e.label}</div>
+            <div className="stat-value">{e.val.toLocaleString()}</div>
           </div>
         ))}
-        {selected.length > 0 && <div style={{ marginLeft: 'auto', fontWeight: 600 }}>{selected.length} selected</div>}
       </div>
 
       <div className="toolbar">
-        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Search contacts…" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <div className="search-field"><Ic n={I.search} size={13} /><input placeholder="Company, name, phone or email…" aria-label="Search contacts" value={search} onChange={e => setSearch(e.target.value)} /></div>
         <div className="toolbar-right">
-          <RefreshButton cacheKey="leads:prospects" label="Contacts" onRefresh={() => setRevision(r => r + 1)} />
-          <Btn variant="primary" sm style={{ background: '#1F2937' }} onClick={() => handleCopy('RingCentral Format', r => r.phone || null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy RingCentral Format</Btn>
+          <span className="count-label" role="status">
+            {selected.length > 0 ? `${selected.length.toLocaleString()} selected` : `All ${withElig.length.toLocaleString()} rows will be copied`}
+          </span>
         </div>
       </div>
 
       <div className="table-wrap">
-        <table className="crm">
+        <table className="crm list">
           <thead><tr>
-            <th className="col-check"><input type="checkbox" className="cb" checked={allSelected} onChange={toggleAll} /></th>
+            <th className="col-check"><input type="checkbox" className="cb" aria-label="Select all contacts" checked={allSelected} onChange={toggleAll} /></th>
             <th>Company</th><th>Contact</th><th>Phone</th><th>Email</th>
-            <th>City / State</th><th>PIC</th><th style={{ textAlign: 'center' }}>Call</th>
-            <th style={{ textAlign: 'center' }}>Text</th><th style={{ textAlign: 'center' }}>Email</th><th className="col-actions">Action</th>
+            <th>City, state</th><th>PIC</th><th style={{ textAlign: 'center' }}>Call</th>
+            <th style={{ textAlign: 'center' }}>Text</th><th style={{ textAlign: 'center' }}>Email</th><th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
             {withElig.length === 0 && (
@@ -562,23 +556,20 @@ const ContactOutreach = () => {
               />
             )}
             {withElig.map(r => (
-              <tr key={r.id} style={{ background: r.cat === 'Removed' ? 'var(--red-bg)' : undefined }}>
-                <td className="col-check"><input type="checkbox" className="cb" checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} /></td>
-                <td style={{ fontWeight: 700, fontSize: 13, color: 'var(--t1)' }}>{r.company}</td>
-                <td style={{ fontSize: 12.5 }}>{r.contact}</td>
-                <td className="mono" style={{ fontSize: 12 }}>{r.phone}</td>
-                <td className="mono" style={{ fontSize: 12, color: 'var(--brand)' }}>{r.emailAddr || <span style={{ color: 'var(--t4)' }}>—</span>}</td>
-                <td style={{ fontSize: 12 }}>{r.city}, {r.state}</td>
+              <tr key={r.id} className={`${selected.includes(r.id) ? 'selected' : ''}${r.cat === 'Removed' ? ' opted-out' : ''}`}>
+                <td className="col-check"><input type="checkbox" className="cb" aria-label={`Select ${r.contact || r.company}`} checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} /></td>
+                <td className="trunc" title={r.company} style={{ fontWeight: 500, maxWidth: 240 }}>{r.company}{r.cat === 'Removed' && <span className="status bad" style={{ marginLeft: 8, fontWeight: 400 }}>opted out</span>}</td>
+                <td>{r.contact || <span className="nil">—</span>}</td>
+                <td className="mono">{r.phone || <span className="nil">—</span>}</td>
+                <td className="trunc" title={r.emailAddr || undefined}>{r.emailAddr || <span className="nil">—</span>}</td>
+                <td className="muted">{[r.city, r.state].filter(Boolean).join(', ') || <span className="nil">—</span>}</td>
                 <td><ChipPIC label={r.pic} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.callable} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.textable} /></td>
-                <td style={{ textAlign: 'center' }}><EligDot on={r.emailable} /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.callable} label="Call" /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.textable} label="Text" /></td>
+                <td style={{ textAlign: 'center' }}><EligDot on={r.emailable} label="Email" /></td>
                 <td className="col-actions"><Btn variant="ghost" sm disabled={!r.emailable} onClick={() => handleOpenCompose(r)}>Compose</Btn></td>
               </tr>
             ))}
-            {withElig.length === 0 && (
-              <tr><td colSpan={11} style={{ textAlign: 'center', padding: 30, color: 'var(--t4)', fontSize: 13 }}>No contacts match.</td></tr>
-            )}
           </tbody>
         </table>
       </div>
