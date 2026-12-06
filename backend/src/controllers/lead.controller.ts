@@ -15,6 +15,7 @@ import {
   UpdateLeadCellSchema,
 } from '../schemas/lead.schema';
 import { supabaseAdmin } from '../config/supabase';
+import { assertOwnsRecord, statusFor, STAGE_TABLES, STAGE_LABELS } from '../services/ownership';
 
 const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
 const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
@@ -247,6 +248,7 @@ export class LeadController {
       const payload = ConvertProspectSchema.parse({ ...req.body, prospectId });
 
       const actorId = req.auth!.user.id;
+      await assertOwnsRecord('prospect_clients', prospectId, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Prospect');
 
       const warmLead = await LeadService.convertProspectToWarmLead(prospectId, actorId, payload.reason, payload.channel);
 
@@ -256,7 +258,7 @@ export class LeadController {
         meta: {}
       });
     } catch (error: any) {
-      res.status(400).json({
+      res.status(statusFor(error)).json({
         success: false,
         error: { message: error.message }
       });
@@ -320,6 +322,7 @@ export class LeadController {
       const payload = CreateInquirySchema.parse({ ...req.body, warmLeadId });
 
       const actorId = req.auth!.user.id;
+      await assertOwnsRecord('warm_leads', warmLeadId, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Warm Lead');
 
       const inquiry = await LeadService.createInquiry(payload, actorId);
 
@@ -329,7 +332,7 @@ export class LeadController {
         message: 'Inquiry created successfully'
       });
     } catch (error: any) {
-      res.status(400).json({
+      res.status(statusFor(error)).json({
         success: false,
         error: { message: error.message }
       });
@@ -505,6 +508,7 @@ export class LeadController {
         reason: req.body.reason,
         blockCompany: req.body.blockCompany ?? false,
       });
+      await assertOwnsRecord(STAGE_TABLES[payload.stage], payload.entityId, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, STAGE_LABELS[payload.stage]);
       const removed = await LeadService.removePipelineEntry(
         payload.stage,
         payload.entityId,
@@ -515,7 +519,7 @@ export class LeadController {
       invalidateRemovedCache();
       res.json({ success: true, data: removed });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
     }
   }
 

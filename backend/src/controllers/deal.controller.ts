@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { DealService } from '../services/deal.service';
+import { assertOwnsRecord, statusFor } from '../services/ownership';
 import { withPayment } from '../services/masterpay-rows';
 import { CreateQuotationSchema, UpdateQuotationStatusSchema, ConvertToSaleSchema, CreateManualSaleSchema, UpdateSaleStatusSchema, UpdateSaleSchema, ImportSalesSchema } from '../schemas/deal.schema';
 
@@ -99,10 +100,11 @@ export class DealController {
     try {
       const payload = CreateQuotationSchema.parse(req.body);
       const userId = req.auth!.user.id;
+      await assertOwnsRecord('inquiries', payload.inquiry_id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Inquiry');
       const quote = await DealService.createQuotation(payload, userId);
       res.status(201).json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -111,10 +113,11 @@ export class DealController {
       const id = req.params.id as string;
       const payload = UpdateQuotationStatusSchema.parse(req.body);
       const userId = req.auth!.user.id;
+      await assertOwnsRecord('quotations', id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Quotation');
       const quote = await DealService.updateQuotationStatus(id, payload, userId);
       res.json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -170,10 +173,11 @@ export class DealController {
       const id = req.params.id as string;
       const payload = ConvertToSaleSchema.parse(req.body);
       const userId = req.auth!.user.id;
+      await assertOwnsRecord('quotations', id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Quotation');
       const sale = await DealService.convertToSale(id, payload, userId);
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: readableError(error) } });
+      res.status(statusFor(error)).json({ success: false, error: { message: readableError(error) } });
     }
   }
 
