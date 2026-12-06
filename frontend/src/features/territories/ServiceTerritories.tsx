@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { invalidateTerritories } from '../../lib/territories'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -30,6 +31,7 @@ const ServiceTerritories = () => {
         territories: rows.map(r => ({ id: r.id, enabled: r.enabled })),
       })
       setRows(res.data.data || rows)
+      invalidateTerritories()
       toast('Service territories updated.', 'success')
     } catch (e: any) {
       toast(e.response?.data?.error?.message ?? 'Could not save territories.', 'error')

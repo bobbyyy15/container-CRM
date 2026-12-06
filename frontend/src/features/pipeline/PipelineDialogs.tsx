@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { TerritoryWarning } from '../../lib/territories'
 import { api } from '../../lib/api'
 import { fetchCached, getFromCache } from '../../lib/dataCache'
 import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
@@ -414,6 +415,7 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, custom
                 options={getStateSuggestOptions(country)}
                 placeholder="Type state (e.g. TX, CA, ON)..."
               />
+              <TerritoryWarning state={stateProvince} />
             </div>
             <div>
               <FieldLabel label="Container size" required />
@@ -714,6 +716,7 @@ export const NewWarmLeadDialog = ({ initialIdentity, onClose, onSaved }: {
               options={getStateSuggestOptions(country)}
               placeholder="Type state (e.g. TX, CA, ON)..."
             />
+            <TerritoryWarning state={stateProvince} />
           </div>
           <div>
             <FieldLabel label="Source" optional />
@@ -938,6 +941,7 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
               options={getStateSuggestOptions(country)}
               placeholder="Type state (e.g. TX, CA, ON)..."
             />
+            <TerritoryWarning state={stateProvince} />
           </div>
           <div>
             <FieldLabel label="City" optional />
@@ -1149,6 +1153,7 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
               options={getStateSuggestOptions(country)}
               placeholder="Type state (e.g. TX, CA, ON)..."
             />
+            <TerritoryWarning state={stateProvince} />
           </div>
           </>)}
           <div>
