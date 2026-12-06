@@ -12,6 +12,7 @@ import { EligDot } from '../../components/ui/primitives'
 import { useProspects } from '../../hooks/useProspects'
 import SuggestInput from '../../components/ui/SuggestInput'
 import { usePics } from '../pipeline/PipelineDialogs'
+import { buildCopy, describeExclusions, COPY_SEPARATORS, type CopyKind, type CopySeparator } from './copyContacts'
 
 type TemplateKey = 'cold_intro' | 'inventory_promo' | 'followup' | 'custom'
 
@@ -193,7 +194,8 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
   const [channel, setChannel] = useState<OutreachChannel>('all')
   const [stateFilter, setStateFilter] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const [copied, setCopied] = useState('')
+  const [copied, setCopied] = useState<{ label: string; count: number; excluded: string } | null>(null)
+  const [copySeparator, setCopySeparator] = useState<CopySeparator>('newline')
   const [emailRows, setEmailRows] = useState<any[]>([])
   const [emailSubject, setEmailSubject] = useState('')
   const [emailBody, setEmailBody] = useState('')
@@ -361,15 +363,18 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
     setSendResults([])
   }
 
-  const handleCopy = (type: string, build: (r: typeof withElig[number]) => string | null, eligibleOf: (r: typeof withElig[number]) => boolean) => {
-    const eligible = activeRows.filter(r => r.cat !== 'Removed' && eligibleOf(r))
-    const lines = eligible.map(build).filter((v): v is string => !!v)
-    navigator.clipboard.writeText(lines.join('\n')).catch(() => {})
-    setCopied(`${type}|${lines.length}|${activeRows.length - eligible.length}`)
-    setTimeout(() => setCopied(''), 4000)
+  // Removed, channel-restricted, incomplete and invalid contacts never reach the clipboard;
+  // the banner says how many of each were left out.
+  const handleCopy = (label: string, kind: CopyKind, separator: CopySeparator = copySeparator) => {
+    const result = buildCopy(activeRows, kind, separator)
+    if (result.copied === 0) {
+      toast(`Nothing to copy: ${describeExclusions(result.excluded)} excluded.`, 'error')
+      return
+    }
+    navigator.clipboard.writeText(result.text).catch(() => toast('The browser refused clipboard access.', 'error'))
+    setCopied({ label, count: result.copied, excluded: describeExclusions(result.excluded) })
+    setTimeout(() => setCopied(null), 6000)
   }
-
-  const [copyLabel, eligibleCount, excludedCount] = copied ? copied.split('|') : ['', '0', '0']
 
   const sendEmail = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -521,10 +526,14 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {selected.length > 0 && <Btn variant="primary" sm disabled={selectedEmailRows.length === 0 || sendingEmail} onClick={() => openEmailComposer(selectedEmailRows)}><Ic n={I.mail} size={13} /> Compose Selected ({selectedEmailRows.length})</Btn>}
-          <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', r => r.phone || null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy Numbers</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Emails', r => r.emailAddr || null, r => r.emailable)}><Ic n={I.copy} size={13} /> Copy Emails</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', r => r.phone ? `${r.contact || r.company}\t${r.phone}` : null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy Name + Number</Btn>
-          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', r => r.emailAddr ? `${r.contact || r.company}\t${r.emailAddr}` : null, r => r.emailable)}><Ic n={I.copy} size={13} /> Copy Name + Email</Btn>
+          <select className="sel" value={copySeparator} onChange={e => setCopySeparator(e.target.value as CopySeparator)} aria-label="Copy format">
+            {COPY_SEPARATORS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+          <Btn variant="secondary" sm onClick={() => handleCopy('Numbers', 'phones')}><Ic n={I.copy} size={13} /> Copy Numbers</Btn>
+          <Btn variant="secondary" sm onClick={() => handleCopy('Emails', 'emails')}><Ic n={I.copy} size={13} /> Copy Emails</Btn>
+          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Number', 'name_phone')}><Ic n={I.copy} size={13} /> Name + Number</Btn>
+          <Btn variant="secondary" sm onClick={() => handleCopy('Name + Email', 'name_email')}><Ic n={I.copy} size={13} /> Name + Email</Btn>
+          <Btn variant="secondary" sm onClick={() => handleCopy('Full rows', 'full')}><Ic n={I.copy} size={13} /> Full Rows</Btn>
         </div>
       </div>
 
@@ -532,9 +541,9 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
         <div style={{ padding: '10px 20px', background: 'var(--green-bg)', borderBottom: '1px solid #D1FAE5', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <Ic n={I.check} size={14} style={{ color: 'var(--green)' }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-text)' }}>
-            Copied "{copyLabel}" — {eligibleCount} eligible contact{eligibleCount === '1' ? '' : 's'} to clipboard. Excluded: {excludedCount} not eligible/removed.
+            Copied "{copied.label}" — {copied.count.toLocaleString()} eligible contact{copied.count === 1 ? '' : 's'} to clipboard. Excluded: {copied.excluded}.
           </span>
-          <Btn variant="ghost" sm onClick={() => setCopied('')}><Ic n={I.x} size={13} /></Btn>
+          <Btn variant="ghost" sm onClick={() => setCopied(null)}><Ic n={I.x} size={13} /></Btn>
         </div>
       )}
 
@@ -568,7 +577,7 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
         <div className="toolbar-right">
           <span className="count-label">{withElig.length.toLocaleString()} contacts</span>
           <RefreshButton cacheKey="leads:prospects" label="Contacts" onRefresh={() => setRevision(r => r + 1)} />
-          <Btn variant="primary" sm style={{ background: '#1F2937' }} onClick={() => handleCopy('RingCentral Format', r => r.phone || null, r => r.callable || r.textable)}><Ic n={I.copy} size={13} /> Copy RingCentral Format</Btn>
+          <Btn variant="primary" sm style={{ background: '#1F2937' }} onClick={() => handleCopy('RingCentral Format', 'phones', 'newline')}><Ic n={I.copy} size={13} /> Copy RingCentral Format</Btn>
         </div>
       </div>
 
