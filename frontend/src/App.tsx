@@ -66,6 +66,25 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
+  // Fade out the startup screen (index.html) once there is something whole to
+  // show: the login, or the workspace with its profile loaded so the sidebar and
+  // role-based pages don't appear half-empty. A ceiling covers a hung request.
+  const booted = !authChecking && (!session || isPasswordRecovery || currentProfile !== null)
+  useEffect(() => {
+    const boot = document.getElementById('boot')
+    if (!boot) return
+    const dismiss = () => {
+      if (boot.classList.contains('done')) return
+      boot.classList.add('done')
+      const remove = () => boot.remove()
+      boot.addEventListener('transitionend', remove, { once: true })
+      window.setTimeout(remove, 400)
+    }
+    if (booted) { dismiss(); return }
+    const ceiling = window.setTimeout(dismiss, 5000)
+    return () => window.clearTimeout(ceiling)
+  }, [booted])
+
   const overlay = flood && (
     <AuthTransition
       from={flood.from}
@@ -75,14 +94,8 @@ export default function App() {
     />
   )
 
-  if (authChecking) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'fixed', inset: 0, background: 'var(--bg, #f8fafc)', gap: 12 }}>
-        <span className="spinner" style={{ width: 28, height: 28 }} />
-        <span style={{ fontSize: 13, color: 'var(--t3, #64748b)', fontWeight: 500 }}>Initializing Container CRM…</span>
-      </div>
-    );
-  }
+  // The startup screen in index.html covers this.
+  if (authChecking) return null
   if (isPasswordRecovery) return (
     <>
       <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
