@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { supabase } from './config/supabase';
+import { supabase } from './config/supabase'
+import { signInWithGooglePopup } from './features/auth/googlePopup';
 import { api } from './lib/api';
 import { toast } from './lib/notify';
 import ContainerYard from './features/auth/ContainerYard';
@@ -162,19 +163,17 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     }
   };
 
-  const handleGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        scopes: 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-        },
-        redirectTo: window.location.origin
-      }
+  // Google opens in a popup (see googlePopup.ts). Signing in there updates the
+  // session for this window too, and App moves on to the workspace by itself.
+  const [googleWaiting, setGoogleWaiting] = useState(false);
+  const handleGoogle = () => {
+    setError('');
+    setGoogleWaiting(true);
+    // No await before this call: the popup must open inside the click.
+    signInWithGooglePopup().then(result => {
+      if (result.status === 'error') setError(result.message);
+      if (result.status !== 'redirecting') setGoogleWaiting(false);
     });
-    if (error) setError(error.message);
   };
 
   const heading = showForgot ? 'Reset your password' : isRegistering ? 'Create your account' : 'Sign in to continue';
@@ -401,14 +400,14 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
 
               <div className="auth-divider"><span>or</span></div>
 
-              <button type="button" className="auth-google" onClick={handleGoogle}>
+              <button type="button" className="auth-google" onClick={handleGoogle} disabled={googleWaiting} aria-busy={googleWaiting || undefined}>
                 <img
                   src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
                   alt=""
                   width={18}
                   height={18}
                 />
-                Continue with Google
+                {googleWaiting ? 'Waiting for Google…' : 'Continue with Google'}
               </button>
 
               <div className="auth-foot">

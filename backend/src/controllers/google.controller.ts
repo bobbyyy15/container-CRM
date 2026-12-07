@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { getGoogleOAuthConfig } from '../config/env';
-import { GoogleOAuthService } from '../services/google-oauth.service';
+import { GoogleOAuthService, GoogleTokenRejectedError } from '../services/google-oauth.service';
 
 const queryValue = (value: unknown) => typeof value === 'string' ? value : null;
 
@@ -18,9 +18,16 @@ export class GoogleAuthController {
       await GoogleOAuthService.syncProviderToken(req.auth!.user.id, refresh_token);
       res.json({ success: true, data: { connected: true } });
     } catch (error: any) {
-      res.status(500).json({
+      const rejected = error instanceof GoogleTokenRejectedError;
+      console.warn(JSON.stringify({
+        level: 'warn',
+        event: 'google_sync_failed',
+        requestId: req.requestId,
+        message: error.message,
+      }));
+      res.status(rejected ? 422 : 500).json({
         success: false,
-        error: { code: 'GOOGLE_SYNC_FAILED', message: error.message },
+        error: { code: rejected ? 'GOOGLE_TOKEN_REJECTED' : 'GOOGLE_SYNC_FAILED', message: error.message },
         requestId: req.requestId,
       });
     }

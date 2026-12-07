@@ -1312,6 +1312,8 @@ h1.page-title, h2.chart-title { margin: 0; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+  /* The sign-in overlay keeps a short crossfade instead of a hard cut to blue. */
+  .auth-flood { transition-duration: 240ms !important; }
 }
 
 /* ─── List screens (Inquiries, Quotations, Sales) ──────────────────── */
