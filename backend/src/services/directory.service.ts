@@ -29,21 +29,37 @@ const isVisibleCompany = async (actor: DirectoryActor, companyId: string) => {
 };
 
 /** Every company a contact is tied to, by any link: membership or a pipeline record. */
-const companiesOfContact = async (contactId: string) => {
+/** Every company each contact is linked to, through a direct link or any pipeline record. */
+const companiesOfContacts = async (contactIds: string[]) => {
+  const byContact = new Map<string, Set<string>>(contactIds.map(id => [id, new Set<string>()]));
+  if (!contactIds.length) return byContact;
   const queries = await Promise.all([
-    supabaseAdmin.from('company_contacts').select('company_id').eq('contact_id', contactId),
-    supabaseAdmin.from('prospect_clients').select('company_id').eq('contact_id', contactId),
-    supabaseAdmin.from('warm_leads').select('company_id').eq('contact_id', contactId),
-    supabaseAdmin.from('inquiries').select('company_id').eq('contact_id', contactId),
-    supabaseAdmin.from('quotations').select('company_id').eq('contact_id', contactId),
-    supabaseAdmin.from('customer_accounts').select('company_id').eq('contact_id', contactId),
+    supabaseAdmin.from('company_contacts').select('contact_id, company_id').in('contact_id', contactIds),
+    supabaseAdmin.from('prospect_clients').select('contact_id, company_id').in('contact_id', contactIds),
+    supabaseAdmin.from('warm_leads').select('contact_id, company_id').in('contact_id', contactIds),
+    supabaseAdmin.from('inquiries').select('contact_id, company_id').in('contact_id', contactIds),
+    supabaseAdmin.from('quotations').select('contact_id, company_id').in('contact_id', contactIds),
+    supabaseAdmin.from('customer_accounts').select('contact_id, company_id').in('contact_id', contactIds),
   ]);
-  const ids = new Set<string>();
   for (const { data, error } of queries) {
     if (error) throw error;
-    for (const row of data ?? []) if (row.company_id) ids.add(row.company_id);
+    for (const row of data ?? []) {
+      if (row.contact_id && row.company_id) byContact.get(row.contact_id)?.add(row.company_id);
+    }
   }
-  return [...ids];
+  return byContact;
+};
+
+const companiesOfContact = async (contactId: string) =>
+  [...((await companiesOfContacts([contactId])).get(contactId) ?? [])];
+
+/** The companies among `companyIds` whose account the caller's PIC owns. */
+const ownedCompanies = async (actor: DirectoryActor, companyIds: string[]) => {
+  if (!companyIds.length || !actor.picId) return new Set<string>();
+  const { data, error } = await supabaseAdmin
+    .from('companies').select('id').in('id', companyIds).eq('account_owner_pic_id', actor.picId);
+  if (error) throw error;
+  return new Set((data ?? []).map(row => row.id));
 };
 
 const blankToNull = (value: string | undefined) => (value === undefined ? undefined : value.trim() || null);
@@ -62,7 +78,16 @@ export class DirectoryService {
       p_pic_id: actor.picId, p_is_admin: actor.isAdmin, p_search: search || null, p_limit: limit, p_offset: offset,
     });
     if (error) throw error;
-    return data;
+    const page = data as unknown as { total: number; rows: { id: string }[] };
+    // can_edit uses the same rule as updateContact, so the screen only offers Edit when a
+    // save would be allowed.
+    if (actor.isAdmin) return { ...page, rows: page.rows.map(row => ({ ...row, can_edit: true })) };
+    const links = await companiesOfContacts(page.rows.map(row => row.id));
+    const owned = await ownedCompanies(actor, [...new Set([...links.values()].flatMap(ids => [...ids]))]);
+    return {
+      ...page,
+      rows: page.rows.map(row => ({ ...row, can_edit: [...(links.get(row.id) ?? [])].some(id => owned.has(id)) })),
+    };
   }
 
   /** One company with its contacts and the pipeline records the caller may see. */
@@ -180,11 +205,7 @@ export class DirectoryService {
   ) {
     const companyIds = await companiesOfContact(contactId);
     if (!actor.isAdmin) {
-      const { data: owned, error } = companyIds.length
-        ? await supabaseAdmin.from('companies').select('id').in('id', companyIds).eq('account_owner_pic_id', actor.picId ?? '')
-        : { data: [], error: null };
-      if (error) throw error;
-      if (!(owned ?? []).length) {
+      if (!(await ownedCompanies(actor, companyIds)).size) {
         // Tell apart "not yours to edit" from "not yours to see", without revealing the contact.
         const visible = (await Promise.all(companyIds.map(id => isVisibleCompany(actor, id)))).some(Boolean);
         if (!visible) throw notFound('Contact');

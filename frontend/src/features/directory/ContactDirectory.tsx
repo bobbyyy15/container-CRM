@@ -7,7 +7,7 @@ import { PAGE_SIZE, contactName, pageLabel } from './directory'
 import { useDirectoryList } from './useDirectoryList'
 import ContactEditDialog, { type ContactRow } from './ContactEditDialog'
 
-type Row = ContactRow & { companies: { id: string; name: string }[] }
+type Row = ContactRow & { companies: { id: string; name: string }[]; can_edit: boolean }
 
 /**
  * Every contact you work, with the companies you can see them under. Editing is offered on
@@ -65,7 +65,7 @@ const ContactDirectory = ({ isAdmin }: { isAdmin: boolean }) => {
                   <td className="muted">{c.companies.map(co => co.name).join(', ')}</td>
                   <td className="muted">{[c.email_active, c.email_2].filter(Boolean).join(', ')}</td>
                   <td className="muted">{[c.phone_direct, c.phone_2].filter(Boolean).join(', ')}</td>
-                  <td className="col-actions"><div className="row-actions"><Btn variant="ghost" sm onClick={() => setEditing(c)}>Edit</Btn></div></td>
+                  <td className="col-actions">{c.can_edit && <div className="row-actions"><Btn variant="ghost" sm onClick={() => setEditing(c)}>Edit</Btn></div>}</td>
                 </tr>
               ))}
             </tbody>
