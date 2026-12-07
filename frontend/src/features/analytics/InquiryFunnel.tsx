@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import { useInquiries } from '../../hooks/useInquiries'
+import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
 /** Open stages, in the order an inquiry moves through them. */
 const INQUIRY_FUNNEL_STAGES = [
@@ -63,6 +64,12 @@ const InquiryFunnel = ({ role }: { role?: string }) => {
         </div>
       </div>
       <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {inquiries.loading && inquiries.length === 0 ? (
+          <>
+            <StatStripSkeleton count={3} sub={false} />
+            <ChartSkeleton rows={6} />
+          </>
+        ) : <>
         <div className="stat-strip" aria-label="Funnel totals">
           <div className="stat-cell"><div className="stat-label">All inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
           <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{converted.toLocaleString()} <span className="muted" style={{ fontSize: 13 }}>{pct(converted, total)}%</span></div></div>
@@ -140,6 +147,7 @@ const InquiryFunnel = ({ role }: { role?: string }) => {
             )}
           </section>
         </div>
+        </>}
       </div>
     </div>
   )

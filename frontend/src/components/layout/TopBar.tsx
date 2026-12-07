@@ -120,7 +120,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
           onBlur={() => setTimeout(() => setGsOpen(false), 150)}
         />
         {gsOpen && gsQuery.trim().length >= 2 && (
-          <div className="menu" style={{ top: '100%', left: 0, right: 0, marginTop: 6, maxHeight: 320, overflowY: 'auto' }}>
+          <div className="menu instant" style={{ top: '100%', left: 0, right: 0, marginTop: 6, maxHeight: 320, overflowY: 'auto' }}>
             {gsLoading ? (
               <div style={{ padding: 14, fontSize: 13, color: 'var(--t3)' }}>Searching…</div>
             ) : gsResults.length === 0 ? (
@@ -157,7 +157,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
           {showNotifs && (
             <>
               <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowNotifs(false)} />
-              <div className="menu" style={{ top: 'calc(100% + 8px)', right: -50, width: 340, overflow: 'hidden' }}>
+              <div className="menu" style={{ top: 'calc(100% + 8px)', right: -50, width: 340, overflow: 'hidden', transformOrigin: 'calc(100% - 67px) top' }}>
                 <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-s)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)' }}>Notifications</div>
                   {unread > 0 && <button type="button" className="btn btn-ghost btn-xs" onClick={markAllRead}>Mark all as read</button>}

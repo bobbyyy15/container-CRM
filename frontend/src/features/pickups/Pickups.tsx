@@ -98,7 +98,7 @@ const Pickups = ({ role }: { role?: string }) => {
             <th>Contract</th><th>Company</th><th>Container</th><th className="r">Qty</th>
             <th>Pickup date</th><th>Status</th><th>PIC</th><th className="col-actions">Next step</th>
           </tr></thead>
-          {contracts.loading && contracts.length === 0 ? (
+          {(contracts.loading && contracts.length === 0) || contracts.stale ? (
             <TableSkeleton rows={8} cols={8} asTable={true} />
           ) : (
             <tbody>

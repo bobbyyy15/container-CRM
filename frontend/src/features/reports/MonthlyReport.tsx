@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { downloadPdfDocument } from '../../lib/exporters'
+import { Skeleton, DashPageSkeleton, StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
 const money = (n: any) => `$${Math.round(Number(n) || 0).toLocaleString()}`
 
@@ -82,11 +83,14 @@ const MonthlyReport = () => {
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    // Ignore a slower response for a month the user has already moved past.
+    let cancelled = false
     setLoading(true)
     api.get('/reports/monthly', { params: { month } })
-      .then(res => { if (res.data.success) setReport(res.data.data) })
-      .catch(e => toast(e.response?.data?.error?.message ?? 'Could not load the report.', 'error'))
-      .finally(() => setLoading(false))
+      .then(res => { if (!cancelled && res.data.success) setReport(res.data.data) })
+      .catch(e => { if (!cancelled) toast(e.response?.data?.error?.message ?? 'Could not load the report.', 'error') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [month, revision])
 
   const filename = report ? `Monthly Report ${report.month_label}` : 'Monthly Report'
@@ -136,9 +140,18 @@ const MonthlyReport = () => {
     sections: reportTabs(report).map(t => ({ title: t.name, rows: t.rows })),
   })
 
-  if (loading) return <div className="loading-row"><span className="spinner" />Building report…</div>
+  // Full-page skeleton only on the first load. Switching month or refreshing keeps
+  // the page and turns just the figures into skeletons until the new ones land.
+  if (loading && !report) return <DashPageSkeleton><StatStripSkeleton count={4} sub={false} /><ChartSkeleton rows={4} /><ChartSkeleton rows={3} /></DashPageSkeleton>
   if (!report) return <div className="empty"><div className="empty-title">No report available</div></div>
 
+  const stale = loading
+  const sk = (node: React.ReactNode, width: number | string = 48, height = 12) =>
+    stale ? <Skeleton width={width} height={height} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : node
+  // The heading follows the picker at once, so it never shows the previous month.
+  const monthLabel = stale
+    ? new Date(`${month}-01T00:00:00`).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+    : report.month_label
   const s = report.summary || {}, p = report.pipeline || {}, o = report.outreach || {}, t = report.targets || {}
   const profitTarget = Number(t.monthly_gross_profit_target) || 0
   const profitPct = profitTarget > 0 ? Math.round((Number(s.gross_profit) / profitTarget) * 100) : null
@@ -151,25 +164,25 @@ const MonthlyReport = () => {
   ]
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="card report-block" style={{ padding: 18, marginBottom: 14 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>{title}</div>
+    <section className="chart-card report-block" style={{ marginBottom: 16 }}>
+      <h2 className="chart-title" style={{ marginBottom: 12 }}>{title}</h2>
       {children}
-    </div>
+    </section>
   )
 
   return (
     <div className="page-scroll">
       <div className="page-header no-print">
         <div>
-          <div className="page-title">Monthly Report</div>
+          <h1 className="page-title">Monthly report</h1>
           <div className="page-desc">
-            {report.scope === 'personal' ? 'Your own figures' : 'Organization-wide'} · generated {new Date(report.generated_at).toLocaleString()}
+            {report.scope === 'personal' ? 'Your own figures' : 'Whole team'} · {sk(`generated ${new Date(report.generated_at).toLocaleString()}`, 150, 11)}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="page-actions">
           <RefreshButton label="Monthly report" onRefresh={() => setRevision(r => r + 1)} />
           <input
-            className="inp sm" type="month" value={month}
+            className="inp sm" type="month" value={month} aria-label="Month"
             onChange={e => setMonth(e.target.value)}
             style={{ width: 160 }}
           />
@@ -180,17 +193,11 @@ const MonthlyReport = () => {
             {menuOpen && (
               <>
                 <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setMenuOpen(false)} />
-                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, width: 170, background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 8, padding: 4, zIndex: 100, boxShadow: 'var(--shadow-md)' }}>
+                <div className="menu" role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, width: 180, zIndex: 100, padding: 4 }}>
                   {exportOptions.map(opt => (
-                    <div
-                      key={opt.label}
-                      onClick={() => { setMenuOpen(false); opt.run() }}
-                      style={{ padding: '8px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12.5, color: 'var(--t2)' }}
-                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--s2)')}
-                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                    >
+                    <button key={opt.label} type="button" role="menuitem" className="menu-row" onClick={() => { setMenuOpen(false); opt.run() }}>
                       {opt.label}
-                    </div>
+                    </button>
                   ))}
                 </div>
               </>
@@ -205,23 +212,23 @@ const MonthlyReport = () => {
         <div className="print-only report-masthead">
           <div style={{ fontSize: 20, fontWeight: 800 }}>Container CRM — Monthly Report</div>
           <div style={{ fontSize: 13, color: '#555' }}>
-            {report.month_label} · {report.scope === 'personal' ? 'Personal figures' : 'Organization-wide'} · generated {new Date(report.generated_at).toLocaleDateString()}
+            {report.month_label} · {report.scope === 'personal' ? 'Personal figures' : 'Whole team'} · generated {new Date(report.generated_at).toLocaleDateString()}
           </div>
         </div>
 
-        <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--t1)', marginBottom: 12 }}>{report.month_label}</div>
+        <h2 className="report-month">{monthLabel}</h2>
 
         {/* Headline numbers */}
-        <div className="report-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 14 }}>
+        <div className="stat-strip report-kpis report-block" style={{ marginBottom: 16 }}>
           {[
-            { label: 'Revenue',      val: money(s.revenue),      color: 'var(--brand)' },
-            { label: 'Buying cost',  val: money(s.buying_cost),  color: 'var(--t3)' },
-            { label: 'Gross profit', val: money(s.gross_profit), color: 'var(--green)' },
-            { label: 'Margin',       val: `${Number(s.margin) || 0}%`, color: 'var(--teal)' },
+            { label: 'Gross profit', val: money(s.gross_profit) },
+            { label: 'Revenue',      val: money(s.revenue) },
+            { label: 'Buying cost',  val: money(s.buying_cost) },
+            { label: 'Margin',       val: `${Number(s.margin) || 0}%` },
           ].map(k => (
-            <div key={k.label} className="kpi-card report-block">
-              <div className="kpi-label">{k.label}</div>
-              <div className="kpi-value" style={{ color: k.color }}>{k.val}</div>
+            <div key={k.label} className="stat-cell">
+              <div className="stat-label">{k.label}</div>
+              <div className="stat-value">{sk(k.val, 96, 20)}</div>
             </div>
           ))}
         </div>
@@ -235,40 +242,40 @@ const MonthlyReport = () => {
               {
                 k: 'vs last month',
                 v: change === null || change === undefined ? '—' : `${change > 0 ? '+' : ''}${change}%`,
-                color: change > 0 ? 'var(--green)' : change < 0 ? 'var(--red)' : undefined,
+                color: change > 0 ? 'var(--green-text)' : change < 0 ? 'var(--red-text)' : undefined,
               },
             ].map(x => (
               <div key={x.k}>
-                <div style={{ fontSize: 11.5, color: 'var(--t3)', marginBottom: 4 }}>{x.k}</div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: (x as any).color || 'var(--t1)' }}>{x.v}</div>
+                <div className="stat-label">{x.k}</div>
+                <div className="stat-value" style={{ fontSize: 18, color: (x as any).color || 'var(--t1)' }}>{sk(x.v, 56, 18)}</div>
               </div>
             ))}
           </div>
           {profitTarget > 0 ? (
             <div style={{ marginTop: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t3)', marginBottom: 5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--t3)', marginBottom: 6 }}>
                 <span>Gross profit target</span>
-                <span>{money(s.gross_profit)} of {money(profitTarget)} · {profitPct}%</span>
+                <span>{sk(`${money(s.gross_profit)} of ${money(profitTarget)} · ${profitPct}%`, 160)}</span>
               </div>
-              <div className="prog"><div className="prog-fill" style={{ width: `${Math.min(100, profitPct ?? 0)}%`, background: (profitPct ?? 0) >= 100 ? 'var(--green)' : 'var(--brand)' }} /></div>
+              <div className="prog"><div className="prog-fill" style={{ width: `${Math.min(100, profitPct ?? 0)}%`, background: (profitPct ?? 0) >= 100 ? 'var(--green-dot)' : 'var(--t1)' }} /></div>
             </div>
           ) : (
-            <div style={{ marginTop: 14, fontSize: 11.5, color: 'var(--t4)' }}>
-              No profit target configured — set one in Daily Targets to track progress here.
+            <div className="empty-line" style={{ marginTop: 14 }}>
+              No profit target set. Add one on Daily targets to track progress here.
             </div>
           )}
         </Section>
 
         <Section title="Pipeline created this month">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
+          <div className="stat-strip">
             {[
               { k: 'Prospects', v: p.prospects }, { k: 'Warm leads', v: p.warm_leads },
               { k: 'Inquiries', v: p.inquiries }, { k: 'Quotations', v: p.quotations },
               { k: 'Sales won', v: p.sales },
             ].map(x => (
-              <div key={x.k} style={{ textAlign: 'center', padding: '10px 6px', background: 'var(--s2)', borderRadius: 8 }}>
-                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--t1)' }}>{num(x.v)}</div>
-                <div style={{ fontSize: 11, color: 'var(--t4)' }}>{x.k}</div>
+              <div key={x.k} className="stat-cell">
+                <div className="stat-label">{x.k}</div>
+                <div className="stat-value" style={{ fontSize: 18 }}>{sk(num(x.v), 40, 18)}</div>
               </div>
             ))}
           </div>
@@ -276,8 +283,8 @@ const MonthlyReport = () => {
 
         <Section title="Outreach activity">
           {Number(o.days_logged) === 0 ? (
-            <div style={{ fontSize: 12.5, color: 'var(--t4)' }}>
-              No outreach was logged for this month. Activity is recorded on the Daily Tasks screen.
+            <div className="empty-line">
+              {sk('No outreach was logged this month. Activity is recorded on the Daily log.', 280)}
             </div>
           ) : (
             <table className="crm">
@@ -291,12 +298,12 @@ const MonthlyReport = () => {
                   const pct = Number(r.tgt) > 0 ? Math.round((Number(r.done) / Number(r.tgt)) * 100) : null
                   return (
                     <tr key={r.c}>
-                      <td style={{ fontWeight: 600 }}>{r.c}</td>
-                      <td className="r mono">{num(r.done)}</td>
-                      <td className="r mono">{Number(r.tgt) > 0 ? num(r.tgt) : '—'}</td>
-                      <td className="r mono">{num(r.rep)}</td>
-                      <td className="r mono" style={{ color: pct === null ? 'var(--t4)' : pct >= 100 ? 'var(--green)' : 'var(--t2)' }}>
-                        {pct === null ? '—' : `${pct}%`}
+                      <td style={{ fontWeight: 500 }}>{r.c}</td>
+                      <td className="r">{sk(num(r.done), 32)}</td>
+                      <td className="r">{sk(Number(r.tgt) > 0 ? num(r.tgt) : '—', 32)}</td>
+                      <td className="r">{sk(num(r.rep), 32)}</td>
+                      <td className="r" style={{ color: pct === null ? 'var(--t4)' : 'var(--t1)' }}>
+                        {sk(pct === null ? '—' : `${pct}%`, 32)}
                       </td>
                     </tr>
                   )
@@ -317,14 +324,14 @@ const MonthlyReport = () => {
               <tbody>
                 {report.pic_breakdown.map((x: any) => (
                   <tr key={x.name}>
-                    <td style={{ fontWeight: 600 }}>{x.name}</td>
-                    <td className="r mono">{num(x.deals)}</td>
-                    <td className="r mono">{num(x.units)}</td>
-                    <td className="r mono">{money(x.revenue)}</td>
-                    <td className="r mono" style={{ color: 'var(--green)', fontWeight: 700 }}>{money(x.gross_profit)}</td>
-                    <td className="r mono">{num(x.emails)}</td>
-                    <td className="r mono">{num(x.calls)}</td>
-                    <td className="r mono">{num(x.texts)}</td>
+                    <td style={{ fontWeight: 500 }}>{sk(x.name, 90)}</td>
+                    <td className="r">{sk(num(x.deals), 28)}</td>
+                    <td className="r">{sk(num(x.units), 28)}</td>
+                    <td className="r">{sk(money(x.revenue), 60)}</td>
+                    <td className="r" style={{ fontWeight: 500 }}>{sk(money(x.gross_profit), 60)}</td>
+                    <td className="r">{sk(num(x.emails), 28)}</td>
+                    <td className="r">{sk(num(x.calls), 28)}</td>
+                    <td className="r">{sk(num(x.texts), 28)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -339,11 +346,11 @@ const MonthlyReport = () => {
               <tbody>
                 {report.top_customers.map((x: any) => (
                   <tr key={x.company}>
-                    <td style={{ fontWeight: 600 }}>{x.company}</td>
-                    <td className="r mono">{num(x.deals)}</td>
-                    <td className="r mono">{num(x.units)}</td>
-                    <td className="r mono">{money(x.revenue)}</td>
-                    <td className="r mono" style={{ color: 'var(--green)', fontWeight: 700 }}>{money(x.gross_profit)}</td>
+                    <td style={{ fontWeight: 500 }}>{sk(x.company, 140)}</td>
+                    <td className="r">{sk(num(x.deals), 28)}</td>
+                    <td className="r">{sk(num(x.units), 28)}</td>
+                    <td className="r">{sk(money(x.revenue), 60)}</td>
+                    <td className="r" style={{ fontWeight: 500 }}>{sk(money(x.gross_profit), 60)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -358,8 +365,8 @@ const MonthlyReport = () => {
               <tbody>
                 {report.loss_reasons.map((x: any) => (
                   <tr key={x.reason}>
-                    <td>{x.reason}</td>
-                    <td className="r mono" style={{ fontWeight: 700 }}>{num(x.count)}</td>
+                    <td>{sk(x.reason, 140)}</td>
+                    <td className="r">{sk(num(x.count), 28)}</td>
                   </tr>
                 ))}
               </tbody>

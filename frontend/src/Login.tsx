@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { supabase } from './config/supabase';
+import { supabase } from './config/supabase'
+import { signInWithGooglePopup } from './features/auth/googlePopup';
 import { api } from './lib/api';
 import { toast } from './lib/notify';
 import ContainerYard from './features/auth/ContainerYard';
@@ -39,11 +40,6 @@ const IconCheck = () => (
     <circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" />
   </svg>
 );
-const IconShield = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" />
-  </svg>
-);
 const IconAlert = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" />
@@ -54,7 +50,7 @@ const HERO_POINTS = [
   'Live container inventory',
   'One record per client',
   'Quotation to delivery in one flow',
-  'Secure, role-based access',
+  'Role-based access for each team',
 ];
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
@@ -167,50 +163,44 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     }
   };
 
-  const handleGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        scopes: 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-        },
-        redirectTo: window.location.origin
-      }
+  // Google opens in a popup (see googlePopup.ts). Signing in there updates the
+  // session for this window too, and App moves on to the workspace by itself.
+  const [googleWaiting, setGoogleWaiting] = useState(false);
+  const handleGoogle = () => {
+    setError('');
+    setGoogleWaiting(true);
+    // No await before this call: the popup must open inside the click.
+    signInWithGooglePopup().then(result => {
+      if (result.status === 'error') setError(result.message);
+      if (result.status !== 'redirecting') setGoogleWaiting(false);
     });
-    if (error) setError(error.message);
   };
 
   const heading = showForgot ? 'Reset your password' : isRegistering ? 'Create your account' : 'Sign in to continue';
   const lead = showForgot
     ? 'We will email you a link to set a new password.'
     : isRegistering
-      ? 'Register with your company details to get access.'
-      : 'Use your authorized company account.';
+      ? 'Register with your work email.'
+      : 'Use your company account.';
 
   return (
     <div className="auth-page">
       <header className="auth-topbar">
         <div className="auth-brand">
-          <div className="auth-logo">C</div>
-          <div className="auth-brand-name">
-            Container CRM
-            <span>Sales &amp; Fleet Operations</span>
-          </div>
+          {/* Horizontal lockup from brand/logo-kit, the primary logo for the login screen. */}
+          <img className="auth-lockup" src="/brand/containercrm-horizontal.svg" alt="Container CRM" width={142} height={34} />
+          <img className="auth-lockup reversed" src="/brand/containercrm-horizontal-reversed.svg" alt="" aria-hidden="true" width={142} height={34} />
         </div>
-        <div className="auth-topbar-note">Authorized access only</div>
       </header>
 
       <section className="auth-hero">
-        <div className="auth-eyebrow">Connected container operations</div>
         <h1 className="auth-title">
-          Every container.
-          <em>Clearly tracked.</em>
+          Every container,
+          <em>clearly tracked.</em>
         </h1>
         <p className="auth-sub">
-          Quote, dispatch, monitor, and report from one reliable workspace
-          built for modern container sales teams.
+          Quotes, sales, stock, contracts and pickups in one place, from the
+          first call to the container leaving the yard.
         </p>
         <div className="auth-points">
           {HERO_POINTS.map(point => (
@@ -226,8 +216,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
 
       <section className="auth-panel">
         <div className="auth-card">
-          <div className="auth-chip">Encrypted session</div>
-          <div className="auth-kicker">Container CRM</div>
           <h2 className="auth-h1">{heading}</h2>
           <p className="auth-lead">{lead}</p>
 
@@ -330,7 +318,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                     </div>
                     <div className="auth-field">
                       <label htmlFor="auth-fullname">
-                        Full name <span>Optional</span>
+                        Full name
                       </label>
                       <div className="auth-input-wrap">
                         <IconUser />
@@ -367,7 +355,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
 
                 <div className="auth-field">
                   <label htmlFor="auth-password">
-                    Password <span>Case-sensitive</span>
+                    Password
                   </label>
                   <div className="auth-input-wrap">
                     <IconLock />
@@ -405,21 +393,21 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                 )}
 
                 <button type="submit" className="auth-submit" disabled={loading}>
-                  {loading ? 'Processing…' : isRegistering ? 'Create account' : 'Sign in securely'}
+                  {loading ? (isRegistering ? 'Creating account…' : 'Signing in…') : isRegistering ? 'Create account' : 'Sign in'}
                   {!loading && <IconArrow />}
                 </button>
               </form>
 
-              <div className="auth-divider"><span>OR</span></div>
+              <div className="auth-divider"><span>or</span></div>
 
-              <button type="button" className="auth-google" onClick={handleGoogle}>
+              <button type="button" className="auth-google" onClick={handleGoogle} disabled={googleWaiting} aria-busy={googleWaiting || undefined}>
                 <img
                   src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
                   alt=""
                   width={18}
                   height={18}
                 />
-                Continue with Google
+                {googleWaiting ? 'Waiting for Google…' : 'Continue with Google'}
               </button>
 
               <div className="auth-foot">
@@ -431,10 +419,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
             </>
           )}
 
-          <div className="auth-secure">
-            <IconShield />
-            Your session is encrypted and access controlled.
-          </div>
         </div>
       </section>
     </div>

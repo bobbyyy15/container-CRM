@@ -6,6 +6,7 @@ import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import EmptyTableState from '../../components/ui/EmptyTableState'
+import { TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { exportToCSV } from '../../lib/exporters'
@@ -19,6 +20,7 @@ const RemovedSheet = () => {
   const [submitting, setSubmitting] = useState(false)
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [bulkDeleting, setBulkDeleting] = useState(false)
@@ -149,7 +151,7 @@ const RemovedSheet = () => {
         prevStatus: 'Proceed',
         currStatus: 'Removed',
       })))
-    }).catch(console.error)
+    }).catch(console.error).finally(() => setLoading(false))
   }, [revision])
   const [typeFilter, setTypeFilter] = useState<'' | 'phone' | 'email' | 'company' | 'contact'>('')
   const filtered = data.filter(row => {
@@ -219,6 +221,7 @@ const RemovedSheet = () => {
             <th>Was</th><th>Now</th><th>Added by</th>
             <th className="col-actions"><span className="sr-only">Actions</span></th>
           </tr></thead>
+          {loading && data.length === 0 ? <TableSkeleton rows={10} cols={13} /> : (
           <tbody>
             {filtered.length === 0 && (
               <EmptyTableState
@@ -267,6 +270,7 @@ const RemovedSheet = () => {
               </tr>
             ))}
           </tbody>
+          )}
         </table>
       </div>
 

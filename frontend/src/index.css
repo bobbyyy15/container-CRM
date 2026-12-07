@@ -189,10 +189,20 @@ a { color: var(--brand); text-underline-offset: 2px; }
   width: 26px; height: 26px; flex-shrink: 0;
   display: grid; place-items: center;
 }
-.sb-logo-text { min-width: 0; white-space: nowrap; }
-.sb-logo-text b { display: block; font-size: 13.5px; font-weight: 600; color: var(--t1); line-height: 1.2; }
-.sb-logo-text small { display: block; font-size: 12px; color: var(--t4); }
-.sidebar:not(.expanded) .sb-logo-text { display: none; }
+/* Lockup at 29px tall = 122px wide, just above the 120px brand minimum.
+   Symbol centre sits 15.2px from the image edge and the wordmark starts at 31px,
+   so a 6px inset centres the symbol in the 42px collapsed tile and keeps it in
+   exactly the same place when the sidebar opens. */
+.sb-logo { padding: 0 0 0 6px; }
+.sb-lockup {
+  display: block; height: 29px; width: auto; max-width: none; flex-shrink: 0;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.2s var(--ease-out);
+}
+.sidebar:not(.expanded) .sb-lockup { clip-path: inset(0 calc(100% - 28px) 0 0); }
+.sb-lockup.reversed { display: none; }
+[data-theme="dark"] .sb-lockup:not(.reversed) { display: none; }
+[data-theme="dark"] .sb-lockup.reversed { display: block; }
 
 .sb-nav {
   flex: 1;
@@ -504,8 +514,10 @@ a { color: var(--brand); text-underline-offset: 2px; }
   border: 1px solid transparent;
   white-space: nowrap;
   line-height: 1;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.16s var(--ease-out);
 }
+/* Press feedback on pointer-down: the control dips, so the click reads as heard. */
+.btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 0.12s, 0.12s, 0.12s, 0.08s; }
 .btn-primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .btn-primary:hover:not(:disabled) { background: var(--primary-h); }
 .btn-secondary { background: var(--ws); color: var(--t1); border-color: var(--border); box-shadow: var(--shadow); }
@@ -637,9 +649,15 @@ td.col-actions { text-align: right; width: 1%; white-space: nowrap; }
 .tab.active { color: var(--t1); border-bottom-color: var(--t1); }
 
 /* Segmented control (Month / Quarter / Year) */
-.segmented { display: inline-flex; padding: 3px; gap: 2px; background: var(--s3); border-radius: var(--r-sm); }
-.segmented button { font: 500 13px var(--font); color: var(--t3); background: transparent; border: 0; height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
+.segmented { position: relative; display: inline-flex; padding: 3px; gap: 2px; background: var(--s3); border-radius: var(--r-sm); }
+.segmented button { position: relative; z-index: 1; font: 500 13px var(--font); color: var(--t3); background: transparent; border: 0; height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; transition: color 0.16s ease; }
 .segmented button[aria-pressed="true"], .segmented button.active { background: var(--ws); color: var(--t1); box-shadow: var(--shadow), 0 0 0 1px var(--border); }
+/* With a SegmentPill the selection is a single surface that slides between
+   options; the pressed button itself goes transparent. Transitions retarget
+   from the pill's current position, so rapid clicks never restart it. */
+.seg-pill { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 6px; background: var(--ws); box-shadow: var(--shadow), 0 0 0 1px var(--border); pointer-events: none; }
+.seg-pill.ready { transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), width 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
+.segmented:has(.seg-pill) button[aria-pressed="true"] { background: transparent; box-shadow: none; }
 
 /* ─── Progress ──────────────────────────────────────────────────────── */
 .prog { height: 6px; background: var(--s3); border-radius: 99px; overflow: hidden; }
@@ -709,14 +727,14 @@ textarea.inp { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1
 .overlay {
   position: fixed; inset: 0;
   background: rgba(9,9,11,0.42);
-  z-index: 50;
+  z-index: 95;
   display: flex; align-items: center; justify-content: center;
 }
 .modal {
   background: var(--ws);
   border-radius: var(--r-ws);
   width: 520px; max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 48px); overflow-y: auto;
+  max-height: calc(100% - 48px); overflow-y: auto;
   box-shadow: var(--shadow-drop);
   border: 1px solid var(--border);
   transform-origin: 50% 40%;
@@ -739,7 +757,7 @@ textarea.inp { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1
   position: fixed; right: 0; top: 0; bottom: 0;
   width: 420px; max-width: 100vw; background: var(--ws);
   box-shadow: var(--shadow-drop);
-  z-index: 55;
+  z-index: 96;
   display: flex; flex-direction: column;
   border-left: 1px solid var(--border);
 }
@@ -804,15 +822,38 @@ textarea.inp { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1
 @keyframes spin { 100% { transform: rotate(360deg); } }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--t1); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
 .loading-row { display: flex; align-items: center; gap: 10px; padding: 40px; color: var(--t3); font-size: 13px; }
-@keyframes skeleton-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+/* Skeletons: a flat bar that fades in after 120ms (fast loads never flash it)
+   with a highlight that sweeps by transform only, so it stays on the compositor. */
+@keyframes skeleton-in { from { opacity: 0; } }
+@keyframes skeleton-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .skeleton {
-  background: linear-gradient(90deg, var(--s3) 25%, var(--border-s) 50%, var(--s3) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.5s ease-in-out infinite;
-  border-radius: var(--r-xs);
-  display: inline-block;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  height: 12px;
+  max-width: 100%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--t1) 8%, transparent);
+  animation: skeleton-in 0.2s ease-out 0.12s both;
 }
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.3s infinite;
+}
+[data-theme="dark"] .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent); }
+.skeleton-body tr { cursor: default; }
+.skeleton-body tr:hover td { background: transparent; }
+.skeleton-grid { display: flex; flex-direction: column; width: 100%; }
+.skeleton-grid-row { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 8px; border-bottom: 1px solid var(--border-s); }
+.skeleton-bar-row { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 9px 0; }
+.page-skeleton { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.stat-value .skeleton { margin: 3px 0; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
 @keyframes toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* ─── Motion: state changes only, short, no overshoot ───────────────── */
@@ -824,12 +865,35 @@ textarea.inp { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1
 @keyframes pop-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes row-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes content-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bar-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 .screen-transition { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; animation: screen-in 0.14s ease-out; }
 .overlay { animation: overlay-in 0.14s ease-out; }
 .modal { animation: modal-in 0.18s var(--ease-out); }
 .drawer { animation: drawer-in 0.2s var(--ease-out); }
+
+/* Closing: the exit retraces the entry, a little faster. The element is an
+   inert copy left behind by lib/dialogExit.ts; its children's own entry
+   animations are switched off so they don't replay while it leaves. */
+@keyframes overlay-out { to { opacity: 0; } }
+@keyframes modal-out { to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes drawer-out { to { opacity: 0; transform: translateX(24px); } }
+.exiting, .exiting * { animation: none !important; pointer-events: none !important; }
+.overlay.exiting { animation: overlay-out 0.18s var(--ease-out) forwards !important; }
+.overlay.exiting .modal { animation: modal-out 0.18s var(--ease-out) forwards !important; }
+.drawer.exiting, .overlay.exiting .drawer { animation: drawer-out 0.16s var(--ease-out) forwards !important; }
+
+/* Menus grow out of the button that opened them (right-aligned triggers).
+   The global search results are typed into, so they appear instantly. */
+.menu:not(.instant), .menu-pop { transform-origin: top right; animation: menu-in 0.15s var(--ease-out); }
+
+/* Data arriving replaces its skeleton with a short crossfade, not a hard swap. */
+.page-content .stat-strip, .page-content .chart-card, .table-wrap tbody:not(.skeleton-body) { animation: content-in 0.2s ease-out; }
+
+/* Theme switch: crossfade the frame (see setIsDark in AppShell). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; animation-timing-function: ease; }
 
 /* Focus: visible on every control, 3:1 against both themes */
 :where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
@@ -914,7 +978,7 @@ h1.page-title, h2.chart-title { margin: 0; }
 .bar-num { font-size: 13px; font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; text-align: right; }
 .bar-num .muted { color: var(--t4); font-weight: 400; }
 .bar-track { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: var(--s3); overflow: hidden; }
-.bar-track > span { display: block; height: 100%; border-radius: 99px; }
+.bar-track > span { display: block; height: 100%; border-radius: 99px; transition: width 0.4s var(--ease-out); }
 .list-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--border-s); }
 .list-title { font-size: 13px; font-weight: 500; color: var(--t1); }
 .list-sub { font-size: 12.5px; color: var(--t4); }
@@ -1050,6 +1114,7 @@ h1.page-title, h2.chart-title { margin: 0; }
   font-weight: 550;
   animation: toast-in 0.3s var(--ease-out);
 }
+.toast-item.leaving { animation: toast-out 0.16s var(--ease-out) forwards; pointer-events: none; }
 .toast-timer {
   position: absolute;
   left: 0;
@@ -1061,8 +1126,8 @@ h1.page-title, h2.chart-title { margin: 0; }
   animation: toast-countdown 4.5s linear forwards;
 }
 
-.tb-btn, .sb-item, .filter-chip, .avatar-btn, .date-range { transition: all 0.14s ease; }
-.tb-btn:active, .avatar-btn:active { transform: scale(0.94); }
+.tb-btn, .sb-item, .filter-chip, .avatar-btn, .date-range { transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.16s var(--ease-out); }
+.tb-btn:active, .avatar-btn:active, .filter-chip:active { transform: scale(0.96); transition-duration: 0.12s, 0.12s, 0.12s, 0.08s; }
 
 .badge { transition: transform 0.12s ease; }
 
@@ -1261,6 +1326,8 @@ h1.page-title, h2.chart-title { margin: 0; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+  /* The sign-in overlay keeps a short crossfade instead of a hard cut to blue. */
+  .auth-flood { transition-duration: 240ms !important; }
 }
 
 /* The counts on Prospect Clients are buttons -- clicking one opens the outreach sheet
@@ -1400,3 +1467,61 @@ table.crm tbody tr.opted-out td { color: var(--t3); }
 .stat-strip > .stat-cell.stat-link:first-child { border-left: 0; }
 .stat-cell.stat-link:hover { background: var(--s2); }
 .stat-cell.stat-link:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.meter-figure { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.meter-figure .muted { font-size: 13px; color: var(--t4); }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 14px 0 0; border-top: 1px solid var(--border-s); }
+.detail-grid > div { padding: 8px 0; border-bottom: 1px solid var(--border-s); }
+.detail-grid > div:nth-child(odd) { padding-right: 12px; }
+.detail-grid dt { font-size: 12.5px; color: var(--t4); }
+.detail-grid dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; }
+/* Daily log */
+.log-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.log-context { grid-column: 1 / -1; }
+.log-context-fields { display: grid; grid-template-columns: 200px minmax(0, 280px); gap: 16px; }
+.log-notes { grid-column: span 2; }
+.log-auto { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 8px 10px; background: var(--s2); border-radius: var(--r-sm); font-size: 12.5px; color: var(--t3); }
+.log-auto b { font-weight: 600; color: var(--t1); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .log-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .log-notes { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .log-grid { grid-template-columns: 1fr; } .log-context-fields { grid-template-columns: 1fr 1fr; } }
+.report-month { margin: 0 0 12px; font-size: 16px; font-weight: 600; color: var(--t1); }
+.report-sheet { padding-top: 0; }
+
+/* Print: release the fixed app frame so content flows across pages, and drop
+   the app chrome (sidebar, top bar, page actions). */
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #root, .app-frame, .workspace, .ws-card, .screen-transition, .page-scroll, .page-content {
+    position: static !important; height: auto !important; min-height: 0 !important;
+    overflow: visible !important; display: block !important;
+    background: #fff !important; box-shadow: none !important; border: 0 !important;
+    padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important;
+  }
+  .app-spacer, .sidebar-host, .topbar, .overlay, .page-actions, .toast-host { display: none !important; }
+  .page-header { padding: 0 0 12px !important; }
+  .stat-strip { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important; }
+  .chart-card, .stat-strip, .report-block { break-inside: avoid; box-shadow: none !important; border-color: #D8DAE0 !important; }
+}
+
+/* ─── Dialogs ───────────────────────────────────────────────────────── */
+.modal-header { align-items: flex-start; }
+.modal-header h2.modal-title { margin: 0; }
+.modal-desc { font-size: 13px; color: var(--t3); margin-top: 3px; line-height: 1.45; }
+.form-label .req { color: var(--t4); margin-left: 3px; font-weight: 400; }
+.lookup-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); background: var(--s2); border: 1px solid var(--border-s); }
+.lookup-card > div:first-child { display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+.lookup-status { font-size: 12.5px; line-height: 1.4; }
+.autofill-tag { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--t3); pointer-events: none; }
+.summary-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--s2); border: 1px solid var(--border-s); }
+.summary-box .stat-label { margin-bottom: 2px; }
+.summary-num { font-size: 16px; font-weight: 600; color: var(--t1); font-variant-numeric: tabular-nums; }
+.record-grid { border-top: 0; margin: 0; }
+.record-grid > div.wide { grid-column: 1 / -1; padding-right: 0; }
+.record-grid dd { font-size: 13.5px; overflow-wrap: anywhere; }
+.dropzone { border: 1.5px dashed var(--border); border-radius: var(--r-md); padding: 28px; text-align: center; cursor: pointer; background: var(--s2); transition: border-color .15s, background-color .15s; }
+.dropzone:hover, .dropzone:focus-visible { border-color: var(--t4); outline: none; }
+.dropzone.dragging { border-color: var(--brand); background: var(--brand-bg); }
+.dropzone-title { font-weight: 500; color: var(--t1); }
+.import-result { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.import-note { padding: 10px 12px; border-radius: var(--r-md); background: var(--s2); color: var(--t3); font-size: 13px; line-height: 1.5; }
+.import-note.bad { background: var(--red-bg); color: var(--red-text); }
+.import-message { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-md); background: var(--s2); border: 1px solid var(--border-s); color: var(--t1); font-size: 13px; }

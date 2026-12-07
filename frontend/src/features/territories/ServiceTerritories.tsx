@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import type { Territory } from '../../app/types'
+import { DashPageSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
 
 const ServiceTerritories = () => {
   const [rows, setRows] = useState<Territory[]>([])
@@ -40,7 +41,7 @@ const ServiceTerritories = () => {
     }
   }
 
-  if (loading) return <div className="loading-row"><span className="spinner" />Loading territories…</div>
+  if (loading) return <DashPageSkeleton><div className="catalog-grid" style={{ padding: 0 }}><ListSkeleton rows={4} /><ListSkeleton rows={4} /></div></DashPageSkeleton>
 
   const regions = [...new Set(rows.map(r => r.region))]
 

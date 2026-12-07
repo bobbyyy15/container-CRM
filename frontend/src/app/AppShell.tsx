@@ -1,8 +1,10 @@
 import { useState, useCallback, useEffect, Suspense, lazy } from 'react'
+import { flushSync } from 'react-dom'
 import { api } from '../lib/api'
 import { ToastHost, ConfirmHost } from '../lib/notify'
 import Sidebar from '../components/layout/Sidebar'
 import TopBar from '../components/layout/TopBar'
+import { PageSkeleton } from '../components/ui/SkeletonLoader'
 import type { Screen, NavIntent } from './types'
 import { pathFor, screenFromPath, titleFor } from './route'
 import Dashboard from '../features/dashboard/Dashboard'
@@ -69,11 +71,18 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
     const stored = localStorage.getItem('theme')
     return stored ? stored === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   })
-  const setIsDark = (update: (d: boolean) => boolean) => setIsDarkState(d => {
-    const next = update(d)
-    localStorage.setItem('theme', next ? 'dark' : 'light')
-    return next
-  })
+  const setIsDark = (update: (d: boolean) => boolean) => {
+    const apply = () => flushSync(() => setIsDarkState(d => {
+      const next = update(d)
+      localStorage.setItem('theme', next ? 'dark' : 'light')
+      return next
+    }))
+    // Crossfade the whole frame instead of an abrupt brightness jump.
+    // The view-transition styles in index.css skip it under reduced motion.
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+    if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(apply)
+    else apply()
+  }
   // Phone: the sidebar is an off-canvas drawer opened from the top bar.
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
@@ -188,11 +197,11 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
         />
       </div>
 
-      <div className="workspace" style={{ flex: 1, minWidth: 0, zIndex: 1 }}>
+      <div className="workspace" style={{ flex: 1, minWidth: 0 }}>
         <div className="ws-card">
           <TopBar isDark={isDark} onToggleDark={() => setIsDark(d => !d)} session={session} onNav={handleNav} role={currentProfile?.role} screen={screen} onMenu={() => setMobileNavOpen(true)} />
           <div key={screen} className="screen-transition">
-            <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
+            <Suspense fallback={<PageSkeleton />}>
               {renderScreen()}
             </Suspense>
           </div>

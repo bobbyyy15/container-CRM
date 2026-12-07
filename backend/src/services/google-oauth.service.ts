@@ -15,6 +15,9 @@ export const hashOAuthState = (state: string) =>
 
 export const createOAuthState = () => crypto.randomBytes(32).toString('base64url');
 
+/** The browser sent a token Google won't accept: a client-side problem, not a server fault. */
+export class GoogleTokenRejectedError extends Error {}
+
 export class GoogleOAuthService {
   static async getStatus(userId: string) {
     if (!isGoogleOAuthConfigured()) {
@@ -150,10 +153,12 @@ export class GoogleOAuthService {
       const userInfo = await oauth2.userinfo.get();
       googleEmail = userInfo.data.email;
     } catch (error: any) {
-      throw new Error(`Google rejected that refresh token: ${error.message}`);
+      // Google's own reason (e.g. invalid_grant, unauthorized_client) is in the response body.
+      const reason = error?.response?.data?.error_description || error?.response?.data?.error || error.message;
+      throw new GoogleTokenRejectedError(`Google rejected that refresh token: ${reason}`);
     }
 
-    if (!googleEmail) throw new Error('Google did not return an email address for that token.');
+    if (!googleEmail) throw new GoogleTokenRejectedError('Google did not return an email address for that token.');
 
     const { error } = await supabaseAdmin
       .from('google_oauth_credentials')

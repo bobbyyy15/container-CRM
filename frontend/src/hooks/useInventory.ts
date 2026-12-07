@@ -9,6 +9,10 @@ export const useInventory = (filters: Record<string, string> = {}, revision = 0)
   const liveRevision = useRealtimeRevision(['inventory', 'contracts'])
   const [data, setData] = useState<any[]>(() => getFromCache<any[]>(cacheKey) ?? [])
   const [loading, setLoading] = useState<boolean>(() => !getFromCache(cacheKey))
+  // Which filters the rows on screen belong to. While a different filter loads,
+  // `stale` is true so the screen can show skeleton rows instead of old ones.
+  const filterKey = JSON.stringify({ ...filters, search: undefined })
+  const [dataFilterKey, setDataFilterKey] = useState<string | null>(() => getFromCache(cacheKey) ? filterKey : null)
   const isFirstMount = useRef(true)
   const prevRevision = useRef(revision)
   const prevLiveRevision = useRef(liveRevision)
@@ -31,19 +35,21 @@ export const useInventory = (filters: Record<string, string> = {}, revision = 0)
     )
       .then(fresh => {
         if (!cancelled) {
+          setDataFilterKey(filterKey)
           setData(fresh)
           setLoading(false)
         }
       })
       .catch(err => {
         console.error("Failed to fetch inventory", err)
-        if (!cancelled) setLoading(false)
+        if (!cancelled) { setLoading(false); setDataFilterKey(filterKey) }
       })
     return () => { cancelled = true }
   }, [JSON.stringify(filters), revision, liveRevision])
 
   // Memoised so a screen gets a new array when the rows change, not on every render.
-  return useMemo(() => Object.assign([...data], { data, loading }), [data, loading])
+  const stale = loading && dataFilterKey !== null && dataFilterKey !== filterKey
+  return useMemo(() => Object.assign([...data], { data, loading, stale }), [data, loading, stale])
 }
 
 export const useInventorySummary = (revision = 0) => {

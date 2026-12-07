@@ -9,6 +9,7 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import type { ProfitChartPoint } from '../../app/types'
+import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
 const ProfitAnalytics = () => {
   const analytics = useAnalytics('all');
@@ -30,6 +31,12 @@ const ProfitAnalytics = () => {
       </div>
     </div>
     <div className="page-content dash" style={{ paddingTop: 0 }}>
+        {!analytics ? (
+          <>
+            <StatStripSkeleton count={4} sub={false} />
+            <ChartSkeleton chart height={240} />
+          </>
+        ) : <>
       <div className="stat-strip" aria-label="All-time totals">
         {[
           { label: 'Gross profit', val: money(grossProfit) },
@@ -64,6 +71,7 @@ const ProfitAnalytics = () => {
           </AreaChart>
         </ResponsiveContainer>
       </section>
+        </>}
     </div>
   </div>
   );

@@ -25,6 +25,7 @@ import { formatDateOnly } from '../../hooks/mappers'
 const COLUMN_COUNT = 19
 
 const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+import SegmentPill from '../../components/ui/SegmentPill'
 
 const SalesTracker = () => {
   const [revision, setRevision] = useState(0)
@@ -232,6 +233,7 @@ const SalesTracker = () => {
           <option value="Unpaid">Unpaid</option>
         </select>
         <div className="segmented" role="group" aria-label="Date range">
+          <SegmentPill />
           {['This Month', 'Last Month', 'All Time'].map(r => (
             <button key={r} type="button" className={dateRange === r ? 'on' : ''} aria-pressed={dateRange === r} onClick={() => setDateRange(r)}>
               {r === 'This Month' ? 'This month' : r === 'Last Month' ? 'Last month' : 'All time'}
@@ -264,7 +266,7 @@ const SalesTracker = () => {
           {SALES.loading && filteredSales.length === 0 ? (
             <TableSkeleton rows={8} cols={COLUMN_COUNT} asTable={true} />
           ) : (
-            <tbody>
+            <tbody key={`${dateRange}|${picFilter}|${categoryFilter}`}>
               {filteredSales.length === 0 && (
                 <EmptyTableState
                   colSpan={COLUMN_COUNT}

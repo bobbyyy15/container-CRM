@@ -17,7 +17,7 @@ const NIcon = ({ path, size = 14 }: { path: string; size?: number }) => (
   </svg>
 )
 
-type ToastItem = { id: number; message: string; type: 'success' | 'error' | 'info' }
+type ToastItem = { id: number; message: string; type: 'success' | 'error' | 'info'; leaving?: boolean }
 let toastListener: ((t: ToastItem) => void) | null = null
 let toastSeq = 0
 
@@ -27,10 +27,15 @@ export const toast = (message: string, type: ToastItem['type'] = 'info') => {
 
 export const ToastHost = () => {
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  // Leave the way it came in: mark it, let the exit animation run, then drop it.
+  const dismiss = (id: number) => {
+    setToasts(prev => prev.map(x => x.id === id ? { ...x, leaving: true } : x))
+    setTimeout(() => setToasts(prev => prev.filter(x => x.id !== id)), 160)
+  }
   useEffect(() => {
     toastListener = (t) => {
       setToasts(prev => [...prev, t])
-      setTimeout(() => setToasts(prev => prev.filter(x => x.id !== t.id)), 4500)
+      setTimeout(() => dismiss(t.id), 4500)
     }
     return () => { toastListener = null }
   }, [])
@@ -45,10 +50,10 @@ export const ToastHost = () => {
       {toasts.map(t => {
         const s = STYLE[t.type]
         return (
-          <div key={t.id} className="toast-item" style={{ background: s.bg, color: s.color }}>
+          <div key={t.id} className={`toast-item${t.leaving ? ' leaving' : ''}`} style={{ background: s.bg, color: s.color }}>
             <NIcon path={s.icon} size={15} />
             <span style={{ flex: 1, lineHeight: 1.4 }}>{t.message}</span>
-            <button aria-label="Dismiss notification" onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))} style={{ background: 'none', border: 'none', color: 'inherit', opacity: 0.7, cursor: 'pointer', padding: 0, lineHeight: 1 }}>
+            <button aria-label="Dismiss notification" onClick={() => dismiss(t.id)} style={{ background: 'none', border: 'none', color: 'inherit', opacity: 0.7, cursor: 'pointer', padding: 0, lineHeight: 1 }}>
               <NIcon path={ICONS.x} size={13} />
             </button>
             <span className="toast-timer" />
@@ -104,14 +109,14 @@ export const ConfirmHost = () => {
     setRequest(null)
   }
   return (
-    <div className="overlay" onClick={() => settle(false)}>
+    <div className="overlay" role="alertdialog" aria-modal="true" aria-label={request.title} onClick={() => settle(false)}>
       <div className="modal" style={{ width: 440 }} onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <div className="modal-title">{request.title}</div>
-          <button className="btn btn-ghost btn-sm" aria-label="Cancel" onClick={() => settle(false)}><NIcon path={ICONS.x} size={16} /></button>
+          <h2 className="modal-title">{request.title}</h2>
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Cancel" onClick={() => settle(false)}><NIcon path={ICONS.x} size={14} /></button>
         </div>
         <div className="modal-body">
-          <p style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.5, margin: request.needsReason ? '0 0 12px' : 0 }}>{request.message}</p>
+          <p style={{ fontSize: 14, color: 'var(--t2)', lineHeight: 1.5, margin: request.needsReason ? '0 0 12px' : 0 }}>{request.message}</p>
           {request.needsReason && (
             <textarea
               className="inp" rows={3} autoFocus
@@ -122,7 +127,7 @@ export const ConfirmHost = () => {
             />
           )}
           {request.checkboxLabel && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, cursor: 'pointer', fontSize: 12.5, color: 'var(--t1)', fontWeight: 600, background: 'var(--s2)', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-s)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, cursor: 'pointer', fontSize: 13, color: 'var(--t1)', fontWeight: 500, background: 'var(--s2)', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-s)' }}>
               <input
                 type="checkbox"
                 checked={checked}

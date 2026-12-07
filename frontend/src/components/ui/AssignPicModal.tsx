@@ -8,16 +8,16 @@ const AssignPicModal = ({ count, onClose, onAssign }: { count: number; onClose: 
   const [picId, setPicId] = useState('')
   const [submitting, setSubmitting] = useState(false)
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Assign PIC" onClick={onClose}>
       <div className="modal" style={{ width: 400 }} onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <div className="modal-title">Assign PIC</div>
-          <Btn variant="ghost" sm onClick={onClose} ariaLabel="Close"><Ic n={I.x} size={16} /></Btn>
+          <h2 className="modal-title">Assign PIC</h2>
+          <Btn variant="ghost" sm className="btn-icon" onClick={onClose} ariaLabel="Close"><Ic n={I.x} size={14} /></Btn>
         </div>
         <div className="modal-body">
-          <p style={{ fontSize: 12.5, color: 'var(--t3)', marginBottom: 12 }}>Reassign {count} selected record{count === 1 ? '' : 's'} to:</p>
-          <select className="inp" value={picId} onChange={e => setPicId(e.target.value)}>
-            <option value="">-- Select a PIC --</option>
+          <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>Reassign {count} selected record{count === 1 ? '' : 's'} to:</p>
+          <select className="inp" aria-label="PIC" value={picId} onChange={e => setPicId(e.target.value)}>
+            <option value="">Select a PIC…</option>
             {pics.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
