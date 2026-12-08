@@ -103,7 +103,11 @@ const SystemSettings = ({ onNav }: { onNav?: (s: Screen) => void }) => {
         </div>
         {[
           { name: 'Excel and CSV import', status: 'Available', tone: 'ok', desc: 'Upload a file or paste rows on Prospects and Stock.', icon: I.upload },
-          { name: 'Google Sheets sync', status: 'Planned', tone: 'off', desc: 'Two-way sync is not built yet.', icon: I.sync },
+          // One-way export (backend export.service.ts), offered in every Export menu.
+          // It writes with the Google account above, so its status follows that connection.
+          googleStatus?.connected
+            ? { name: 'Google Sheets export', status: 'Available', tone: 'ok', desc: 'Choose Google Sheet in any Export menu to copy that list or report into a new sheet. Edits made in the sheet do not come back to the CRM.', icon: I.sync }
+            : { name: 'Google Sheets export', status: 'Needs Google', tone: 'off', desc: 'Connect a Google account above to export lists and reports to Google Sheets.', icon: I.sync },
           { name: 'RingCentral', status: 'Planned', tone: 'off', desc: 'Calling and SMS from the CRM are not built yet. Use the copy buttons on Outreach.', icon: I.phone },
         ].map(row => (
           <div key={row.name} className="settings-row">
