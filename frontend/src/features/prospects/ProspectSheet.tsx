@@ -1,4 +1,5 @@
 import React, { useState, lazy } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -201,8 +202,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         ].map(s => (
           <div key={s.label} className="stat-cell">
             <div className="stat-label">{s.label}</div>
-            <div className="stat-value">{isStale ? <Skeleton width={56} height={20} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : s.val.toLocaleString()}</div>
-            <div className="stat-sub">{isStale ? <Skeleton width={110} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : s.sub}</div>
+            <div className="stat-value"><RollingNumber value={s.val.toLocaleString()} /></div>
+            <div className="stat-sub">{s.sub}</div>
           </div>
         ))}
       </div>

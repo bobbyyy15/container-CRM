@@ -5,6 +5,7 @@ import { toast } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, Trend, Prog, RankBadge } from '../../components/ui/primitives'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { Skeleton, StatStripSkeleton, ChartSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
 import { useAnalyticsState, type DashboardRange } from '../../hooks/useAnalytics'
 import { useContracts } from '../../hooks/useContracts'
@@ -174,11 +175,11 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
         <div className="stat-strip" aria-label={`${scopeWord} results, ${dateRange.toLowerCase()}`}>
           <div>
             <div className="stat-label">Gross profit</div>
-            <div className="stat-value">{sk(<>{usd(m.total_gross_profit)} {changeTrend(changes?.total_gross_profit)}</>, 96, 20)}</div>
+            <div className="stat-value"><><RollingNumber value={usd(m.total_gross_profit)} /> {changeTrend(changes?.total_gross_profit)}</></div>
             <div className="stat-sub">
-              {sk(range !== 'month'
+              {range !== 'month'
                 ? compareLabel
-                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set', 130, 10)}
+                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set'}
             </div>
             {range === 'month' && monthlyProfitTarget > 0 && (
               <div className="prog sm" style={{ marginTop: 8 }} role="progressbar" aria-label="Progress to monthly target" aria-valuenow={profitTargetPct} aria-valuemin={0} aria-valuemax={100}>
@@ -188,23 +189,23 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           </div>
           <div>
             <div className="stat-label">Revenue</div>
-            <div className="stat-value">{sk(<>{usd(m.total_revenue)} {changeTrend(changes?.total_revenue)}</>, 110, 20)}</div>
-            <div className="stat-sub">{sk(changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel, 150, 10)}</div>
+            <div className="stat-value"><><RollingNumber value={usd(m.total_revenue)} /> {changeTrend(changes?.total_revenue)}</></div>
+            <div className="stat-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
           </div>
           <div>
             <div className="stat-label">Units sold</div>
-            <div className="stat-value">{sk(<>{(m.total_units || 0).toLocaleString()} {changeTrend(changes?.total_units)}</>, 56, 20)}</div>
+            <div className="stat-value"><><RollingNumber value={(m.total_units || 0).toLocaleString()} /> {changeTrend(changes?.total_units)}</></div>
             <div className="stat-sub">containers {dateRange.toLowerCase()}</div>
           </div>
           <div>
             <div className="stat-label">Active clients</div>
-            <div className="stat-value">{sk(<>{(m.active_clients || 0).toLocaleString()} {changeTrend(changes?.active_clients)}</>, 48, 20)}</div>
+            <div className="stat-value"><><RollingNumber value={(m.active_clients || 0).toLocaleString()} /> {changeTrend(changes?.active_clients)}</></div>
             <div className="stat-sub">companies that bought {dateRange.toLowerCase()}</div>
           </div>
           <div>
             <div className="stat-label">Profit margin</div>
-            <div className="stat-value">{sk(<>{m.profit_margin?.toFixed(1) || 0}% {changeTrend(changes?.profit_margin, { points: true })}</>, 64, 20)}</div>
-            <div className="stat-sub">{sk(range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`, 150, 10)}</div>
+            <div className="stat-value"><><RollingNumber value={`${m.profit_margin?.toFixed(1) || 0}%`} /> {changeTrend(changes?.profit_margin, { points: true })}</></div>
+            <div className="stat-sub">{range === 'all' ? 'all recorded sales' : changes?.profit_margin == null ? 'needs sales in both periods to compare' : `points ${compareLabel}`}</div>
           </div>
         </div>
 
@@ -268,13 +269,13 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             {pipeline.map((s, i) => (
               <button key={s.label} type="button" className="pipe-stage" onClick={() => onNav(s.screen)}>
                 <span className="stat-label">{s.label}</span>
-                <span className="stat-value">{sk(s.count.toLocaleString(), 56, 20)}</span>
+                <span className="stat-value"><RollingNumber value={s.count.toLocaleString()} /></span>
                 <span className="stat-sub">{s.note}</span>
                 {i > 0 && (
                   <span className="pipe-rate">
-                    {sk(s.rate === null || s.rate === undefined
+                    {s.rate === null || s.rate === undefined
                       ? `No new ${s.from} ${dateRange.toLowerCase()}`
-                      : `${Math.round(s.rate)}% of new ${s.from} moved on`, 150, 11)}
+                      : `${Math.round(s.rate)}% of new ${s.from} moved on`}
                   </span>
                 )}
               </button>

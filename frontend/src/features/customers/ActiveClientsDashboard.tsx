@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
@@ -11,7 +12,7 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { NewInquiryDialog, NewManualSaleDialog, type WarmLeadOption } from '../pipeline/PipelineDialogs'
 import { useCustomers } from '../../hooks/useCustomers'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
-import { Skeleton, TableSkeleton, StatStripSkeleton } from '../../components/ui/SkeletonLoader'
+import { TableSkeleton, StatStripSkeleton } from '../../components/ui/SkeletonLoader'
 
 const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Screen) => void }) => {
   const [tab, setTab] = useState('All')
@@ -121,8 +122,8 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         ].map((k, i) => (
           <div key={i} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value">{customers.stale ? <Skeleton width={72} height={20} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : k.val}</div>
-            {k.sub && <div className="stat-sub">{customers.stale ? <Skeleton width={64} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : k.sub}</div>}
+            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
       </div>
