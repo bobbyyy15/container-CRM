@@ -1,4 +1,4 @@
-import React, { useState, lazy } from 'react'
+import React, { useState, useEffect, useMemo, lazy } from 'react'
 import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askReason } from '../../lib/notify'
@@ -13,8 +13,8 @@ import { Skeleton, TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import { confirmDelete } from '../../lib/deleteRecord'
 import { NewWarmLeadDialog, NewProspectDialog, NewInquiryDialog, usePics, type WarmLeadOption } from '../pipeline/PipelineDialogs'
-import { useProspects } from '../../hooks/useProspects'
-import { useWarmLeads } from '../../hooks/useWarmLeads'
+import { usePipelineList } from '../../hooks/usePipelineList'
+import { formatCountryAbbr } from '../../lib/places'
 import { readDensity, writeDensity } from '../../lib/exporters'
 import type { DensityOption } from '../../app/types'
 import SegmentPill from '../../components/ui/SegmentPill'
@@ -58,14 +58,38 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   })
   const pics = usePics()
 
-  const scopeParam = isAdmin ? picScope : undefined
-  const _prospectsData = useProspects(revision, mode === 'prospect' ? status : 'active', mode === 'prospect', scopeParam)
-  const _warmData = useWarmLeads(revision, mode === 'warm', scopeParam)
-  const prospectsData = mode === 'warm' ? _warmData : _prospectsData
-  const isLoading = mode === 'warm' ? _warmData.loading : _prospectsData.loading
-  // A different status or PIC scope is loading: the rows on screen belong to the old one.
-  const isStale = !!(mode === 'warm' ? _warmData.stale : _prospectsData.stale)
-  const listMeta = mode === 'warm' ? _warmData.meta : _prospectsData.meta
+  // Search runs on the server, so wait for a pause in typing before asking.
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 250)
+    return () => clearTimeout(t)
+  }, [search])
+
+  // Country options come back as stored ("US", "USA", "United States"); the dropdown
+  // shows one abbreviation per country and filters on all of its spellings.
+  const [countryGroups, setCountryGroups] = useState<Map<string, string[]>>(new Map())
+
+  // Every record is reachable: search, filters and counts run on the server across
+  // the whole list, and the grid loads further pages as it scrolls.
+  const list = usePipelineList({
+    endpoint: mode === 'warm' ? 'warm-leads' : 'prospects',
+    status: mode === 'prospect' ? status : 'active',
+    // Ignored by the server for non-admins, who always get their own records.
+    pic: isAdmin ? picScope : 'all',
+    filters: {
+      search: debouncedSearch,
+      country: country ? (countryGroups.get(country) ?? [country]).join('|') : '',
+      industry,
+      category,
+      missingContact: mode === 'prospect' && missingContactOnly,
+    },
+    revision,
+  })
+  const prospectsData = list.rows
+  const isLoading = list.loading
+  // A different filter is loading: the rows on screen belong to the old one.
+  const isStale = list.stale
+  const listMeta = list.meta
 
   const { localOverrides, editingCell, setEditingCell, getVal, commitCellEdit } =
     useCellEdits({ mode, rows: prospectsData, onReload: () => setRevision(v => v + 1) })
@@ -124,24 +148,29 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     ? 'Companies identified for outreach who have not yet replied or requested pricing.'
     : 'Prospects who replied, showed interest, or requested a quotation.'
 
-  const countries = [...new Set(prospectsData.map(r => r.country).filter(Boolean))].sort() as string[]
-  const industries = [...new Set(prospectsData.map(r => r.industry).filter(Boolean))].sort() as string[]
-  const filtered = prospectsData.filter(r => {
-    const term = search.trim().toLowerCase()
-    const matchesSearch = !term || [r.company, r.city, r.contact, r.emailAddr, r.phone]
-      .some(value => String(value || '').toLowerCase().includes(term))
-    return matchesSearch
-      && (!category || r.cat === category)
-      && (!country || r.country === country)
-      && (!industry || r.industry === industry)
-      && (!missingContactOnly || r.contactMissing)
-  })
+  const facetCountries = listMeta?.facets?.countries
+  const nextGroups = useMemo(() => {
+    const groups = new Map<string, string[]>()
+    for (const raw of facetCountries ?? []) {
+      const abbr = formatCountryAbbr(raw) || raw
+      groups.set(abbr, [...(groups.get(abbr) ?? []), raw])
+    }
+    return groups
+  }, [facetCountries])
+  // Keep the last known options while a filtered page loads (its facets are the same).
+  useEffect(() => { if (facetCountries) setCountryGroups(nextGroups) }, [nextGroups, facetCountries])
+  const countries = [...countryGroups.keys()].sort()
+  const industries = listMeta?.facets?.industries ?? []
+  // The server already applied search and filters; these are the rows loaded so far.
+  const filtered = prospectsData
+  const matchingTotal = listMeta?.total ?? filtered.length
 
-  const proceed = filtered.filter(r => r.cat === 'Proceed').length
-  const callElig = filtered.filter(r => r.cat === 'Proceed' && (r.sms === 'Call/Text' || r.sms === 'Calls Only')).length
-  const textElig = filtered.filter(r => r.cat === 'Proceed' && (r.sms === 'Call/Text' || r.sms === 'Text Only')).length
-  const emailElig = filtered.filter(r => r.cat === 'Proceed' && r.emailAddr).length
-  const missingContact = prospectsData.filter(r => r.contactMissing).length
+  const stats = listMeta?.stats
+  const proceed = stats?.proceed ?? 0
+  const callElig = stats?.call ?? 0
+  const textElig = stats?.text ?? 0
+  const emailElig = stats?.email ?? 0
+  const missingContact = stats?.missing_contact ?? 0
 
   const COLS = buildColumns(mode)
 
@@ -149,7 +178,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   // Checkbox + row-number column. It grows with the largest row number so 3-,
   // 4- and 5-digit numbers never run under the Company column:
   // 14px inset + 16px checkbox + 8px gap + ~7px per mono digit + 10px clearance.
-  const rowNumW = Math.max(52, 48 + String(Math.max(1, filtered.length)).length * 7)
+  const rowNumW = Math.max(52, 48 + String(Math.max(1, matchingTotal)).length * 7)
   // Left offsets for the frozen Company/Contact columns (after the checkbox column).
   const frozenLeft = (ci: number): number | undefined => {
     if (ci === 0 && visibleCols[0]?.field === 'company') return rowNumW
@@ -195,7 +224,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       {/* Stats: counts cover the rows in view (search and filters applied). */}
       <div className="stat-strip in-page" aria-label="Counts for the rows in view">
         {[
-          { label: 'Records in view', val: filtered.length, sub: `${proceed.toLocaleString()} marked Proceed` },
+          { label: 'Records in view', val: matchingTotal, sub: `${proceed.toLocaleString()} marked Proceed` },
           { label: 'Call eligible', val: callElig, sub: 'have a phone number' },
           { label: 'Text eligible', val: textElig, sub: 'can receive texts' },
           { label: 'Email eligible', val: emailElig, sub: 'have an email address' },
@@ -259,15 +288,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         </div>
       </div>
 
-      {/* The API returns at most the newest ~1,000 records per request, and search and
-          filters run on what was returned. Say so when the list was cut off, instead of
-          letting a partial list pass for the whole thing. */}
-      {listMeta?.truncated && (
-        <div role="status" className="notice">
-          Showing the newest {prospectsData.length.toLocaleString()} of {(listMeta.scope_total ?? prospectsData.length).toLocaleString()} {label}. Search and filters only cover these rows{isAdmin && picScope === 'all' ? ' — pick a PIC to narrow the list' : ''}.
-        </div>
-      )}
-
       {/* Tabs -- each one shows a real subset of columns, see VIEW_FIELDS above */}
       <div className="tabs">
         {Object.keys(VIEW_FIELDS).map(t => (
@@ -276,7 +296,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       </div>
 
       {/* Spreadsheet table */}
-      <div className="table-wrap">
+      <div
+        className="table-wrap"
+        onScroll={e => {
+          // Fetch the next page while there is still a screenful of rows left.
+          const el = e.currentTarget
+          if (list.hasMore && el.scrollTop + el.clientHeight > el.scrollHeight - 800) list.loadMore()
+        }}
+      >
         {contextMenu && (
           <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setContextMenu(null); }} />
@@ -385,7 +412,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                 style={{ display: 'flex' }}
               >
                 {/* Checkbox + row num */}
-                <div className="grid-rownum" style={{ width: rowNumW, minWidth: rowNumW, position: 'sticky', left: 0, zIndex: 1 }}>
+                <div className="grid-rownum" style={{ width: rowNumW, minWidth: rowNumW, position: 'sticky', left: 0, zIndex: 4 }}>
                   <input
                     type="checkbox"
                     className="cb"
@@ -528,13 +555,21 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
               </div>
             )
           })}
+          {!isStale && list.loadingMore && (
+            <div className="grid-more" role="status">Loading more…</div>
+          )}
         </div>
       </div>
 
       {/* Footer */}
       <div className="grid-foot">
         <span>
-          Showing {isStale ? <Skeleton width={28} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : filtered.length.toLocaleString()} of {(listMeta?.scope_total ?? prospectsData.length).toLocaleString()} active records
+          {isStale
+            ? <Skeleton width={120} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} />
+            : matchingTotal === (listMeta?.scope_total ?? matchingTotal)
+              ? `${matchingTotal.toLocaleString()} records`
+              : `${matchingTotal.toLocaleString()} of ${(listMeta?.scope_total ?? 0).toLocaleString()} records match`}
+          {!isStale && filtered.length < matchingTotal && ` · ${filtered.length.toLocaleString()} loaded, scroll for more`}
           {bounds && (
             <span style={{ marginLeft: 10, color: 'var(--t1)', fontWeight: 500 }}>
               · {bounds.r2 - bounds.r1 + 1} × {bounds.c2 - bounds.c1 + 1} selected — Ctrl+C to copy

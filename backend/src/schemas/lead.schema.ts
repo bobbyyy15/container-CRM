@@ -18,7 +18,8 @@ export const CreateInquirySchema = z.object({
   remarks: z.string().trim().max(2000).optional(),
   followUpDate: z.string().date().optional(),
   stateProvince: z.string().trim().max(100).optional(),
-  country: z.string().trim().max(100).optional(),
+  // One country, or several spellings of it separated by '|' (US|USA|United States).
+  country: z.string().trim().max(300).optional(),
 });
 
 export const CreateManualWarmLeadSchema = z.object({
@@ -27,7 +28,8 @@ export const CreateManualWarmLeadSchema = z.object({
   phone: z.string().trim().max(50).optional(),
   email: z.string().trim().max(200).refine(val => !val || val.includes('@'), { message: 'Email must contain an "@"' }).optional(),
   stateProvince: z.string().trim().max(100).optional(),
-  country: z.string().trim().max(100).optional(),
+  // One country, or several spellings of it separated by '|' (US|USA|United States).
+  country: z.string().trim().max(300).optional(),
   picId: z.string().uuid().optional(),
   notes: z.string().trim().max(2000).optional(),
   previousInquiryIndicator: z.boolean().optional(),
@@ -48,7 +50,8 @@ export const CreateManualInquirySchema = z.object({
   phone: z.string().trim().max(50).optional(),
   email: z.string().trim().max(200).refine(val => !val || val.includes('@'), { message: 'Email must contain an "@"' }).optional(),
   stateProvince: z.string().trim().max(100).optional(),
-  country: z.string().trim().max(100).optional(),
+  // One country, or several spellings of it separated by '|' (US|USA|United States).
+  country: z.string().trim().max(300).optional(),
   picId: z.string().uuid().optional(),
   containerSizeId: z.string().uuid(),
   containerConditionId: z.string().uuid(),
@@ -76,7 +79,8 @@ export const CreateManualProspectSchema = z.object({
   // this arrives as plain text and is not required.
   industry: z.string().trim().max(100).optional(),
   serviceLocation: z.string().trim().max(200).optional(),
-  country: z.string().trim().max(100).optional(),
+  // One country, or several spellings of it separated by '|' (US|USA|United States).
+  country: z.string().trim().max(300).optional(),
   stateProvince: z.string().trim().max(100).optional(),
   city: z.string().trim().max(100).optional(),
   dateAdded: z.string().date().optional(),
@@ -84,7 +88,8 @@ export const CreateManualProspectSchema = z.object({
 
 export const LeadListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  country: z.string().trim().max(100).optional(),
+  // One country, or several spellings of it separated by '|' (US|USA|United States).
+  country: z.string().trim().max(300).optional(),
   state: z.string().trim().max(100).optional(),
   city: z.string().trim().max(100).optional(),
   industry: z.string().trim().max(100).optional(),
@@ -92,6 +97,11 @@ export const LeadListQuerySchema = z.object({
   // Admin-only: 'all' for every PIC, or one PIC's id. Ignored for other roles,
   // who always see their own PIC's records.
   pic_id: z.union([z.literal('all'), z.string().uuid()]).optional(),
+  // Lists only: grid filters applied on the server so they cover every record.
+  category: z.string().trim().max(50).optional(),
+  missing_contact: z.enum(['true', 'false']).optional().transform(v => v === 'true'),
+  // Rebuild the list instead of reusing the minute-old index (first load, refresh).
+  fresh: z.enum(['1', '0']).optional().transform(v => v === '1'),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });

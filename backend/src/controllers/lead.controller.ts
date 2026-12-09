@@ -34,6 +34,11 @@ const requirePicId = (req: Request, res: Response): string | null => {
   return picId;
 };
 
+// Eligible lead-list index per table/scope/status (see listActiveLeads). The first
+// page of a list (and any refresh) rebuilds it; "load more" pages and filter changes
+// reuse it for a minute. Removals clear it.
+const indexCache = new Map<string, { rows: any[]; timestamp: number }>();
+
 let cachedRemoved: {
   companies: Set<string>;
   contacts: Set<string>;
@@ -44,6 +49,8 @@ let cachedRemoved: {
 
 export const invalidateRemovedCache = () => {
   cachedRemoved = null;
+  // Removals change which rows a list may show.
+  indexCache.clear();
 };
 
 const getCachedRemovedEntries = async () => {
@@ -66,57 +73,76 @@ const getCachedRemovedEntries = async () => {
   return cachedRemoved;
 };
 
-const listActiveLeads = async (
-  table: 'prospect_clients' | 'warm_leads' | 'inquiries',
-  req: Request,
-) => {
-  const query = LeadListQuerySchema.parse(req.query);
-  const isAdmin = req.auth?.profile.role === 'admin';
-  // Admins can ask for every PIC ('all') or a specific one; everyone else -- and an
-  // admin who asks for nothing -- gets their own PIC's records, as before. Other
-  // screens (outreach, quotations) rely on that default, so it must not change.
-  const scopePic: string | null = isAdmin && query.pic_id
-    ? (query.pic_id === 'all' ? null : query.pic_id)
-    : (req.auth?.profile.pic_id ?? null);
-  if (!scopePic && !(isAdmin && query.pic_id === 'all')) {
-    return { data: [], meta: { total: 0, limit: query.limit, offset: query.offset, scope_total: 0, truncated: false } };
+// ─── Lead lists ──────────────────────────────────────────────────────────────
+// A list covers every record at its scope (17k+ prospects), not just the newest
+// few hundred. The eligibility rules below (already downstream, suppressed) and the
+// search match across several joined tables, so they run here rather than in SQL:
+// a slim "index" of every row is read in 1,000-row pages, filtered, counted, and
+// only the page being shown is then read in full.
+
+type ListTable = 'prospect_clients' | 'warm_leads' | 'inquiries';
+
+const INDEX_JOINS = 'companies(name, address_country, address_state, address_city, industry), '
+  + 'contacts(first_name, last_name, email_active, email_2, phone_direct, phone_2)';
+// Prospects are the big table, so only the columns the filters and counts use are
+// read (source_data is reduced to the one key that matters). The small tables read all.
+const indexSelect = (table: ListTable) => table === 'prospect_clients'
+  ? `id, created_at, company_id, contact_id, category, source_data:source_data->sms_deliverability, ${INDEX_JOINS}`
+  : `*, ${INDEX_JOINS}`;
+const PAGE = 1000;
+const INDEX_TTL_MS = 60_000;
+const CONCURRENCY = 20;
+
+
+// Same derivations as the client's mapPipelineRow, so server filters and counts
+// agree with what the grid shows.
+const categoryOf = (row: any) => row.category || (row.status === 'active' ? 'Proceed' : row.status) || 'Proceed';
+// The prospect index holds just source_data->sms_deliverability (a string), the others the whole object.
+const smsOf = (row: any) => (typeof row.source_data === 'string' ? row.source_data : row.source_data?.sms_deliverability) || 'Call/Text';
+
+const readAll = async (build: () => any, count: number) => {
+  const pages = Math.max(1, Math.ceil(count / PAGE));
+  const out: any[] = [];
+  // A few pages at a time keeps the database and the function's memory comfortable.
+  for (let start = 0; start < pages; start += CONCURRENCY) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, pages - start) }, (_, i) => {
+        const from = (start + i) * PAGE;
+        return build().range(from, from + PAGE - 1);
+      }),
+    );
+    for (const { data, error } of batch as any[]) {
+      if (error) throw error;
+      out.push(...(data ?? []));
+    }
   }
+  // Pages are read in parallel; de-duplicate in case a row moved between pages.
+  const seen = new Set<string>();
+  return out.filter(row => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+};
+
+const buildEligibleIndex = async (table: ListTable, scopePic: string | null, status: string) => {
   const scoped = (q: any): any => (scopePic ? q.eq('pic_id', scopePic) : q);
-
-  // Two FKs to container_sizes/container_conditions (the ticket's own spec, and the
-  // Procurement-suggested alternative) means PostgREST needs the !column disambiguation
-  // hint -- an unqualified container_sizes(...) errors with "more than one relationship".
-  const select = table === 'inquiries'
-    ? '*, companies(*), contacts(*), pics(name), '
-      + 'container_sizes!container_size_id(id, name), container_conditions!container_condition_id(id, name), '
-      + 'alt_size:container_sizes!alt_container_size_id(id, name), alt_condition:container_conditions!alt_container_condition_id(id, name), '
-      + 'backfilled_warm_leads:warm_leads!source_inquiry_id(id)'
-    : '*, companies(*), contacts(*), pics(name)';
-
-  const fetchLimit = Math.min(Math.max(query.limit * 2, 500), 1000);
   const withStatus = (q: any): any => {
-    if (table === 'prospect_clients' && query.status !== 'all') return q.eq('lifecycle_status', query.status);
-    if (table === 'warm_leads' && query.status !== 'all') return q.eq('status', 'active');
-    if (table === 'inquiries' && query.status !== 'all') return q.not('status', 'in', '(Removed,Lost,Quotation Created,Converted to Sale)');
+    if (table === 'prospect_clients' && status !== 'all') return q.eq('lifecycle_status', status);
+    if (table === 'warm_leads' && status !== 'all') return q.eq('status', 'active');
+    if (table === 'inquiries' && status !== 'all') return q.not('status', 'in', '(Removed,Lost,Quotation Created,Converted to Sale)');
     return q;
   };
-  const dbQuery = withStatus(scoped(
-    supabaseAdmin
-      .from(table)
-      .select(select)
-      .order('created_at', { ascending: false })
-      .limit(fetchLimit),
-  ));
-  // How many records exist at this scope before the eligibility filters below, so
-  // the UI can say "showing the newest N of M" when the fetch limit cut the list.
-  const scopeTotalQuery = withStatus(scoped(supabaseAdmin.from(table).select('id', { count: 'exact', head: true })));
 
-  const needsDownstreamFilter = table === 'prospect_clients' && query.status === 'active';
-  const applySuppressionFilter = table !== 'prospect_clients' || query.status === 'active';
+  const { count, error: countError } = await withStatus(scoped(supabaseAdmin.from(table).select('id', { count: 'exact', head: true })));
+  if (countError) throw countError;
 
-  const [{ data, error }, scopeTotal, removedSet, downstream] = await Promise.all([
-    dbQuery,
-    scopeTotalQuery,
+  const needsDownstreamFilter = table === 'prospect_clients' && status === 'active';
+  const applySuppressionFilter = table !== 'prospect_clients' || status === 'active';
+
+  const [data, removedSet, downstream] = await Promise.all([
+    readAll(
+      () => withStatus(scoped(supabaseAdmin.from(table).select(indexSelect(table))))
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false }),
+      count ?? 0,
+    ),
     applySuppressionFilter ? getCachedRemovedEntries() : Promise.resolve(null),
     needsDownstreamFilter
       ? Promise.all([
@@ -126,7 +152,6 @@ const listActiveLeads = async (
         ])
       : Promise.resolve(null),
   ]);
-  if (error) throw error;
 
   const downstreamCompanyIds = new Set<string>();
   const downstreamContactIds = new Set<string>();
@@ -136,6 +161,7 @@ const listActiveLeads = async (
 
   if (downstream) {
     for (const res of downstream) {
+      if (res.error) throw res.error;
       for (const row of (res.data ?? []) as any[]) {
         if (row.company_id) downstreamCompanyIds.add(row.company_id);
         if (row.contact_id) downstreamContactIds.add(row.contact_id);
@@ -151,7 +177,7 @@ const listActiveLeads = async (
     }
   }
 
-  const eligible = (data ?? []).filter((row: any) => {
+  return data.filter((row: any) => {
     const company = row.companies ?? {};
     const contact = row.contacts ?? {};
 
@@ -171,25 +197,120 @@ const listActiveLeads = async (
       if ([contact.email_active, contact.email_2].some(value => removedSet.emails.has(text(value)))) return false;
       if ([contact.phone_direct, contact.phone_2].some(value => removedSet.phones.has(digits(value)))) return false;
     }
+    return true;
+  });
+};
 
-    const haystack = [company.name, contact.first_name, contact.last_name, contact.email_active, contact.email_2, contact.phone_direct, contact.phone_2]
-      .map(text).join(' ');
-    if (query.search && !haystack.includes(text(query.search))) return false;
-    if (query.country && text(company.address_country) !== text(query.country)) return false;
+const listActiveLeads = async (table: ListTable, req: Request) => {
+  const query = LeadListQuerySchema.parse(req.query);
+  const isAdmin = req.auth?.profile.role === 'admin';
+  // Admins can ask for every PIC ('all') or a specific one; everyone else -- and an
+  // admin who asks for nothing -- gets their own PIC's records, as before. Other
+  // screens (outreach, quotations) rely on that default, so it must not change.
+  const scopePic: string | null = isAdmin && query.pic_id
+    ? (query.pic_id === 'all' ? null : query.pic_id)
+    : (req.auth?.profile.pic_id ?? null);
+  if (!scopePic && !(isAdmin && query.pic_id === 'all')) {
+    return { data: [], meta: { total: 0, limit: query.limit, offset: query.offset, scope_total: 0, truncated: false } };
+  }
+
+  const cacheKey = `${table}|${scopePic ?? 'all'}|${query.status}`;
+  const cached = indexCache.get(cacheKey);
+  let eligible: any[];
+  if (cached && !query.fresh && Date.now() - cached.timestamp < INDEX_TTL_MS) {
+    eligible = cached.rows;
+  } else {
+    const started = Date.now();
+    eligible = await buildEligibleIndex(table, scopePic, query.status);
+    indexCache.set(cacheKey, { rows: eligible, timestamp: Date.now() });
+    // How long reading a whole list takes in production (Vercel logs: search for
+    // lead_list_index_built). Over a few seconds is the cue to move this into SQL.
+    console.log(JSON.stringify({
+      level: 'info',
+      event: 'lead_list_index_built',
+      requestId: req.requestId,
+      table,
+      scope: scopePic ? 'pic' : 'all',
+      status: query.status,
+      rows: eligible.length,
+      ms: Date.now() - started,
+      reason: query.fresh ? 'fresh' : cached ? 'expired' : 'cold',
+    }));
+  }
+
+  // The user's search and filters.
+  const term = text(query.search);
+  const termDigits = digits(query.search);
+  const countries = query.country ? query.country.split('|').map(text).filter(Boolean) : [];
+  const matches = eligible.filter((row: any) => {
+    const company = row.companies ?? {};
+    const contact = row.contacts ?? {};
+    if (term) {
+      const haystack = [company.name, company.address_city, contact.first_name, contact.last_name,
+        `${contact.first_name ?? ''} ${contact.last_name ?? ''}`, contact.email_active, contact.email_2,
+        contact.phone_direct, contact.phone_2].map(text).join(' ');
+      // Phone numbers are stored in several formats, so digit-only searches match digits.
+      const phoneHit = termDigits.length >= 3 && termDigits.length === term.replace(/[\s()+.-]/g, '').length
+        && [contact.phone_direct, contact.phone_2].some(value => digits(value).includes(termDigits));
+      if (!haystack.includes(term) && !phoneHit) return false;
+    }
+    if (countries.length && !countries.includes(text(company.address_country))) return false;
     if (query.state && text(company.address_state) !== text(query.state)) return false;
     if (query.city && text(company.address_city) !== text(query.city)) return false;
     if (query.industry && text(company.industry) !== text(query.industry)) return false;
+    if (query.category && categoryOf(row) !== query.category) return false;
+    if (query.missing_contact && row.contact_id) return false;
     return true;
   });
 
+  // Counts for the stat cards, over everything that matches (not just this page).
+  const stats = { proceed: 0, call: 0, text: 0, email: 0, missing_contact: 0 };
+  for (const row of matches) {
+    if (categoryOf(row) !== 'Proceed') continue;
+    stats.proceed++;
+    const sms = smsOf(row);
+    if (sms === 'Call/Text' || sms === 'Calls Only') stats.call++;
+    if (sms === 'Call/Text' || sms === 'Text Only') stats.text++;
+    if (row.contacts?.email_active) stats.email++;
+  }
+  // The "missing a contact" chip counts the whole list, whatever else is filtered.
+  for (const row of eligible) if (!row.contact_id) stats.missing_contact++;
+
+  // Filter dropdown options come from the whole list too.
+  const facetCountries = [...new Set(eligible.map((r: any) => r.companies?.address_country).filter(Boolean))].sort();
+  const facetIndustries = [...new Set(eligible.map((r: any) => r.companies?.industry).filter(Boolean))].sort();
+
+  // Read the page being shown in full (joins the slim index leaves out).
+  const pageIds = matches.slice(query.offset, query.offset + query.limit).map((r: any) => r.id);
+  let page: any[] = [];
+  if (pageIds.length) {
+    const select = table === 'inquiries'
+      ? '*, companies(*), contacts(*), pics(name), '
+        + 'container_sizes!container_size_id(id, name), container_conditions!container_condition_id(id, name), '
+        + 'alt_size:container_sizes!alt_container_size_id(id, name), alt_condition:container_conditions!alt_container_condition_id(id, name), '
+        + 'backfilled_warm_leads:warm_leads!source_inquiry_id(id)'
+      : '*, companies(*), contacts(*), pics(name)';
+    const rows: any[] = [];
+    // Kept well under URL length limits (a UUID is 36 characters).
+    for (let i = 0; i < pageIds.length; i += 150) {
+      const { data, error } = await supabaseAdmin.from(table).select(select).in('id', pageIds.slice(i, i + 150));
+      if (error) throw error;
+      rows.push(...(data ?? []));
+    }
+    const byId = new Map(rows.map(r => [r.id, r]));
+    page = pageIds.map(id => byId.get(id)).filter(Boolean);
+  }
+
   return {
-    data: eligible.slice(query.offset, query.offset + query.limit),
+    data: page,
     meta: {
-      total: eligible.length,
+      total: matches.length,
       limit: query.limit,
       offset: query.offset,
-      scope_total: scopeTotal.count ?? eligible.length,
-      truncated: (data?.length ?? 0) >= fetchLimit,
+      scope_total: eligible.length,
+      truncated: false,
+      stats,
+      facets: { countries: facetCountries, industries: facetIndustries },
     },
   };
 };

@@ -181,6 +181,11 @@ export const preloadAppData = () => {
     const endpoints = [
       { key: 'leads:prospects:active', url: '/leads/prospects?limit=500&status=active' },
       { key: 'leads:warm-leads:active', url: '/leads/warm-leads?limit=500' },
+      // The Prospect / Warm Lead sheets' first page (usePipelineList builds the same
+      // key: 'sheet:' + its URL without fresh=1). Building the server's index of all
+      // 17k prospects takes a few seconds, so start it before the screen is opened.
+      { key: 'sheet:/leads/prospects?limit=300&pic_id=all&status=active', url: '/leads/prospects?limit=300&pic_id=all&status=active&fresh=1' },
+      { key: 'sheet:/leads/warm-leads?limit=300&pic_id=all', url: '/leads/warm-leads?limit=300&pic_id=all&fresh=1' },
       { key: 'leads:inquiries:active', url: '/leads/inquiries?limit=500&status=active' },
       { key: 'deals:quotations', url: '/deals/quotations' },
       { key: 'deals:sales', url: '/deals/sales' },
