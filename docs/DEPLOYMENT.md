@@ -15,7 +15,7 @@ Two Vercel projects from the same repo (both fit the free Hobby tier):
 | Project | Root directory | Notes |
 |---|---|---|
 | Frontend | `frontend` | Static Vite build; `frontend/vercel.json` pins the settings |
-| Backend | `backend` | Serverless functions; needs an `api/` entry point exporting the Express `app` |
+| Backend | `backend` | Serverless functions; `api/index.ts` exports the Express `app`, and `backend/vercel.json` routes every path to it with a 60 s `maxDuration` (building a full lead list reads all prospects; its time is logged as `lead_list_index_built`) |
 
 Set the frontend's `VITE_API_BASE_URL` to the backend project's URL + `/api/v1`, and the
 backend's `CORS_ORIGINS` to the frontend project's URL. (A single combined project is possible
