@@ -476,6 +476,13 @@
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
+/* The password field has its own show/hide button; hide Edge's built-in reveal
+   (and clear) buttons, which otherwise appear on top of it once typing starts. */
+.auth-input::-ms-reveal,
+.auth-input::-ms-clear { display: none; }
+/* Keep a long password from running under the show/hide button. */
+.auth-input-wrap:has(.auth-peek) .auth-input { padding-right: 44px; }
+
 .auth-input::placeholder {
   color: var(--t4);
 }
