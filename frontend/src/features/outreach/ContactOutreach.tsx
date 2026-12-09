@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -522,7 +523,7 @@ const ContactOutreach = () => {
         ].map(e => (
           <div key={e.label} className="stat-cell">
             <div className="stat-label">{e.label}</div>
-            <div className="stat-value">{e.val.toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={e.val.toLocaleString()} /></div>
           </div>
         ))}
       </div>

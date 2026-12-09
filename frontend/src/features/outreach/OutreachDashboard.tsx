@@ -1,4 +1,5 @@
 import { BarChart, Bar, AreaChart, Area, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import RollingNumber from '../../components/ui/RollingNumber'
 import React, { useState, useEffect } from 'react'
 import { api } from '../../lib/api'
 import { toast } from '../../lib/notify'
@@ -114,24 +115,24 @@ const OutreachDashboard = () => {
         <div className="stat-strip" aria-label="Profit this month">
           <div className="stat-cell">
             <div className="stat-label">Gross profit this month</div>
-            <div className="stat-value">${Math.round(profitDone).toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={`$${Math.round(profitDone).toLocaleString()}`} /></div>
             {profitTarget > 0
               ? <><div className="stat-sub">{safePct(profitDone, profitTarget)}% of ${profitTarget.toLocaleString()} target</div><div style={{ marginTop: 8 }}><Prog pct={safePct(profitDone, profitTarget)} color="var(--t1)" /></div></>
               : <div className="stat-sub">No profit target set</div>}
           </div>
           <div className="stat-cell">
             <div className="stat-label">Projected by month end</div>
-            <div className="stat-value">${projectedProfit.toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={`$${projectedProfit.toLocaleString()}`} /></div>
             <div className="stat-sub">{profitTarget > 0 ? <span className={`status ${projectedPct >= 100 ? 'ok' : 'warn'}`}>{projectedPct}% of target at this pace</span> : 'At the current daily pace'}</div>
           </div>
           <div className="stat-cell">
             <div className="stat-label">Still needed</div>
-            <div className="stat-value">{profitTarget > 0 ? `$${Math.max(0, profitTarget - profitDone).toLocaleString()}` : '—'}</div>
+            <div className="stat-value"><RollingNumber value={profitTarget > 0 ? `$${Math.max(0, profitTarget - profitDone).toLocaleString()}` : '—'} /></div>
             <div className="stat-sub">to reach the profit target</div>
           </div>
           <div className="stat-cell">
             <div className="stat-label">Units sold</div>
-            <div className="stat-value">{(m.total_units || 0).toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={(m.total_units || 0).toLocaleString()} /></div>
             <div className="stat-sub">this month</div>
           </div>
         </div>
@@ -181,7 +182,7 @@ const OutreachDashboard = () => {
               </div>
               {/* The big number is the month-to-date count, not the target. */}
               <div className="meter-figure">
-                <span className="stat-value" style={{ margin: 0 }}>{t.done.toLocaleString()}</span>
+                <span className="stat-value" style={{ margin: 0 }}><RollingNumber value={t.done.toLocaleString()} /></span>
                 <span className="muted">{noTarget(t.target) ? 'logged this month' : `of ${t.target.toLocaleString()} · ${safePct(t.done, t.target)}%`}</span>
               </div>
               <Prog pct={noTarget(t.target) ? 0 : (t.done / t.target) * 100} color="var(--t1)" />

@@ -250,7 +250,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
               <div key={o.label} className="meter">
                 <div className="meter-head">
                   <span>{o.label}</span>
-                  <span className="meter-num"><b>{o.done.toLocaleString()}</b> / {o.target > 0 ? o.target.toLocaleString() : 'no target'}</span>
+                  <span className="meter-num"><b><RollingNumber value={o.done.toLocaleString()} /></b> / {o.target > 0 ? o.target.toLocaleString() : 'no target'}</span>
                 </div>
                 <Prog pct={o.target > 0 ? (o.done / o.target) * 100 : 0} color="var(--t1)" />
               </div>
@@ -294,7 +294,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             {inquiryStatusData.map(d => (
               <div key={d.name} className="bar-row">
                 <span className="bar-label"><span className="dot" style={{ background: inquiryTone(d.name) }} />{d.name}</span>
-                <span className="bar-num">{d.value}</span>
+                <span className="bar-num"><RollingNumber value={d.value} /></span>
                 <span className="bar-track"><span style={{ width: `${inquiryTotal ? (Number(d.value) / inquiryTotal) * 100 : 0}%`, background: inquiryTone(d.name) }} /></span>
               </div>
             ))}

@@ -75,6 +75,15 @@ const reportTabs = (r: any) => {
   ]
 }
 
+// Module level on purpose: defined inside the component it would be a new type on
+// every render, remounting its contents (and resetting the rolling figures).
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="chart-card report-block" style={{ marginBottom: 16 }}>
+    <h2 className="chart-title" style={{ marginBottom: 12 }}>{title}</h2>
+    {children}
+  </section>
+)
+
 const MonthlyReport = () => {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [report, setReport] = useState<any>(null)
@@ -163,13 +172,6 @@ const MonthlyReport = () => {
     { label: 'Excel (.xlsx)', run: exportExcel },
     { label: 'Google Sheet',  run: exportSheet },
   ]
-
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="chart-card report-block" style={{ marginBottom: 16 }}>
-      <h2 className="chart-title" style={{ marginBottom: 12 }}>{title}</h2>
-      {children}
-    </section>
-  )
 
   return (
     <div className="page-scroll">

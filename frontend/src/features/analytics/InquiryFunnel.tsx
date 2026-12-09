@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -41,9 +42,9 @@ const InquiryFunnel = () => {
           </>
         ) : <>
         <div className="stat-strip" aria-label="Funnel totals">
-          <div className="stat-cell"><div className="stat-label">Tracked inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
-          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{stageCounts[stageCounts.length - 1].count.toLocaleString()}</div></div>
-          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost or removed</span></div><div className="stat-value">{lostCount.toLocaleString()}</div></div>
+          <div className="stat-cell"><div className="stat-label">Tracked inquiries</div><div className="stat-value"><RollingNumber value={total.toLocaleString()} /></div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value"><RollingNumber value={stageCounts[stageCounts.length - 1].count.toLocaleString()} /></div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost or removed</span></div><div className="stat-value"><RollingNumber value={lostCount.toLocaleString()} /></div></div>
         </div>
         <section className="chart-card">
           <div className="chart-header">
@@ -58,7 +59,7 @@ const InquiryFunnel = () => {
             return (
               <div key={s.label} className="bar-row funnel-row">
                 <span className="bar-label"><span className="muted" style={{ width: 16 }}>{i + 1}</span>{s.label}</span>
-                <span className="bar-num">{s.count} <span className="muted">· {pctOfTotal.toFixed(0)}%</span></span>
+                <span className="bar-num"><RollingNumber value={s.count} /> <span className="muted">· {pctOfTotal.toFixed(0)}%</span></span>
                 <span className="bar-track"><span style={{ width: `${pctOfMax}%`, minWidth: s.count > 0 ? 4 : 0, background: 'var(--brand)' }} /></span>
               </div>
             )

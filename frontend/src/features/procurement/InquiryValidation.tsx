@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -178,9 +179,9 @@ const LiveStockWidget = ({ check }: { check: ReturnType<typeof useStockCheck> })
         <span className={`status ${tone}`}>{verdict}</span>
       </div>
       <div className="stock-nums">
-        <div><span className="stat-value">{sellable}</span><span className="stat-sub">sellable</span></div>
-        <div><span className="stat-value">{reserved}</span><span className="stat-sub">reserved</span></div>
-        <div><span className="stat-value">{physical}</span><span className="stat-sub">physical</span></div>
+        <div><span className="stat-value"><RollingNumber value={sellable} /></span><span className="stat-sub">sellable</span></div>
+        <div><span className="stat-value"><RollingNumber value={reserved} /></span><span className="stat-sub">reserved</span></div>
+        <div><span className="stat-value"><RollingNumber value={physical} /></span><span className="stat-sub">physical</span></div>
       </div>
       {stock.depots && stock.depots.length > 0 ? (
         <div className="depot-list">
@@ -373,9 +374,9 @@ const InquiryValidation = ({ onNav }: { onNav?: (s: Screen) => void }) => {
         )}
 
         <div className="stat-strip" aria-label="Validation counts">
-          <div><div className="stat-label">Waiting for a decision</div><div className="stat-value">{queue.length}</div><div className="stat-sub"><span className="status warn">with Procurement</span></div></div>
-          <div><div className="stat-label">Approved, ready to quote</div><div className="stat-value">{approvedCount}</div><div className="stat-sub"><span className="status ok">with Sales</span></div></div>
-          <div><div className="stat-label">Returned to Sales</div><div className="stat-value">{validationRejectedCount}</div><div className="stat-sub"><span className="status bad">rejected with a reason</span></div></div>
+          <div><div className="stat-label">Waiting for a decision</div><div className="stat-value"><RollingNumber value={queue.length} /></div><div className="stat-sub"><span className="status warn">with Procurement</span></div></div>
+          <div><div className="stat-label">Approved, ready to quote</div><div className="stat-value"><RollingNumber value={approvedCount} /></div><div className="stat-sub"><span className="status ok">with Sales</span></div></div>
+          <div><div className="stat-label">Returned to Sales</div><div className="stat-value"><RollingNumber value={validationRejectedCount} /></div><div className="stat-sub"><span className="status bad">rejected with a reason</span></div></div>
         </div>
 
         <div className="validation-controls">

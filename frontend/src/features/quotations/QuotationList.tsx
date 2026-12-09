@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -124,7 +125,7 @@ const QuotationList = () => {
         ].map(s => (
           <div key={s.label} className="stat-cell">
             <div className="stat-label"><span className={`status ${s.tone}`}>{s.label}</span></div>
-            <div className="stat-value">{quotes.filter(q => q.status === s.label).length.toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={quotes.filter(q => q.status === s.label).length.toLocaleString()} /></div>
           </div>
         ))}
       </div>

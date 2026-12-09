@@ -1,4 +1,5 @@
 import { BarChart, Bar, AreaChart, Area, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import RollingNumber from '../../components/ui/RollingNumber'
 import React, { useState, useEffect } from 'react'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
@@ -46,7 +47,7 @@ const ProfitAnalytics = () => {
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value">{k.val}</div>
+            <div className="stat-value"><RollingNumber value={k.val} /></div>
           </div>
         ))}
       </div>

@@ -1,4 +1,5 @@
 import { BarChart, Bar, AreaChart, Area, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import RollingNumber from '../../components/ui/RollingNumber'
 import React, { useState, useEffect } from 'react'
 import { Ic, I } from '../../components/ui/icons'
 import { Prog } from '../../components/ui/primitives'
@@ -44,7 +45,7 @@ const InquiryDashboard = () => {
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.tone ? <span className={`status ${k.tone}`}>{k.label}</span> : k.label}</div>
-            <div className="stat-value">{k.val.toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={k.val.toLocaleString()} /></div>
           </div>
         ))}
       </div>
@@ -59,7 +60,7 @@ const InquiryDashboard = () => {
           ].map(r => (
             <div key={r.label} className="bar-row">
               <span className="bar-label">{r.label}</span>
-              <span className="bar-num">{r.v} <span className="muted">· {r.pct}%</span></span>
+              <span className="bar-num"><RollingNumber value={r.v} /> <span className="muted">· {r.pct}%</span></span>
               <span className="bar-track"><span style={{ width: `${r.pct}%`, background: 'var(--brand)' }} /></span>
             </div>
           ))}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -286,7 +287,7 @@ const InventoryManagement = ({ role }: { role?: string }) => {
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.tone ? <span className={`status ${k.tone}`}>{k.label}</span> : k.label}</div>
-            <div className="stat-value">{Number(k.val).toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={Number(k.val).toLocaleString()} /></div>
           </div>
         ))}
       </div>
