@@ -71,24 +71,28 @@ type ConfirmRequest = {
   danger?: boolean
   needsReason?: boolean
   confirmLabel?: string
+  /** Label for the dismiss button, when "Cancel" would be confusing. */
+  cancelLabel?: string
   defaultValue?: string
   checkboxLabel?: string
   defaultChecked?: boolean
   /** A second action next to the main one; picking it resolves with `alt: true`. */
   altLabel?: string
+  /** Reason prompts only: common reasons (System settings) offered as one-click picks. */
+  suggestions?: string[]
   resolve: (result: { confirmed: boolean; reason?: string; checked?: boolean; alt?: boolean }) => void
 }
 let confirmListener: ((r: ConfirmRequest) => void) | null = null
 let confirmSeq = 0
 
 // Drop-in async replacement for confirm('...') -- await it, check .confirmed.
-export const askConfirm = (opts: { title: string; message: string; danger?: boolean; confirmLabel?: string }) =>
+export const askConfirm = (opts: { title: string; message: string; danger?: boolean; confirmLabel?: string; cancelLabel?: string }) =>
   new Promise<{ confirmed: boolean; reason?: string; checked?: boolean }>(resolve => {
     confirmListener?.({ id: ++confirmSeq, resolve, ...opts })
   })
 
 // Drop-in async replacement for window.prompt('...') -- await it, check .confirmed, read .reason and .checked.
-export const askReason = (opts: { title: string; message: string; confirmLabel?: string; defaultValue?: string; checkboxLabel?: string; defaultChecked?: boolean; danger?: boolean }) =>
+export const askReason = (opts: { title: string; message: string; confirmLabel?: string; defaultValue?: string; checkboxLabel?: string; defaultChecked?: boolean; danger?: boolean; suggestions?: string[] }) =>
   new Promise<{ confirmed: boolean; reason?: string; checked?: boolean }>(resolve => {
     confirmListener?.({ id: ++confirmSeq, resolve, needsReason: true, ...opts })
   })
@@ -135,8 +139,23 @@ export const ConfirmHost = () => {
               style={{ height: 'auto', padding: '8px 12px' }}
               value={reasonText}
               onChange={e => setReasonText(e.target.value)}
-              placeholder="Reason…"
+              placeholder={request.suggestions?.length ? 'Pick a reason below or type your own…' : 'Reason…'}
             />
+          )}
+          {request.needsReason && !!request.suggestions?.length && (
+            <div role="group" aria-label="Common reasons" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {request.suggestions.map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`filter-chip${reasonText.trim() === option ? ' on' : ''}`}
+                  aria-pressed={reasonText.trim() === option}
+                  onClick={() => setReasonText(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
           )}
           {request.checkboxLabel && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, cursor: 'pointer', fontSize: 13, color: 'var(--t1)', fontWeight: 500, background: 'var(--s2)', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-s)' }}>
@@ -151,7 +170,7 @@ export const ConfirmHost = () => {
           )}
         </div>
         <div className="modal-footer">
-          <button className="btn btn-ghost" onClick={() => settle(false)}>Cancel</button>
+          <button className="btn btn-ghost" onClick={() => settle(false)}>{request.cancelLabel ?? 'Cancel'}</button>
           {request.altLabel && (
             <button
               className="btn btn-secondary"

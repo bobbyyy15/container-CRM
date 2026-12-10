@@ -3,6 +3,12 @@ import { supabaseAdmin } from '../config/supabase';
 import { ZodError } from 'zod';
 import { UpdateUserSchema, TransferPicSchema, PicGrantSchema } from '../schemas/admin.schema';
 import { invalidateLeadIndexCache } from './lead.controller';
+import { logAdminAction } from '../utils/audit';
+import { isPendingInvite } from './invite.controller';
+
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' };
+const who = (p: { full_name?: string | null; username?: string | null; email?: string | null } | null | undefined) =>
+  p?.full_name || p?.username || p?.email || 'a user';
 
 // Everything a PIC owns, as [table, owner column]. Must match what transfer_pic (migration 078) moves.
 const PIC_OWNED: [string, string][] = [
@@ -26,7 +32,20 @@ export class AdminController {
         `)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      res.json({ success: true, data });
+
+      // Invite state lives on the auth account. If that lookup fails, list users without it.
+      const invited = new Map<string, string>();
+      try {
+        for (let page = 1; page <= 20; page++) {
+          const { data: auth, error: authError } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+          if (authError) throw authError;
+          for (const u of auth.users) if (isPendingInvite(u)) invited.set(u.id, u.invited_at!);
+          if (auth.users.length < 1000) break;
+        }
+      } catch (lookupError: any) {
+        console.error(JSON.stringify({ level: 'warn', event: 'invite_lookup_failed', message: lookupError?.message }));
+      }
+      res.json({ success: true, data: (data ?? []).map(p => ({ ...p, invited_at: invited.get(p.id) ?? null })) });
     } catch (error: any) {
       res.status(500).json({ success: false, error: { message: error.message } });
     }
@@ -53,6 +72,14 @@ export class AdminController {
       if (error) throw error;
       if (!data) return res.status(404).json({ success: false, error: { message: 'User not found.' } });
 
+      const changes = [
+        payload.role && `role to ${ROLE_LABEL[payload.role]}`,
+        payload.status && (payload.status === 'active' ? 'activated' : 'deactivated'),
+      ].filter(Boolean).join(', ');
+      await logAdminAction(req, {
+        action: 'user.update', targetType: 'profile', targetId: targetId,
+        summary: `Changed ${who(data)}: ${changes}`, details: payload,
+      });
       res.json({ success: true, data });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });
@@ -89,6 +116,11 @@ export class AdminController {
         .single();
       
       if (error) throw error;
+      const { data: profile } = await supabaseAdmin.from('profiles').select('full_name, username, email').eq('id', targetId).maybeSingle();
+      await logAdminAction(req, {
+        action: 'pic.assign', targetType: 'profile', targetId,
+        summary: `Gave ${who(profile)} the PIC identity "${name}"`,
+      });
       res.json({ success: true, data });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });
@@ -160,6 +192,17 @@ export class AdminController {
 
       // Every PIC's lead list is cached for a minute; ownership just changed.
       invalidateLeadIndexCache();
+      const [{ data: sourcePic }, { data: target }] = await Promise.all([
+        supabaseAdmin.from('pics').select('name').eq('id', sourcePicId).maybeSingle(),
+        supabaseAdmin.from('profiles').select('full_name, username, email').eq('id', targetProfileId).maybeSingle(),
+      ]);
+      await logAdminAction(req, {
+        action: 'pic.transfer', targetType: 'pic', targetId: sourcePicId,
+        summary: mode === 'merge'
+          ? `Moved ${sourcePic?.name ?? 'a PIC'}'s records to ${who(target)}`
+          : `Handed the PIC ${sourcePic?.name ?? ''} to ${who(target)}`,
+        details: { mode, keepDuplicates, result: data },
+      });
       res.json({ success: true, data });
     } catch (error: any) {
       const message = error instanceof ZodError ? error.issues[0]?.message ?? 'Invalid request.' : error.message;
@@ -222,6 +265,13 @@ export class AdminController {
         .select('id, grantee_profile_id, pic_id, can_edit, expires_at, created_at, pics ( name, status )')
         .single();
       if (error) throw error;
+      const { data: granteeProfile } = await supabaseAdmin.from('profiles').select('full_name, username, email').eq('id', granteeProfileId).maybeSingle();
+      await logAdminAction(req, {
+        action: 'grant.save', targetType: 'profile', targetId: granteeProfileId,
+        summary: `Gave ${who(granteeProfile)} ${canEdit ? 'edit' : 'view-only'} access to ${pic.name}`
+          + (expiresAt ? ` until ${new Date(expiresAt).toISOString().slice(0, 10)}` : ''),
+        details: { picId, canEdit, expiresAt: expiresAt ?? null },
+      });
       res.json({ success: true, data });
     } catch (error: any) {
       const message = error instanceof ZodError ? error.issues[0]?.message ?? 'Invalid request.' : error.message;
@@ -235,9 +285,14 @@ export class AdminController {
         .from('pic_access_grants')
         .delete()
         .eq('id', req.params.id as string)
-        .select('id');
+        .select('grantee_profile_id, pics ( name ), grantee:profiles!grantee_profile_id ( full_name, username, email )');
       if (error) throw error;
       if (!data?.length) return res.status(404).json({ success: false, error: { message: 'Access grant not found.' } });
+      const removed: any = data[0];
+      await logAdminAction(req, {
+        action: 'grant.remove', targetType: 'profile', targetId: removed.grantee_profile_id,
+        summary: `Removed ${who(removed.grantee)}'s access to ${removed.pics?.name ?? 'a PIC'}`,
+      });
       res.json({ success: true });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });

@@ -13,15 +13,8 @@ import { EligDot } from '../../components/ui/primitives'
 import { useProspects } from '../../hooks/useProspects'
 import SuggestInput from '../../components/ui/SuggestInput'
 import { usePics } from '../pipeline/PipelineDialogs'
-
-type TemplateKey = 'cold_intro' | 'inventory_promo' | 'followup' | 'custom'
-
-const TEMPLATES: { id: TemplateKey; label: string; desc: string }[] = [
-  { id: 'cold_intro', label: 'Cold Introduction', desc: 'Standard supply inquiry & introductory outreach' },
-  { id: 'inventory_promo', label: 'Inventory & Pricing', desc: 'Promote available container stock and quick dispatch' },
-  { id: 'followup', label: 'Follow-Up / Check-In', desc: 'Follow up on previous container inquiry or pricing' },
-  { id: 'custom', label: 'Custom Message (Blank)', desc: 'Write your own custom subject & body from scratch' },
-]
+import { useAppSettings } from '../../hooks/useAppSettings'
+import { BUILTIN_TEMPLATES, renderTemplate, type TemplateParams } from './emailTemplates'
 
 const OFFERING_SUGGESTIONS = [
   '20ft & 40ft shipping containers',
@@ -71,72 +64,8 @@ const TITLE_SUGGESTIONS = [
   'Regional Supply Representative',
 ]
 
-const generateEmail = (
-  tmpl: TemplateKey,
-  params: {
-    contact: string
-    company: string
-    location: string
-    offering: string
-    details: string
-    sender: string
-    title?: string
-  }
-) => {
-  const greeting = params.contact ? `Hi ${params.contact},` : 'Hello,'
-  const company = params.company || 'your team'
-  const location = params.location || 'your area'
-  const offering = params.offering || '20ft & 40ft shipping containers'
-  const details = params.details ? `\n\n${params.details}` : ''
-  const signoffName = params.sender || 'Sales Team'
-  const signoffTitle = params.title?.trim() ? `\n${params.title.trim()}` : ''
-  const signoff = `Best regards,\n${signoffName}${signoffTitle}`
-
-  if (tmpl === 'cold_intro') {
-    return {
-      subject: `Container supply & availability for ${params.company || 'your projects'}`,
-      body: `${greeting}
-
-I hope this email finds you well.
-
-I'm reaching out from our sales team regarding shipping container equipment and availability in ${location}. We currently have certified ${offering} ready for immediate dispatch and release.${details}
-
-Would ${company} be open to a quick quote or having our current equipment and price sheet on hand for your upcoming container needs?
-
-${signoff}`,
-    }
-  }
-
-  if (tmpl === 'inventory_promo') {
-    return {
-      subject: `Available container inventory & depot rates — ${params.company || 'Direct Supply'}`,
-      body: `${greeting}
-
-We currently have available surplus inventory of ${offering} positioned near ${location}, ready for prompt pickup or direct delivery.${details}
-
-All units are thoroughly inspected, wind & water tight (WWT) or cargo worthy (CW). Please let me know if you would like current depot pricing, photos, or a quick quote today.
-
-${signoff}`,
-    }
-  }
-
-  if (tmpl === 'followup') {
-    return {
-      subject: `Following up — Container equipment for ${params.company || 'your team'}`,
-      body: `${greeting}
-
-Just following up on my previous note regarding container equipment supply for ${company}.
-
-We have newly released units of ${offering} available in ${location}.${details}
-
-Please feel free to reply directly here if there is anything we can price out for you this week.
-
-${signoff}`,
-    }
-  }
-
-  return { subject: '', body: '' }
-}
+// Templates come from System settings, or the built-in ones; 'custom' is a blank message.
+const CUSTOM = { id: 'custom', name: 'Custom Message (Blank)', desc: 'Write your own custom subject & body from scratch' }
 
 const ContactOutreach = () => {
   const pics = usePics()
@@ -154,7 +83,16 @@ const ContactOutreach = () => {
   const [emailError, setEmailError] = useState('')
 
   // Template & fill-in details state
-  const [templateKey, setTemplateKey] = useState<TemplateKey>('cold_intro')
+  const appSettings = useAppSettings()
+  const templates: { id: string; name: string; subject: string; body: string; desc?: string }[] =
+    appSettings?.outreach.templates.length ? appSettings.outreach.templates : BUILTIN_TEMPLATES
+  const signature = appSettings?.outreach.signature ?? ''
+  const generateEmail = (id: string, params: TemplateParams) => {
+    const template = templates.find(t => t.id === id)
+    return template ? renderTemplate(template, params, signature) : { subject: '', body: '' }
+  }
+  const firstTemplate = templates[0]?.id ?? 'custom'
+  const [templateKey, setTemplateKey] = useState<string>(firstTemplate)
   const [fieldContact, setFieldContact] = useState('')
   const [fieldCompany, setFieldCompany] = useState('')
   const [fieldLocation, setFieldLocation] = useState('')
@@ -194,11 +132,11 @@ const ContactOutreach = () => {
     setFieldDetails(details)
     setFieldSender(sender)
     setFieldTitle(title)
-    setTemplateKey('cold_intro')
+    setTemplateKey(firstTemplate)
     setEmailRow(row)
     setEmailError('')
 
-    const generated = generateEmail('cold_intro', {
+    const generated = generateEmail(firstTemplate, {
       contact,
       company,
       location: loc,
@@ -211,7 +149,7 @@ const ContactOutreach = () => {
     setEmailBody(generated.body)
   }
 
-  const handleTemplateChange = (newTmpl: TemplateKey) => {
+  const handleTemplateChange = (newTmpl: string) => {
     setTemplateKey(newTmpl)
     if (newTmpl === 'custom') {
       setEmailSubject('')
@@ -354,7 +292,7 @@ const ContactOutreach = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <label className="form-label" style={{ marginBottom: 0 }}>Template</label>
                   <span style={{ fontSize: 12.5, color: 'var(--t4)' }}>
-                    {TEMPLATES.find(t => t.id === templateKey)?.desc}
+                    {[...templates, CUSTOM].find(t => t.id === templateKey)?.desc}
                   </span>
                 </div>
                 <select
@@ -362,10 +300,10 @@ const ContactOutreach = () => {
                   style={{ width: '100%', maxWidth: 'none', height: 36 }}
                   aria-label="Template"
                   value={templateKey}
-                  onChange={e => handleTemplateChange(e.target.value as TemplateKey)}
+                  onChange={e => handleTemplateChange(e.target.value)}
                 >
-                  {TEMPLATES.map(t => (
-                    <option key={t.id} value={t.id}>{t.label}</option>
+                  {[...templates, CUSTOM].map(t => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
               </div>

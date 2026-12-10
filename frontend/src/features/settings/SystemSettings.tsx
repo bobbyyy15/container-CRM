@@ -1,17 +1,54 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../../lib/api'
-import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
-import Btn from '../../components/ui/Button'
-import { Badge } from '../../components/ui/primitives'
-import ExportMenu from '../../components/ui/ExportMenu'
-import type { Screen, BadgeStatus } from '../../app/types'
-import type { GoogleConnectionStatus, PicPerformanceRow } from '../../app/types'
-import { useAnalytics } from '../../hooks/useAnalytics'
+import type { Screen } from '../../app/types'
+import type { GoogleConnectionStatus } from '../../app/types'
+import { SectionShell, SignupSection, DocumentsSection, ReasonsSection, OutreachSection, NotificationsSection, ActivitySection } from './AppSettingsSections'
 
-const SystemSettings = ({ onNav }: { onNav?: (s: Screen) => void }) => {
-  const analytics = useAnalytics()
-  const PIC_DATA: PicPerformanceRow[] = analytics?.charts?.PIC_DATA || []
+const SECTIONS = [
+  { id: 'set-int', label: 'Integrations' },
+  { id: 'set-signup', label: 'Sign-up and approval' },
+  { id: 'set-docs', label: 'Quotes and documents' },
+  { id: 'set-reasons', label: 'Reason lists' },
+  { id: 'set-outreach', label: 'Outreach email' },
+  { id: 'set-notify', label: 'Notifications' },
+  { id: 'set-activity', label: 'Admin activity' },
+] as const
+
+// onNav is still passed by the app shell; nothing on this page navigates now.
+const SystemSettings = (_props: { onNav?: (s: Screen) => void }) => {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState<string>(SECTIONS[0].id)
+
+  // Highlight the section being read: the last one whose top has passed the top third of the page.
+  useEffect(() => {
+    const root = scrollRef.current
+    if (!root) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const line = root.getBoundingClientRect().top + root.clientHeight / 3
+      let current: string = SECTIONS[0].id
+      for (const sec of SECTIONS) {
+        const el = document.getElementById(`${sec.id}-sec`)
+        if (el && el.getBoundingClientRect().top <= line) current = sec.id
+      }
+      if (root.scrollTop + root.clientHeight >= root.scrollHeight - 4) current = SECTIONS[SECTIONS.length - 1].id
+      setActive(current)
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
+    root.addEventListener('scroll', onScroll, { passive: true })
+    update()
+    return () => { root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+  }, [])
+
+  const jump = (id: string) => {
+    const el = document.getElementById(`${id}-sec`)
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    setActive(id)
+  }
   const [googleStatus, setGoogleStatus] = useState<GoogleConnectionStatus | null>(null)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [googleError, setGoogleError] = useState('')
@@ -59,87 +96,89 @@ const SystemSettings = ({ onNav }: { onNav?: (s: Screen) => void }) => {
     }
   }
 
+  const integrations = [
+    { name: 'Excel and CSV import', status: 'Available', tone: 'ok', desc: 'Upload a file or paste rows on Prospects and Stock.', icon: I.upload },
+    // One-way export (backend export.service.ts), offered in every Export menu.
+    // It writes with the Google account above, so its status follows that connection.
+    googleStatus?.connected
+      ? { name: 'Google Sheets export', status: 'Available', tone: 'ok', desc: 'Choose Google Sheet in any Export menu to copy that list or report into a new sheet. Edits made in the sheet do not come back to the CRM.', icon: I.sync }
+      : { name: 'Google Sheets export', status: 'Needs Google', tone: 'off', desc: 'Connect a Google account above to export lists and reports to Google Sheets.', icon: I.sync },
+    { name: 'RingCentral', status: 'Planned', tone: 'off', desc: 'Calling and SMS from the CRM are not built yet. Use the copy buttons on Outreach.', icon: I.phone },
+  ]
+
   return (
-  <div className="page-scroll">
+  <div className="page-scroll" ref={scrollRef}>
     <div className="page-header">
       <div>
         <h1 className="page-title">System settings</h1>
-        <div className="page-desc">Integrations and team setup for the whole CRM.</div>
+        <div className="page-desc">Settings that apply to everyone using the CRM.</div>
       </div>
     </div>
-    <div className="page-content settings-page">
-      <section className="settings-section" aria-labelledby="set-int">
-        <div className="settings-head">
-          <h2 id="set-int" className="chart-title">Integrations</h2>
-        </div>
-        {callbackStatus === 'success' && <div role="status" className="notice ok settings-notice">Gmail connected.</div>}
-        {callbackStatus === 'cancelled' && <div role="status" className="notice settings-notice">Google authorization was cancelled.</div>}
-        {googleError && <div role="alert" className="notice bad settings-notice">{googleError}</div>}
-
-        <div className="settings-row">
-          <span className="settings-icon"><Ic n={I.mail} size={15} /></span>
-          <div className="settings-text">
-            <div className="list-title">Gmail outreach</div>
-            <div className="list-sub">
-              {!googleStatus
-                ? 'Checking connection…'
-                : !googleStatus.configured
-                  ? 'Google sign-in is not configured on the server yet.'
-                  : googleStatus.connected
-                    ? `Connected as ${googleStatus.email}`
-                    : 'Connect a Google account to send outreach email from the CRM.'}
-            </div>
-          </div>
-          {googleStatus?.connected ? (
-            <>
-              <span className="status ok">Connected</span>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={googleBusy} onClick={disconnectGoogle}>Disconnect</button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary btn-sm" disabled={googleBusy || !googleStatus?.configured} onClick={connectGoogle}>
-              {googleBusy ? 'Connecting…' : 'Connect'}
-            </button>
-          )}
-        </div>
-        {[
-          { name: 'Excel and CSV import', status: 'Available', tone: 'ok', desc: 'Upload a file or paste rows on Prospects and Stock.', icon: I.upload },
-          // One-way export (backend export.service.ts), offered in every Export menu.
-          // It writes with the Google account above, so its status follows that connection.
-          googleStatus?.connected
-            ? { name: 'Google Sheets export', status: 'Available', tone: 'ok', desc: 'Choose Google Sheet in any Export menu to copy that list or report into a new sheet. Edits made in the sheet do not come back to the CRM.', icon: I.sync }
-            : { name: 'Google Sheets export', status: 'Needs Google', tone: 'off', desc: 'Connect a Google account above to export lists and reports to Google Sheets.', icon: I.sync },
-          { name: 'RingCentral', status: 'Planned', tone: 'off', desc: 'Calling and SMS from the CRM are not built yet. Use the copy buttons on Outreach.', icon: I.phone },
-        ].map(row => (
-          <div key={row.name} className="settings-row">
-            <span className="settings-icon"><Ic n={row.icon} size={15} /></span>
-            <div className="settings-text">
-              <div className="list-title">{row.name}</div>
-              <div className="list-sub">{row.desc}</div>
-            </div>
-            <span className={`status ${row.tone}`}>{row.status}</span>
-          </div>
+    <div className="page-content sys-page">
+      <nav className="sys-nav" aria-label="Settings sections">
+        {SECTIONS.map(sec => (
+          <button
+            key={sec.id} type="button"
+            className={`sys-nav-item${active === sec.id ? ' on' : ''}`}
+            aria-current={active === sec.id ? 'true' : undefined}
+            onClick={() => jump(sec.id)}
+          >
+            {sec.label}
+          </button>
         ))}
-      </section>
+      </nav>
 
-      <section className="settings-section" aria-labelledby="set-team">
-        <div className="settings-head">
-          <div>
-            <h2 id="set-team" className="chart-title">Sales team</h2>
-            <div className="chart-sub">Ranked by profit this month. Roles and PIC identities live on Users.</div>
-          </div>
-          <Btn variant="secondary" sm onClick={() => onNav?.('user-management')}>Manage users</Btn>
-        </div>
-        {PIC_DATA.map(p => (
-          <div key={p.name} className="settings-row">
-            <span className="avatar settings-avatar">{p.initials}</span>
-            <div className="settings-text">
-              <div className="list-title">{p.name}</div>
-              <div className="list-sub">{p.sales} sales · ${Math.round(p.profit).toLocaleString()} profit this month</div>
+      <div className="sys-main">
+        <SectionShell id="set-int" title="Integrations" sub="Outside services the CRM can send to or read from.">
+          {callbackStatus === 'success' && <div role="status" className="notice ok">Gmail connected.</div>}
+          {callbackStatus === 'cancelled' && <div role="status" className="notice">Google authorization was cancelled.</div>}
+          {googleError && <div role="alert" className="notice bad">{googleError}</div>}
+          <div className="sys-list">
+            <div className="sys-row">
+              <span className="settings-icon"><Ic n={I.mail} size={15} /></span>
+              <span className="sys-row-text">
+                <span className="list-title">Gmail outreach</span>
+                <span className="list-sub">
+                  {!googleStatus
+                    ? 'Checking connection…'
+                    : !googleStatus.configured
+                      ? 'Google sign-in is not configured on the server yet.'
+                      : googleStatus.connected
+                        ? `Connected as ${googleStatus.email}`
+                        : 'Connect a Google account to send outreach email from the CRM.'}
+                </span>
+              </span>
+              {googleStatus?.connected ? (
+                <>
+                  <span className="status ok">Connected</span>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={googleBusy} onClick={disconnectGoogle}>Disconnect</button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" disabled={googleBusy || !googleStatus?.configured} onClick={connectGoogle}>
+                  {googleBusy ? 'Connecting…' : 'Connect'}
+                </button>
+              )}
             </div>
+            {integrations.map(row => (
+              <div key={row.name} className="sys-row">
+                <span className="settings-icon"><Ic n={row.icon} size={15} /></span>
+                <span className="sys-row-text">
+                  <span className="list-title">{row.name}</span>
+                  <span className="list-sub">{row.desc}</span>
+                </span>
+                <span className={`status ${row.tone}`}>{row.status}</span>
+              </div>
+            ))}
           </div>
-        ))}
-        {PIC_DATA.length === 0 && <div className="empty-line" style={{ padding: '14px 0' }}>No sales recorded yet this month.</div>}
-      </section>
+        </SectionShell>
+
+        <SignupSection />
+        <DocumentsSection />
+        <ReasonsSection />
+        <OutreachSection />
+        <NotificationsSection />
+        <ActivitySection />
+      </div>
     </div>
   </div>
   )

@@ -66,7 +66,17 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
   const [fullName, setFullName] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // An expired or already-used email link (invite or password reset) comes back here with
+  // the reason in the address; say so instead of showing a blank login.
+  const [error, setError] = useState(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, '') || window.location.search);
+    const code = params.get('error_code');
+    if (!code && !params.get('error_description')) return '';
+    window.history.replaceState({}, document.title, window.location.pathname);
+    return code === 'otp_expired'
+      ? 'That link has expired or was already used. Ask your admin to send a new invite, or use Forgot password.'
+      : params.get('error_description')?.replace(/\+/g, ' ') || 'That link did not work. Ask your admin for a new one.';
+  });
   const [showPassword, setShowPassword] = useState(false);
 
   // resetPasswordForEmail() needs a real email -- reuse the same username-or-email

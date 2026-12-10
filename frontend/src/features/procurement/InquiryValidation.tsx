@@ -12,6 +12,7 @@ import { useCatalogList } from '../../hooks/useCatalogList'
 import { useInventorySummary } from '../../hooks/useInventory'
 import type { AlternativeOffer } from '../../app/types'
 import { Skeleton } from '../../components/ui/SkeletonLoader'
+import { useAppSettings } from '../../hooks/useAppSettings'
 
 const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
   ticketRef: string
@@ -21,6 +22,10 @@ const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
   const sizes = useCatalogList('/catalog/sizes')
   const conditions = useCatalogList('/catalog/conditions')
   const [reason, setReason] = useState('')
+  // Loss reasons from System settings: picked from a list so the Loss reasons
+  // chart groups them, with "Other" for anything not on it.
+  const lossReasons = useAppSettings()?.reasons.loss ?? []
+  const [picked, setPicked] = useState('')
   const [altSize, setAltSize] = useState('')
   const [altCondition, setAltCondition] = useState('')
   const [altQuantity, setAltQuantity] = useState('')
@@ -55,8 +60,21 @@ const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
         </div>
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Reason (required)</label>
-            <textarea className="inp" rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Why isn't this ticket viable as-is?" style={{ height: 'auto', padding: '8px 12px' }} />
+            <label htmlFor="reject-reason" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Reason (required)</label>
+            {lossReasons.length > 0 && (
+              <select
+                id="reject-reason" className="inp" value={picked}
+                style={{ marginBottom: picked === 'other' ? 8 : 0 }}
+                onChange={e => { setPicked(e.target.value); setReason(e.target.value === 'other' ? '' : e.target.value) }}
+              >
+                <option value="">Choose a reason…</option>
+                {lossReasons.map(r => <option key={r} value={r}>{r}</option>)}
+                <option value="other">Other…</option>
+              </select>
+            )}
+            {(lossReasons.length === 0 || picked === 'other') && (
+              <textarea id={lossReasons.length ? undefined : 'reject-reason'} className="inp" rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Why isn't this ticket viable as-is?" style={{ height: 'auto', padding: '8px 12px' }} />
+            )}
           </div>
           <div style={{ borderTop: '1px solid var(--border-s)', paddingTop: 12 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--t1)', marginBottom: 8 }}>Alternative changes (optional)</div>

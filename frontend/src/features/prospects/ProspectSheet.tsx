@@ -22,6 +22,7 @@ import { buildColumns, VIEW_FIELDS, isEditableField } from './prospectColumns'
 import { useCellEdits } from './useCellEdits'
 import { useGridSelection } from './useGridSelection'
 import CellEditor from './CellEditor'
+import { useAppSettings } from '../../hooks/useAppSettings'
 
 /** Another PIC whose records an admin let this user open (GET /leads/pic-access). */
 type PicGrant = { pic_id: string; pic_name: string; can_edit: boolean; expires_at: string | null }
@@ -30,6 +31,8 @@ const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog')
 
 const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen) => void; role?: string }) => {
   const isAdmin = role === 'admin'
+  // Common removal reasons from System settings, offered as one-click picks.
+  const removalReasons = useAppSettings()?.reasons.removal ?? []
   // Admins look across every PIC by default; everyone else sees their own records.
   const [picScope, setPicScope] = useState('all')
   // A sales manager an admin gave access to other PICs can switch to one of them
@@ -146,6 +149,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       message: 'Why should this contact be removed from active CRM lists?',
       confirmLabel: 'Remove',
       danger: true,
+      suggestions: removalReasons,
       checkboxLabel: companyName
         ? `Block entire company (${companyName}) and all associated contacts`
         : 'Block entire company and all associated contacts',

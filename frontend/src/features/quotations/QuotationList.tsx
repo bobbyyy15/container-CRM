@@ -15,8 +15,11 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { QuotationDialog, SaleDialog, type InquiryOption, type QuotationOption } from '../pipeline/PipelineDialogs'
 import { useQuotations } from '../../hooks/useQuotations'
 import { useInquiries } from '../../hooks/useInquiries'
+import { useAppSettings } from '../../hooks/useAppSettings'
 
 const QuotationList = () => {
+  // Common removal reasons from System settings, offered as one-click picks.
+  const removalReasons = useAppSettings()?.reasons.removal ?? []
   const [revision, setRevision] = useState(0)
   const [showQuotation, setShowQuotation] = useState(false)
   const [saleQuotationId, setSaleQuotationId] = useState<string | null>(null)
@@ -70,6 +73,7 @@ const QuotationList = () => {
       message: 'Why should this quotation be removed?',
       confirmLabel: 'Remove',
       danger: true,
+      suggestions: removalReasons,
       checkboxLabel: companyName
         ? `Block entire company (${companyName}) and all associated contacts`
         : 'Block entire company and all associated contacts',
