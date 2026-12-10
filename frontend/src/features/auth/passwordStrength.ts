@@ -1,15 +1,26 @@
-// A light password-strength estimate for the set-password screen. It rewards length
-// first (a long phrase beats a short jumble), then variety, and knocks down the
-// patterns people reach for first. It is a hint, not a gate: only MIN_PASSWORD and
-// the "too common" check block the form.
+// A light password-strength estimate for the set-password and register screens.
+// The score counts four checks: upper and lower case, a number, a symbol, and 12+
+// characters. Repeats and keyboard runs knock it down. It is a hint, not a gate:
+// only MIN_PASSWORD and the "too easy to guess" check block the form.
 
 export const MIN_PASSWORD = 8;
+export const LONG_PASSWORD = 12;
+
+export type Checks = { mixedCase: boolean; number: boolean; symbol: boolean; long: boolean };
+
+export const CHECK_LABELS: { key: keyof Checks; label: string }[] = [
+  { key: 'mixedCase', label: 'Upper and lower case' },
+  { key: 'number', label: 'A number' },
+  { key: 'symbol', label: 'A symbol' },
+  { key: 'long', label: `${LONG_PASSWORD}+ characters` },
+];
 
 export type Strength = {
   /** 0 = can't use it, 1 weak, 2 fair, 3 good, 4 strong */
   score: 0 | 1 | 2 | 3 | 4;
   label: string;
   hint: string;
+  checks: Checks;
 };
 
 const COMMON = new Set([
@@ -35,9 +46,16 @@ const hasSequence = (s: string) => {
 
 export function passwordStrength(password: string, email = ''): Strength {
   const pw = password;
+  const checks: Checks = {
+    mixedCase: /[a-z]/.test(pw) && /[A-Z]/.test(pw),
+    number: /\d/.test(pw),
+    symbol: /[^A-Za-z0-9]/.test(pw),
+    long: pw.length >= LONG_PASSWORD,
+  };
+
   if (pw.length < MIN_PASSWORD) {
     const left = MIN_PASSWORD - pw.length;
-    return { score: 0, label: 'Too short', hint: `Add ${left} more character${left === 1 ? '' : 's'}.` };
+    return { score: 0, label: 'Too short', hint: `Add ${left} more character${left === 1 ? '' : 's'}.`, checks };
   }
 
   const low = pw.toLowerCase();
@@ -45,29 +63,26 @@ export function passwordStrength(password: string, email = ''): Strength {
   const local = (email.split('@')[0] ?? '').split('+')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
   const stripped = low.replace(/[^a-z]/g, '');
   if (COMMON.has(low) || COMMON.has(stripped) || (local.length >= 4 && low.replace(/[^a-z0-9]/g, '').includes(local))) {
-    return { score: 0, label: 'Too easy to guess', hint: 'Avoid common passwords and your email name.' };
+    return { score: 0, label: 'Too easy to guess', hint: 'Avoid common passwords and your email name.', checks };
   }
 
-  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length;
-  const unique = new Set(pw).size;
+  const met = Object.values(checks).filter(Boolean).length;
+  const repeats = new Set(pw).size <= 3 || /(.)\1{3,}/.test(pw); // "aaaaaaaa", "abababab"
+  const runs = hasSequence(pw);
 
-  let score = pw.length >= 20 ? 4 : pw.length >= 16 ? 3 : pw.length >= 12 ? 2 : 1;
-  if (classes >= 3) score += 1;
-  if (unique <= 3 || /(.)\1{3,}/.test(pw)) score = 1; // "aaaaaaaa", "abababab"
-  else if (hasSequence(pw)) score -= 1;
-  score = Math.max(1, Math.min(4, score));
-
+  let score = Math.max(1, met);
+  if (repeats) score = 1;
+  else if (runs) score = Math.max(1, score - 1);
   const s = score as Strength['score'];
-  if (s === 4) return { score: s, label: 'Strong', hint: 'Nice. This would be hard to guess.' };
-  if (s === 3) return { score: s, label: 'Good', hint: 'A few more characters would make it stronger.' };
-  if (s === 2) return {
-    score: s, label: 'Fair',
-    hint: classes < 3 ? 'Mix in capitals, numbers or symbols.' : 'Make it longer. A short phrase works well.',
+
+  const label = ['', 'Weak', 'Fair', 'Good', 'Strong'][s];
+  if (repeats) return { score: s, label, hint: 'Avoid repeating the same characters.', checks };
+  if (runs) return { score: s, label, hint: 'Avoid runs like "1234" or "abcd".', checks };
+  if (s === 4) return { score: s, label, hint: 'Nice. This would be hard to guess.', checks };
+
+  const missing = CHECK_LABELS.filter(c => !checks[c.key]).map(c => c.key);
+  const phrase: Record<keyof Checks, string> = {
+    mixedCase: /[A-Z]/.test(pw) ? 'a lowercase letter' : 'a capital letter', number: 'a number', symbol: 'a symbol', long: 'more characters',
   };
-  return {
-    score: s, label: 'Weak',
-    hint: unique <= 3 || /(.)\1{3,}/.test(pw) ? 'Avoid repeating the same characters.'
-      : hasSequence(pw) ? 'Avoid runs like "1234" or "abcd".'
-      : 'Make it longer, or try a short phrase of unrelated words.',
-  };
+  return { score: s, label, hint: `Try adding ${missing.slice(0, 2).map(k => phrase[k]).join(' and ')}.`, checks };
 }
