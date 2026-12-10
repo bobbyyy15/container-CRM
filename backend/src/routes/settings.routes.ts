@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { SettingsController } from '../controllers/settings.controller';
+import { AppSettingsController } from '../controllers/appSettings.controller';
 import { requireRoles } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -18,5 +19,10 @@ router.patch('/territories', ADMIN_ONLY, SettingsController.updateTerritories);
 router.get('/daily-activity/recent',  SettingsController.listRecentActivity);
 router.get('/daily-activity',         SettingsController.getDailyActivity);
 router.post('/daily-activity',        SettingsController.upsertDailyActivity);
+
+// System settings page sections (migration 084). Readable by everyone except the
+// admin-only sections; only admins change them.
+router.get('/app',                    AppSettingsController.get);
+router.put('/app/:key',   ADMIN_ONLY, AppSettingsController.update);
 
 export default router;

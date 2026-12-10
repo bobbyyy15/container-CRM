@@ -14,6 +14,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          summary: string
+          target_id: string | null
+          target_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          summary: string
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          summary?: string
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cities: {
         Row: {
           created_at: string
@@ -1321,6 +1393,62 @@ export type Database = {
           },
         ]
       }
+      pic_access_grants: {
+        Row: {
+          can_edit: boolean
+          created_at: string
+          expires_at: string | null
+          granted_by: string | null
+          grantee_profile_id: string
+          id: string
+          pic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          can_edit?: boolean
+          created_at?: string
+          expires_at?: string | null
+          granted_by?: string | null
+          grantee_profile_id: string
+          id?: string
+          pic_id: string
+          updated_at?: string
+        }
+        Update: {
+          can_edit?: boolean
+          created_at?: string
+          expires_at?: string | null
+          granted_by?: string | null
+          grantee_profile_id?: string
+          id?: string
+          pic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pic_access_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pic_access_grants_grantee_profile_id_fkey"
+            columns: ["grantee_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pic_access_grants_pic_id_fkey"
+            columns: ["pic_id"]
+            isOneToOne: false
+            referencedRelation: "pics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pics: {
         Row: {
           created_at: string
@@ -2007,6 +2135,7 @@ export type Database = {
       }
     }
     Functions: {
+      app_setting: { Args: { p_key: string | null }; Returns: Json }
       apply_inquiry_alternative: {
         Args: { p_actor_id: string | null; p_inquiry_id: string | null }
         Returns: {
@@ -2243,6 +2372,7 @@ export type Database = {
           p_email?: string | null
           p_follow_up_date?: string | null
           p_needed_by_date?: string | null
+          p_new_contact?: boolean | null
           p_phone?: string | null
           p_pic_id?: string | null
           p_quantity?: number | null
@@ -2302,6 +2432,7 @@ export type Database = {
           p_date_added?: string | null
           p_email?: string | null
           p_industry?: string | null
+          p_new_contact?: boolean | null
           p_phone?: string | null
           p_pic_id?: string | null
           p_service_location?: string | null
@@ -2391,6 +2522,7 @@ export type Database = {
           p_email?: string | null
           p_follow_up_date?: string | null
           p_follow_up_notes?: string | null
+          p_new_contact?: boolean | null
           p_notes?: string | null
           p_phone?: string | null
           p_pic_id?: string | null
@@ -2505,6 +2637,10 @@ export type Database = {
         }
         Returns: Json
       }
+      find_contact_by_identity: {
+        Args: { p_email: string | null; p_phone: string | null }
+        Returns: Json
+      }
       find_customer_account_by_contact: {
         Args: { p_email: string | null; p_phone: string | null }
         Returns: {
@@ -2530,6 +2666,7 @@ export type Database = {
           p_contact_person: string | null
           p_country: string | null
           p_email: string | null
+          p_new_contact?: boolean | null
           p_phone: string | null
           p_state_province: string | null
         }
@@ -2674,6 +2811,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      pic_transfer_duplicates: {
+        Args: { p_source_pic_id: string | null; p_target_profile_id: string | null }
+        Returns: Json
+      }
       process_prospect_import_batch: {
         Args: {
           p_actor_id: string | null
@@ -2752,6 +2893,16 @@ export type Database = {
       }
       restore_removed_entry: {
         Args: { p_actor_id: string | null; p_removed_id: string | null }
+        Returns: Json
+      }
+      transfer_pic: {
+        Args: {
+          p_actor_id: string | null
+          p_keep_duplicates: boolean | null
+          p_mode: string | null
+          p_source_pic_id: string | null
+          p_target_profile_id: string | null
+        }
         Returns: Json
       }
       update_contract_lifecycle: {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -73,6 +74,15 @@ const reportTabs = (r: any) => {
     },
   ]
 }
+
+// Module level on purpose: defined inside the component it would be a new type on
+// every render, remounting its contents (and resetting the rolling figures).
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="chart-card report-block" style={{ marginBottom: 16 }}>
+    <h2 className="chart-title" style={{ marginBottom: 12 }}>{title}</h2>
+    {children}
+  </section>
+)
 
 const MonthlyReport = () => {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
@@ -163,13 +173,6 @@ const MonthlyReport = () => {
     { label: 'Google Sheet',  run: exportSheet },
   ]
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="chart-card report-block" style={{ marginBottom: 16 }}>
-      <h2 className="chart-title" style={{ marginBottom: 12 }}>{title}</h2>
-      {children}
-    </section>
-  )
-
   return (
     <div className="page-scroll">
       <div className="page-header no-print">
@@ -228,7 +231,7 @@ const MonthlyReport = () => {
           ].map(k => (
             <div key={k.label} className="stat-cell">
               <div className="stat-label">{k.label}</div>
-              <div className="stat-value">{sk(k.val, 96, 20)}</div>
+              <div className="stat-value"><RollingNumber value={k.val} /></div>
             </div>
           ))}
         </div>
@@ -247,7 +250,7 @@ const MonthlyReport = () => {
             ].map(x => (
               <div key={x.k}>
                 <div className="stat-label">{x.k}</div>
-                <div className="stat-value" style={{ fontSize: 18, color: (x as any).color || 'var(--t1)' }}>{sk(x.v, 56, 18)}</div>
+                <div className="stat-value" style={{ fontSize: 18, color: (x as any).color || 'var(--t1)' }}><RollingNumber value={x.v} /></div>
               </div>
             ))}
           </div>
@@ -255,7 +258,7 @@ const MonthlyReport = () => {
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--t3)', marginBottom: 6 }}>
                 <span>Gross profit target</span>
-                <span>{sk(`${money(s.gross_profit)} of ${money(profitTarget)} · ${profitPct}%`, 160)}</span>
+                <span>{`${money(s.gross_profit)} of ${money(profitTarget)} · ${profitPct}%`}</span>
               </div>
               <div className="prog"><div className="prog-fill" style={{ width: `${Math.min(100, profitPct ?? 0)}%`, background: (profitPct ?? 0) >= 100 ? 'var(--green-dot)' : 'var(--t1)' }} /></div>
             </div>
@@ -275,7 +278,7 @@ const MonthlyReport = () => {
             ].map(x => (
               <div key={x.k} className="stat-cell">
                 <div className="stat-label">{x.k}</div>
-                <div className="stat-value" style={{ fontSize: 18 }}>{sk(num(x.v), 40, 18)}</div>
+                <div className="stat-value" style={{ fontSize: 18 }}><RollingNumber value={num(x.v)} /></div>
               </div>
             ))}
           </div>

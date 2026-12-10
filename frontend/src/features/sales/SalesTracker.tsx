@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -27,7 +28,7 @@ const COLUMN_COUNT = 19
 const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
 import SegmentPill from '../../components/ui/SegmentPill'
 
-const SalesTracker = () => {
+const SalesTracker = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
   const [showSale, setShowSale] = useState(false)
   const [showManualSale, setShowManualSale] = useState(false)
@@ -168,6 +169,7 @@ const SalesTracker = () => {
       )}
       {showManualSale && (
         <NewManualSaleDialog
+          isAdmin={role === 'admin'}
           onClose={() => setShowManualSale(false)}
           onSaved={() => setRevision(value => value + 1)}
         />
@@ -210,7 +212,7 @@ const SalesTracker = () => {
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value">{k.val}</div>
+            <div className="stat-value"><RollingNumber value={k.val} /></div>
             {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}

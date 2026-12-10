@@ -2,6 +2,7 @@
  * New inquiry: from a warm lead or entered manually against a company.
  */
 import { useEffect, useState, type FormEvent } from 'react'
+import { confirmContactMatch } from './confirmContactMatch'
 import { api } from '../../lib/api'
 import { TerritoryWarning } from '../../lib/territories'
 import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
@@ -17,7 +18,9 @@ import {
 } from '../../lib/places'
 import { useCatalog, usePics, type WarmLeadOption, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
 
-export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, customerAccountId, onClose, onSaved }: {
+export const NewInquiryDialog = ({ isAdmin = false, warmLeads, initialId, initialIdentity, customerAccountId, onClose, onSaved }: {
+  /** Only admins choose the PIC; everyone else owns what they add. */
+  isAdmin?: boolean
   warmLeads: WarmLeadOption[]
   initialId?: string
   initialIdentity?: string
@@ -141,7 +144,10 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, custom
           city: formatCityTitleCase(city.trim()) || undefined,
         })
       } else {
+        const decision = await confirmContactMatch({ phone, email, contactPerson, companyName })
+        if (!decision) return
         await api.post('/leads/inquiries', {
+          newContact: decision.newContact || undefined,
           ...shared,
           companyName: companyName.trim(),
           contactPerson: contactPerson.trim() || undefined,
@@ -239,13 +245,15 @@ export const NewInquiryDialog = ({ warmLeads, initialId, initialIdentity, custom
                 <FieldLabel label="Contact person" optional />
                 <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
               </div>
-              <div>
-                <FieldLabel label="PIC (account owner)" optional />
-                <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
-                  <option value="">Unassigned</option>
-                  {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
-                </select>
-              </div>
+              {isAdmin && (
+                <div>
+                  <FieldLabel label="PIC (account owner)" optional />
+                  <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
+                    <option value="">Unassigned (assign to me)</option>
+                    {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <FieldLabel label="Phone" optional />
                 <input

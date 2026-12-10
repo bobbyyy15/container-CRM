@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { useInquiries } from '../../hooks/useInquiries'
 import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
 
@@ -71,9 +72,9 @@ const InquiryFunnel = ({ role }: { role?: string }) => {
           </>
         ) : <>
         <div className="stat-strip" aria-label="Funnel totals">
-          <div className="stat-cell"><div className="stat-label">All inquiries</div><div className="stat-value">{total.toLocaleString()}</div></div>
-          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value">{converted.toLocaleString()} <span className="muted" style={{ fontSize: 13 }}>{pct(converted, total)}%</span></div></div>
-          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost, rejected or removed</span></div><div className="stat-value">{closedCount.toLocaleString()} <span className="muted" style={{ fontSize: 13 }}>{pct(closedCount, total)}%</span></div></div>
+          <div className="stat-cell"><div className="stat-label">All inquiries</div><div className="stat-value"><RollingNumber value={total.toLocaleString()} /></div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status ok">Converted to sale</span></div><div className="stat-value"><RollingNumber value={converted.toLocaleString()} /> <span className="muted" style={{ fontSize: 13 }}>{pct(converted, total)}%</span></div></div>
+          <div className="stat-cell"><div className="stat-label"><span className="status bad">Lost, rejected or removed</span></div><div className="stat-value"><RollingNumber value={closedCount.toLocaleString()} /> <span className="muted" style={{ fontSize: 13 }}>{pct(closedCount, total)}%</span></div></div>
         </div>
         <section className="chart-card">
           <div className="chart-header">
@@ -87,7 +88,7 @@ const InquiryFunnel = ({ role }: { role?: string }) => {
             return (
               <div key={s.label} className="bar-row funnel-row">
                 <span className="bar-label"><span className="muted" style={{ width: 16 }}>{i + 1}</span>{s.label}</span>
-                <span className="bar-num">{s.count} <span className="muted">· {pct(s.count, total)}%</span></span>
+                <span className="bar-num"><RollingNumber value={s.count} /> <span className="muted">· {pct(s.count, total)}%</span></span>
                 <span className="bar-track"><span style={{ width: `${pctOfMax}%`, minWidth: s.count > 0 ? 4 : 0, background: s.color }} /></span>
               </div>
             )

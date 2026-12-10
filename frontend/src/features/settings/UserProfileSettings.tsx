@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../../config/supabase';
 import { api } from '../../lib/api';
 import { toast } from '../../lib/notify';
+import PasswordSection from './PasswordSection';
 
 export const UserProfileSettings = ({ session }: { session: any }) => {
   const [loading, setLoading] = useState(true);
@@ -138,6 +139,8 @@ export const UserProfileSettings = ({ session }: { session: any }) => {
 
           </form>
         </div>
+
+        <PasswordSection user={session?.user} />
       </div>
     </div>
   );

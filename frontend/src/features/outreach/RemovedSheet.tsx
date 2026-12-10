@@ -228,7 +228,9 @@ const RemovedSheet = () => {
                 colSpan={13}
                 icon={I.removed}
                 title="No removed records found"
-                subtitle="Nothing has been opted out or bounced. Records removed from the pipeline are listed here, and can be restored."
+                subtitle={data.length > 0
+                  ? 'No records match your search or filter. Try clearing them.'
+                  : 'Nothing has been opted out or bounced. Records removed from the pipeline are listed here, and can be restored.'}
               />
             )}
             {filtered.map((r, i) => (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askConfirm, askReason } from '../../lib/notify'
 import { Ic, I } from '../../components/ui/icons'
@@ -163,6 +164,7 @@ const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {showNewInquiry && (
         <NewInquiryDialog
+          isAdmin={role === 'admin'}
           warmLeads={warmLeads as WarmLeadOption[]}
           initialIdentity={lookup.trim() || undefined}
           onClose={() => setShowNewInquiry(false)}
@@ -198,7 +200,7 @@ const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?
         ].map(s => (
           <div key={s.label} className="stat-cell">
             <div className="stat-label">{s.label}</div>
-            <div className="stat-value">{s.val.toLocaleString()}</div>
+            <div className="stat-value"><RollingNumber value={s.val.toLocaleString()} /></div>
             <div className="stat-sub"><span className={`status ${s.tone}`}>{s.sub}</span></div>
           </div>
         ))}

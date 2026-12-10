@@ -1,7 +1,7 @@
 import { api } from './api'
 
-/** Rows per request while walking a list endpoint. */
-export const PAGE_SIZE = 1000
+/** Rows per request while walking a list endpoint. The lead lists refuse more than 500. */
+export const PAGE_SIZE = 500
 
 /**
  * Reads an entire list endpoint, page by page, instead of showing whatever fitted in the
@@ -27,6 +27,13 @@ export const fetchAllPages = async (
     const rows = response.data?.data ?? []
     all.push(...rows)
     onPage?.(all)
+    // The lead lists filter on the server and report how many rows match in `meta.total`;
+    // other lists report `meta.fetched`, the rows read before their own filters ran.
+    const total = response.data?.meta?.total
+    if (typeof total === 'number' && response.data?.meta?.fetched === undefined) {
+      if (all.length >= total || rows.length === 0) return all
+      continue
+    }
     const fetched = response.data?.meta?.fetched ?? rows.length
     if (fetched < PAGE_SIZE) return all
     // A safety stop: something is wrong if a list never reports a short page.

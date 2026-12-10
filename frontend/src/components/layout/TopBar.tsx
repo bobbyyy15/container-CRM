@@ -16,9 +16,15 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   contract_created: { icon: I.contract, color: 'var(--brand)' },
   contract_updated: { icon: I.contract, color: 'var(--brand)' },
   pickup_completed: { icon: I.pickup, color: 'var(--green)' },
+  password_suggested: { icon: I.key, color: 'var(--brand)' },
 }
 
-/** Where a notification leads, by what it is about and who is reading it. */
+/** Notifications that open a set screen by their type, whatever record they mention. */
+const NOTIFICATION_TARGET: Record<string, Screen> = {
+  password_suggested: 'profile-settings',
+}
+
+/** Where any other notification leads, by what it is about and who is reading it. */
 const notificationScreen = (entityType: string | null | undefined, role?: string): Screen | null => {
   switch (entityType) {
     case 'inquiry':   return role === 'procurement' ? 'inquiry-validation' : 'inquiries'
@@ -166,7 +172,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                 <div style={{ maxHeight: 300, overflowY: 'auto' }}>
                   {notifications.length === 0 ? (
                     <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--t3)', fontSize: 12.5 }}>
-                      <Ic n={I.bell} size={24} style={{ opacity: 0.3, marginBottom: 8 }} />
+                      <Ic n={I.bell} size={24} style={{ opacity: 0.3, margin: '0 auto 8px', display: 'block' }} />
                       <div>You have no new notifications.</div>
                     </div>
                   ) : (
@@ -175,7 +181,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                       return (
                         <button type="button" key={n.id} className={`menu-row notif${n.read ? '' : ' unread'}`} onClick={() => {
                           if (!n.read) markRead(n.id)
-                          const screen = notificationScreen(n.entity_type, role)
+                          const screen = NOTIFICATION_TARGET[n.type] ?? notificationScreen(n.entity_type, role)
                           if (screen) { onNav(screen); setShowNotifs(false) }
                         }}>
                           <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--s3)', color: style.color, display: 'grid', placeItems: 'center', flexShrink: 0 }}>

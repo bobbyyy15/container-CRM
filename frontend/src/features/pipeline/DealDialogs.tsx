@@ -6,6 +6,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../lib/api'
 import AccountChoice, { accountChoiceError, type AccountChoiceValue } from '../sales/AccountChoice'
 import { type InquiryOption, type QuotationOption, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
+import { useAppSettings } from '../../hooks/useAppSettings'
+
+/** Today plus `days`, as YYYY-MM-DD in local time (for a date input). */
+const inDays = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 export const QuotationDialog = ({ inquiries, initialId, onClose, onSaved }: {
   inquiries: InquiryOption[]
@@ -20,6 +28,15 @@ export const QuotationDialog = ({ inquiries, initialId, onClose, onSaved }: {
   const [validUntil, setValidUntil] = useState('')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+
+  // Pre-fill "valid until" from System settings (the user can still change or clear it).
+  const validityDays = useAppSettings()?.documents.quote_validity_days ?? null
+  const [validityApplied, setValidityApplied] = useState(false)
+  useEffect(() => {
+    if (validityApplied || !validityDays) return
+    setValidityApplied(true)
+    setValidUntil(current => current || inDays(validityDays))
+  }, [validityDays, validityApplied])
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

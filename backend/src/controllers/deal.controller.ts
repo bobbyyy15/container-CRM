@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { resolveCreatePic } from '../utils/createPic';
 import { supabaseAdmin } from '../config/supabase';
 import { NotifyService, saleRef } from '../services/notify.service';
 import { DealService } from '../services/deal.service';
@@ -127,8 +128,8 @@ export class DealController {
       const payload = CreateManualSaleSchema.parse(req.body);
       const userId = req.auth!.user.id;
 
-      // DATA SILOS ENFORCEMENT
-      const picId = requirePicId(req, res);
+      // Admins may pick the PIC; otherwise (or when left unassigned) the creator owns it.
+      const picId = await resolveCreatePic(req, res, payload.picId);
       if (!picId) return;
       payload.picId = picId;
 

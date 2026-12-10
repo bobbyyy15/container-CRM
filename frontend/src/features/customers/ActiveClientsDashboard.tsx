@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import RollingNumber from '../../components/ui/RollingNumber'
 import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
@@ -96,6 +97,7 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         </div>
         {showNewInquiry && (
           <NewInquiryDialog
+            isAdmin={role === 'admin'}
             warmLeads={warmLeads as WarmLeadOption[]}
             onClose={() => setShowNewInquiry(false)}
             onSaved={() => { setShowNewInquiry(false); setRevision(r => r + 1) }}
@@ -103,12 +105,14 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         )}
         {showManualSale && (
           <NewManualSaleDialog
+            isAdmin={role === 'admin'}
             onClose={() => setShowManualSale(false)}
             onSaved={() => { setShowManualSale(false); setRevision(r => r + 1) }}
           />
         )}
         {inquiryFor && (
           <NewInquiryDialog
+            isAdmin={role === 'admin'}
             warmLeads={warmLeads as WarmLeadOption[]}
             initialIdentity={inquiryFor.identity}
             customerAccountId={inquiryFor.accountId}
@@ -118,6 +122,7 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         )}
         {saleInitialData && (
           <NewManualSaleDialog
+            isAdmin={role === 'admin'}
             initialData={saleInitialData}
             onClose={() => setSaleInitialData(null)}
             onSaved={() => { setSaleInitialData(null); setRevision(r => r + 1) }}
@@ -136,8 +141,8 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         ].map((k, i) => (
           <div key={i} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value">{customers.stale ? <Skeleton width={72} height={20} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : k.val}</div>
-            {k.sub && <div className="stat-sub">{customers.stale ? <Skeleton width={64} height={10} style={{ display: 'inline-block', verticalAlign: 'middle' }} /> : k.sub}</div>}
+            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
       </div>

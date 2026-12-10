@@ -6,6 +6,13 @@ import Login from './Login'
 import AppShell from './app/AppShell'
 import AuthTransition, { measureLoginLogo, type LogoRect } from './features/auth/AuthTransition'
 import { GOOGLE_REDIRECT_FLAG, saveGoogleConnection } from './features/auth/googlePopup'
+import PendingApproval from './features/auth/PendingApproval'
+import { loadAppSettings } from './hooks/useAppSettings'
+import { hasPassword, otherProviders } from './features/auth/accountPassword'
+
+// Ask for the one-time "set a password" reminder at most once per page load. The server
+// decides whether it's needed and never creates it twice.
+let passwordSuggestionAsked = false
 
 const ResetPassword = lazy(() => import('./features/settings/ResetPassword'))
 
@@ -18,17 +25,25 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const [currentProfile, setCurrentProfile] = useState<{ role?: string } | null>(null)
+  // Signed in, but the account is inactive (waiting for approval, or deactivated).
+  const [inactive, setInactive] = useState(false)
   const [flood, setFlood] = useState<Flood | null>(null)
   // The auth listener is registered once, so it reads these through refs.
   const sessionRef = useRef<any>(null)
   const checkingRef = useRef(true)
 
   useEffect(() => {
-    if (!session) { setCurrentProfile(null); return }
+    if (!session) { setCurrentProfile(null); setInactive(false); return }
     api.get('/auth/me').then(res => {
       const p = res.data.data
+      setInactive(false)
       setCurrentProfile(p)
-    }).catch(console.error)
+      // System settings used outside React (company details on PDF exports).
+      loadAppSettings().catch(() => {})
+    }).catch(err => {
+      if (err.response?.data?.error?.code === 'PROFILE_INACTIVE') setInactive(true)
+      else console.error(err)
+    })
   }, [session])
 
   useEffect(() => {
@@ -69,7 +84,17 @@ export default function App() {
   // Fade out the startup screen (index.html) once there is something whole to
   // show: the login, or the workspace with its profile loaded so the sidebar and
   // role-based pages don't appear half-empty. A ceiling covers a hung request.
-  const booted = !authChecking && (!session || isPasswordRecovery || currentProfile !== null)
+  // Arrived from an admin's invite link and hasn't chosen a password yet. Someone who
+  // signed in with Google instead doesn't need one.
+  const sessionUser = session?.user
+  const needsInvitePassword = Boolean(
+    sessionUser?.invited_at
+    && !sessionUser.user_metadata?.password_set
+    // Mirrors isPendingInvite in backend/src/utils/invites.ts.
+    && ![...(sessionUser.identities ?? []).map((identity: { provider: string }) => identity.provider), ...((sessionUser.app_metadata?.providers as string[] | undefined) ?? [])]
+      .some(provider => provider !== 'email'),
+  )
+  const booted = !authChecking && (!session || isPasswordRecovery || needsInvitePassword || currentProfile !== null || inactive)
   useEffect(() => {
     const boot = document.getElementById('boot')
     if (!boot) return
@@ -88,18 +113,31 @@ export default function App() {
   const overlay = flood && (
     <AuthTransition
       from={flood.from}
-      ready={currentProfile !== null}
+      ready={currentProfile !== null || inactive}
       onCovered={() => setFlood(f => f && { ...f, covered: true })}
       onDone={() => setFlood(null)}
     />
   )
 
+  // People who only sign in with Google get a one-time reminder that a password is a
+  // useful backup (see NotificationController.suggestPassword).
+  const signedInUser = session?.user
+  useEffect(() => {
+    if (!currentProfile || !signedInUser || passwordSuggestionAsked || hasPassword(signedInUser) || !otherProviders(signedInUser).length) return
+    passwordSuggestionAsked = true
+    api.post('/notifications/password-suggestion').catch(() => { passwordSuggestionAsked = false })
+  }, [currentProfile, signedInUser])
+
   // The startup screen in index.html covers this.
   if (authChecking) return null
-  if (isPasswordRecovery) return (
+  if (isPasswordRecovery || needsInvitePassword) return (
     <>
       <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
-        <ResetPassword onDone={() => setIsPasswordRecovery(false)} />
+        <ResetPassword
+          mode={isPasswordRecovery ? 'reset' : 'invite'}
+          email={sessionUser?.email}
+          onDone={() => setIsPasswordRecovery(false)}
+        />
       </Suspense>
       <ToastHost />
     </>
@@ -109,7 +147,9 @@ export default function App() {
   const showLogin = !session || (flood && !flood.covered)
   return (
     <>
-      {showLogin ? <><Login onLogin={() => {}} /><ToastHost /></> : <AppShell session={session} currentProfile={currentProfile} />}
+      {showLogin ? <><Login onLogin={() => {}} /><ToastHost /></>
+        : inactive ? <PendingApproval email={session?.user?.email} />
+        : <AppShell session={session} currentProfile={currentProfile} />}
       {overlay}
     </>
   )

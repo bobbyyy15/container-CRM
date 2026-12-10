@@ -2,6 +2,7 @@
  * New prospect, entered manually.
  */
 import { useState, type FormEvent } from 'react'
+import { confirmContactMatch } from './confirmContactMatch'
 import { api } from '../../lib/api'
 import { TerritoryWarning } from '../../lib/territories'
 import { formatPhoneNumber, formatPhoneAsYouType, hasAtSymbol } from '../../lib/formatters'
@@ -21,7 +22,9 @@ import { usePics, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
 
 const INDUSTRY_OPTIONS = ['Containers', 'Farms', 'Construction', 'Trucking', 'Logistics', 'Storage', 'Others']
 
-export const NewProspectDialog = ({ onClose, onSaved }: {
+export const NewProspectDialog = ({ isAdmin = false, onClose, onSaved }: {
+  /** Only admins choose the PIC; everyone else owns what they add. */
+  isAdmin?: boolean
   onClose: () => void
   onSaved: () => void
 }) => {
@@ -98,7 +101,10 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
     setWorking(true)
     setError('')
     try {
+      const decision = await confirmContactMatch({ phone, email, contactPerson, companyName })
+      if (!decision) return
       await api.post('/leads/prospects', {
+        newContact: decision.newContact || undefined,
         companyName: companyName.trim(),
         contactPerson: contactPerson.trim() || undefined,
         phone: formatPhoneNumber(phone).trim() || undefined,
@@ -152,13 +158,15 @@ export const NewProspectDialog = ({ onClose, onSaved }: {
             <FieldLabel label="Email" optional />
             <input className="inp" type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@company.com" />
           </div>
-          <div>
-            <FieldLabel label="PIC" optional />
-            <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
-              <option value="">Unassigned</option>
-              {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
-            </select>
-          </div>
+          {isAdmin && (
+            <div>
+              <FieldLabel label="PIC" optional />
+              <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
+                <option value="">Unassigned (assign to me)</option>
+                {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <FieldLabel label="Category" required />
             <select className="inp" value={category} onChange={event => setCategory(event.target.value as typeof category)}>

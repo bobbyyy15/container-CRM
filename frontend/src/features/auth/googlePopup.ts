@@ -21,7 +21,7 @@ export const GOOGLE_POPUP_NAME = 'crm-google-auth'
 /** Set before a full-page Google redirect; read once when the app loads again. */
 export const GOOGLE_REDIRECT_FLAG = 'crm-google-redirect'
 
-export type GoogleAuthMessage = { type: typeof GOOGLE_AUTH_MESSAGE; ok: boolean; message?: string }
+export type GoogleAuthMessage = { type: typeof GOOGLE_AUTH_MESSAGE; ok: boolean; message?: string; cancelled?: boolean }
 export type GooglePopupResult =
   | { status: 'signed-in' }
   | { status: 'cancelled' }
@@ -92,7 +92,9 @@ export const signInWithGooglePopup = (): Promise<GooglePopupResult> => {
       if (event.origin !== window.location.origin) return
       const data = event.data as GoogleAuthMessage
       if (!data || data.type !== GOOGLE_AUTH_MESSAGE) return
-      finish(data.ok ? { status: 'signed-in' } : { status: 'error', message: data.message || 'Google sign-in failed.' })
+      finish(data.ok ? { status: 'signed-in' }
+        : data.cancelled ? { status: 'cancelled' }
+        : { status: 'error', message: data.message || "Google sign-in didn't finish. Try again." })
     }
     window.addEventListener('message', onMessage)
 

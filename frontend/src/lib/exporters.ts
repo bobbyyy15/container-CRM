@@ -31,7 +31,13 @@ export const exportToGoogleSheet = async (data: any[], filename: string) => {
 }
 
 
-export const COMPANY_NAME = 'WaveContainers'
+const DEFAULT_COMPANY_NAME = 'WaveContainers'
+
+// Company details printed on PDF exports, from System settings (set by useAppSettings).
+let exportCompany = { name: DEFAULT_COMPANY_NAME, address: '', phone: '', email: '', website: '' }
+export const setExportCompany = (company: typeof exportCompany) => {
+  exportCompany = { ...company, name: company.name.trim() || DEFAULT_COMPANY_NAME }
+}
 
 
 export const PDF_NAVY: [number, number, number] = [22, 38, 92]
@@ -104,17 +110,23 @@ export const downloadPdfDocument = async (opts: {
       doc.text(opts.title, margin, margin + 14)
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...PDF_BLUE)
-      doc.text(`${COMPANY_NAME}${opts.scope ? ` | ${opts.scope}` : ''}`, margin, margin + 30)
+      doc.text(`${exportCompany.name}${opts.scope ? ` | ${opts.scope}` : ''}`, margin, margin + 30)
 
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...PDF_GREY)
       doc.text(`Generated: ${generated}  |  Records: ${totalRecords}`, margin, margin + 44)
 
-      // Wordmark, right-aligned (no logo asset is bundled)
+      // Wordmark, right-aligned (no logo asset is bundled). A company name set in
+      // System settings replaces the WaveContainers wordmark.
       doc.setFontSize(13); doc.setFont('helvetica', 'bold')
-      const rest = 'Containers'
-      const restW = doc.getTextWidth(rest)
-      doc.setTextColor(...PDF_NAVY); doc.text(rest, pageW - margin - restW, margin + 14)
-      doc.setTextColor(...PDF_TEAL); doc.text('Wave', pageW - margin - restW - doc.getTextWidth('Wave'), margin + 14)
+      if (exportCompany.name === DEFAULT_COMPANY_NAME) {
+        const rest = 'Containers'
+        const restW = doc.getTextWidth(rest)
+        doc.setTextColor(...PDF_NAVY); doc.text(rest, pageW - margin - restW, margin + 14)
+        doc.setTextColor(...PDF_TEAL); doc.text('Wave', pageW - margin - restW - doc.getTextWidth('Wave'), margin + 14)
+      } else {
+        doc.setTextColor(...PDF_NAVY)
+        doc.text(exportCompany.name, pageW - margin - doc.getTextWidth(exportCompany.name), margin + 14)
+      }
 
       doc.setDrawColor(...PDF_TEAL); doc.setLineWidth(1.4)
       doc.line(margin, margin + 54, pageW - margin, margin + 54)
@@ -122,7 +134,9 @@ export const downloadPdfDocument = async (opts: {
       // Footer
       const page = doc.getNumberOfPages()
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...PDF_GREY)
-      doc.text(`${COMPANY_NAME} · Container CRM`, margin, pageH - 20)
+      const contact = [exportCompany.address, exportCompany.phone, exportCompany.email, exportCompany.website]
+        .map(v => v.trim()).filter(Boolean).join(' · ')
+      doc.text(`${exportCompany.name}${contact ? ` · ${contact}` : ' · Container CRM'}`, margin, pageH - 20)
       const pageLabel = `Page ${page}`
       doc.text(pageLabel, pageW - margin - doc.getTextWidth(pageLabel), pageH - 20)
     }
