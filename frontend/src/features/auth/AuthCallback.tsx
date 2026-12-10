@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../config/supabase'
 import { GOOGLE_AUTH_MESSAGE, saveGoogleConnection, type GoogleAuthMessage } from './googlePopup'
+import { readUrlAuthError, friendlyAuthError } from './authErrors'
 
 /**
  * /auth/callback, where Google sends the sign-in popup back.
@@ -10,13 +11,6 @@ import { GOOGLE_AUTH_MESSAGE, saveGoogleConnection, type GoogleAuthMessage } fro
  * sending, tells the window that opened it, and closes. Opened without a popup
  * (some phones open it as a tab), it continues into the app instead.
  */
-
-/** Google or Supabase report a failure in the query string or the hash. */
-const urlError = () => {
-  const params = new URLSearchParams(window.location.search)
-  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  return params.get('error_description') || hash.get('error_description') || params.get('error') || hash.get('error')
-}
 
 // React StrictMode runs effects twice in development; finish the sign-in once.
 let started = false
@@ -34,11 +28,16 @@ export default function AuthCallback() {
     if (started) return
     started = true
     const finish = async () => {
-      const err = urlError()
-      if (err) {
-        notifyOpener({ type: GOOGLE_AUTH_MESSAGE, ok: false, message: err.replace(/\+/g, ' ') })
+      const urlErr = readUrlAuthError()
+      if (urlErr) {
+        const message = friendlyAuthError(urlErr)
+        // No message means they cancelled on Google's screen: not an error to show.
+        notifyOpener(message
+          ? { type: GOOGLE_AUTH_MESSAGE, ok: false, message }
+          : { type: GOOGLE_AUTH_MESSAGE, ok: false, cancelled: true })
         if (window.opener) window.close()
-        else setFailure(err.replace(/\+/g, ' '))
+        else if (message) setFailure(message)
+        else window.location.replace('/')
         return
       }
 
@@ -72,7 +71,7 @@ export default function AuthCallback() {
         <img src="/brand/containercrm-horizontal.svg" alt="Container CRM" width={142} height={34} />
         {failure ? (
           <>
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--t2, #334155)' }}>Google sign-in didn't complete: {failure}</p>
+            <p style={{ margin: 0, fontSize: 14, color: 'var(--t2, #334155)' }}>{failure}</p>
             <a href="/" style={{ fontSize: 13, color: 'var(--brand, #315EF6)' }}>Back to sign in</a>
           </>
         ) : (

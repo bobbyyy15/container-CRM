@@ -11,13 +11,6 @@ const reasonList = z.array(text(80).min(1, 'A reason cannot be empty.')).max(30,
   .transform(list => [...new Set(list)]);
 
 export const APP_SETTING_SCHEMAS = {
-  signup: z.object({
-    require_approval: z.boolean(),
-    allowed_domains: z.array(
-      text(100).toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Enter domains like yourcompany.com, without the @.'),
-    ).max(20).transform(list => [...new Set(list)]),
-    default_role: z.enum(['sales_manager', 'procurement', 'operations']),
-  }),
   documents: z.object({
     quote_validity_days: z.number().int().min(1).max(365).nullable(),
     contract_prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,6}$/, 'Use 1 to 6 letters or digits for the prefix.'),
@@ -56,7 +49,6 @@ export const APP_SETTING_KEYS = Object.keys(APP_SETTING_SCHEMAS) as AppSettingKe
 export const isAppSettingKey = (key: string): key is AppSettingKey => key in APP_SETTING_SCHEMAS;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  signup: { require_approval: false, allowed_domains: [], default_role: 'sales_manager' },
   documents: {
     quote_validity_days: null,
     contract_prefix: 'CT',
@@ -69,4 +61,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 };
 
 /** Sections only admins may read (the rest are needed by everyday screens). */
-export const ADMIN_ONLY_SETTINGS: AppSettingKey[] = ['signup', 'notifications'];
+// Sign-up and approval was removed when accounts became invite-only (new sign-ups are
+// turned off in Supabase). Its database rule, apply_signup_policy, has nothing stored
+// to apply and nothing here can store it.
+export const ADMIN_ONLY_SETTINGS: AppSettingKey[] = ['notifications'];

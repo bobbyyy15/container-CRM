@@ -12,12 +12,6 @@ import { Ic, I } from '../../components/ui/icons'
 
 type Section = keyof AppSettings
 
-const ROLE_OPTIONS = [
-  { value: 'sales_manager', label: 'Sales manager' },
-  { value: 'procurement', label: 'Procurement' },
-  { value: 'operations', label: 'Operations' },
-] as const
-
 const lines = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean)
 
 /** Draft state for one section, reset whenever the saved value changes. */
@@ -123,106 +117,6 @@ const Toggle = ({ checked, onChange, label, hint }: { checked: boolean; onChange
     <input type="checkbox" role="switch" className="sys-switch" checked={checked} onChange={e => onChange(e.target.checked)} />
   </label>
 )
-
-// ---- Sign-up and approval -------------------------------------------------------
-
-const MAX_DOMAINS = 20
-const DOMAIN_RE = /^[a-z0-9.-]+\.[a-z]{2,}$/
-
-/** Accepts "yourcompany.com", "@yourcompany.com", "sam@yourcompany.com" or a website address. */
-const normaliseDomain = (raw: string) => {
-  let value = raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')
-  if (value.includes('@')) value = value.slice(value.lastIndexOf('@') + 1)
-  return value
-}
-
-const DomainList = ({ domains, onChange, pending, onPending }: {
-  domains: string[]; onChange: (next: string[]) => void; pending: string; onPending: (v: string) => void
-}) => {
-  const [error, setError] = useState('')
-  const add = () => {
-    const domain = normaliseDomain(pending)
-    if (!domain) return
-    if (!DOMAIN_RE.test(domain)) { setError('Enter a domain like yourcompany.com.'); return }
-    if (domains.includes(domain)) { setError(`${domain} is already on the list.`); return }
-    if (domains.length >= MAX_DOMAINS) { setError(`You can add up to ${MAX_DOMAINS} domains.`); return }
-    onChange([...domains, domain])
-    onPending('')
-    setError('')
-  }
-  return (
-    <div className="sys-field">
-      <label className="form-label" htmlFor="signup-domain-new">Allowed email domains</label>
-      <div className="sys-add">
-        <input
-          id="signup-domain-new" className="inp" value={pending} placeholder="yourcompany.com"
-          aria-invalid={error ? true : undefined} aria-describedby="signup-domain-hint"
-          onChange={e => { onPending(e.target.value); if (error) setError('') }}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } }}
-        />
-        <button type="button" className="btn btn-secondary" onClick={add} disabled={!pending.trim()}>Add</button>
-      </div>
-      {error && <div className="sys-error" role="alert">{error}</div>}
-      {domains.length > 0 && (
-        <ul className="sys-chips" aria-label="Allowed domains">
-          {domains.map(d => (
-            <li key={d} className="sys-chip">
-              <span>{d}</span>
-              <button type="button" aria-label={`Remove ${d}`} onClick={() => onChange(domains.filter(x => x !== d))}>
-                <Ic n={I.x} size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="sys-hint" id="signup-domain-hint">
-        {domains.length === 0
-          ? 'Anyone can sign up with any email. Add a domain to let only that company’s emails in as normal; everyone else starts inactive.'
-          : 'Only emails at these domains sign up as normal. Anyone else starts inactive until an admin activates them.'}
-      </div>
-    </div>
-  )
-}
-
-export const SignupSection = () => {
-  const settings = useAppSettings()
-  const { draft, setDraft, dirty, saving, save, reset } = useDraft('signup', settings?.signup)
-  const [pending, setPending] = useState('')
-  if (!draft) return null
-  // A domain typed but not yet added is saved too, if it is valid.
-  const typed = normaliseDomain(pending)
-  const withPending = typed && DOMAIN_RE.test(typed) && !draft.allowed_domains.includes(typed)
-    ? { ...draft, allowed_domains: [...draft.allowed_domains, typed] }
-    : draft
-
-  return (
-    <SectionShell
-      id="set-signup" title="Sign-up and approval"
-      sub="Who can create an account from the login page, and what they get."
-      footer={<SaveBar dirty={dirty || !!pending.trim()} saving={saving} onSave={async () => { if (await save(withPending, 'Sign-up settings saved.')) setPending('') }} onReset={() => { reset(); setPending('') }} />}
-    >
-      <div className="sys-list">
-        <Toggle
-          checked={draft.require_approval}
-          onChange={v => setDraft({ ...draft, require_approval: v })}
-          label="New accounts need an admin's approval"
-          hint="They can sign in but only see a waiting screen until an admin sets them to Active on Users."
-        />
-      </div>
-      <Field label="Role for new accounts" htmlFor="signup-role" hint="Admins are only ever made by another admin.">
-        <select id="signup-role" className="sel sys-narrow" value={draft.default_role} onChange={e => setDraft({ ...draft, default_role: e.target.value as typeof draft.default_role })}>
-          {ROLE_OPTIONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
-      </Field>
-      <DomainList
-        domains={draft.allowed_domains}
-        onChange={next => setDraft({ ...draft, allowed_domains: next })}
-        pending={pending}
-        onPending={setPending}
-      />
-    </SectionShell>
-  )
-}
 
 // ---- Quotes and documents ---------------------------------------------------------
 

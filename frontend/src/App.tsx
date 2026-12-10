@@ -8,6 +8,11 @@ import AuthTransition, { measureLoginLogo, type LogoRect } from './features/auth
 import { GOOGLE_REDIRECT_FLAG, saveGoogleConnection } from './features/auth/googlePopup'
 import PendingApproval from './features/auth/PendingApproval'
 import { loadAppSettings } from './hooks/useAppSettings'
+import { hasPassword, otherProviders } from './features/auth/accountPassword'
+
+// Ask for the one-time "set a password" reminder at most once per page load. The server
+// decides whether it's needed and never creates it twice.
+let passwordSuggestionAsked = false
 
 const ResetPassword = lazy(() => import('./features/settings/ResetPassword'))
 
@@ -85,7 +90,9 @@ export default function App() {
   const needsInvitePassword = Boolean(
     sessionUser?.invited_at
     && !sessionUser.user_metadata?.password_set
-    && !(sessionUser.identities ?? []).some((identity: { provider: string }) => identity.provider !== 'email'),
+    // Mirrors isPendingInvite in backend/src/utils/invites.ts.
+    && ![...(sessionUser.identities ?? []).map((identity: { provider: string }) => identity.provider), ...((sessionUser.app_metadata?.providers as string[] | undefined) ?? [])]
+      .some(provider => provider !== 'email'),
   )
   const booted = !authChecking && (!session || isPasswordRecovery || needsInvitePassword || currentProfile !== null || inactive)
   useEffect(() => {
@@ -111,6 +118,15 @@ export default function App() {
       onDone={() => setFlood(null)}
     />
   )
+
+  // People who only sign in with Google get a one-time reminder that a password is a
+  // useful backup (see NotificationController.suggestPassword).
+  const signedInUser = session?.user
+  useEffect(() => {
+    if (!currentProfile || !signedInUser || passwordSuggestionAsked || hasPassword(signedInUser) || !otherProviders(signedInUser).length) return
+    passwordSuggestionAsked = true
+    api.post('/notifications/password-suggestion').catch(() => { passwordSuggestionAsked = false })
+  }, [currentProfile, signedInUser])
 
   // The startup screen in index.html covers this.
   if (authChecking) return null

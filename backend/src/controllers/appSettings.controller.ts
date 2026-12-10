@@ -11,7 +11,6 @@ import {
 import { logAdminAction } from '../utils/audit';
 
 const SECTION_LABEL: Record<keyof AppSettings, string> = {
-  signup: 'Sign-up and approval',
   documents: 'Quotes and documents',
   reasons: 'Reason lists',
   outreach: 'Outreach email',

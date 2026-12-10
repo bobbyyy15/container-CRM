@@ -11,6 +11,12 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_pending_validation: { icon: I.inquiry, color: 'var(--amber)' },
   inquiry_approved: { icon: I.check, color: 'var(--green)' },
   inquiry_rejected: { icon: I.x, color: 'var(--red)' },
+  password_suggested: { icon: I.key, color: 'var(--brand)' },
+}
+
+/** Notifications that open a screen when clicked, besides being marked read. */
+const NOTIFICATION_TARGET: Record<string, Screen> = {
+  password_suggested: 'profile-settings',
 }
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' }
@@ -157,7 +163,11 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                     notifications.map(n => {
                       const style = NOTIFICATION_STYLE[n.type] || { icon: I.bell, color: 'var(--brand)' }
                       return (
-                        <button type="button" key={n.id} className={`menu-row notif${n.read ? '' : ' unread'}`} onClick={() => !n.read && markRead(n.id)}>
+                        <button type="button" key={n.id} className={`menu-row notif${n.read ? '' : ' unread'}`} onClick={() => {
+                          if (!n.read) markRead(n.id)
+                          const target = NOTIFICATION_TARGET[n.type]
+                          if (target) { onNav(target); setShowNotifs(false) }
+                        }}>
                           <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--s3)', color: style.color, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                             <Ic n={style.icon} size={14} />
                           </div>

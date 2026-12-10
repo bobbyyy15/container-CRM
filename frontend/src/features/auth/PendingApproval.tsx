@@ -1,20 +1,20 @@
 import { supabase } from '../../config/supabase'
 
 /**
- * Shown to a signed-in account that is inactive: a new sign-up waiting for an admin
- * to approve it (System settings → Sign-up), or an account an admin deactivated.
+ * Shown to a signed-in account whose status is inactive. Accounts are invite-only and
+ * invites start active, so this means an admin turned the account off on Users.
  */
 const PendingApproval = ({ email }: { email?: string }) => (
   <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: 'var(--bg)' }}>
     <div className="modal" role="status" style={{ width: 420, position: 'static', animation: 'none' }}>
       <div className="modal-header">
-        <h1 className="modal-title">Waiting for approval</h1>
+        <h1 className="modal-title">Your account is turned off</h1>
       </div>
       <div className="modal-body">
         <p style={{ fontSize: 14, color: 'var(--t2)', lineHeight: 1.55, margin: 0 }}>
-          {email ? <>Your account <strong style={{ color: 'var(--t1)' }}>{email}</strong> is </> : 'Your account is '}
-          not active yet. An admin needs to approve it on the Users page before you can use the CRM.
-          If it was active before, an admin may have deactivated it.
+          {email ? <>The account <strong style={{ color: 'var(--t1)' }}>{email}</strong> has </> : 'This account has '}
+          been deactivated, so it can't open the CRM right now. Ask your admin to turn it back
+          on from the Users page.
         </p>
       </div>
       <div className="modal-footer">

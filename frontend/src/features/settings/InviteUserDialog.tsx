@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import { toast } from '../../lib/notify';
 import { Ic, I } from '../../components/ui/icons';
-import { useAppSettings } from '../../hooks/useAppSettings';
 
 type Role = 'admin' | 'sales_manager' | 'procurement' | 'operations';
 
@@ -49,10 +48,9 @@ export const InviteLinkPanel = ({ email, link, reason }: { email: string; link: 
 };
 
 export const InviteUserDialog = ({ onClose, onInvited }: { onClose: () => void; onInvited: () => void }) => {
-  const defaultRole = useAppSettings()?.signup?.default_role ?? 'sales_manager';
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<Role>(defaultRole);
+  const [role, setRole] = useState<Role>('sales_manager');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Set when Supabase couldn't send the email and the admin has to hand over the link.

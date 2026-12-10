@@ -2,34 +2,22 @@ import React, { useState } from 'react';
 import { supabase } from './config/supabase'
 import { signInWithGooglePopup } from './features/auth/googlePopup';
 import { api } from './lib/api';
-import { toast } from './lib/notify';
-import PasswordMeter from './features/auth/PasswordMeter';
-import { passwordStrength, MIN_PASSWORD } from './features/auth/passwordStrength';
-import AuthShell, { IconMail, IconLock, IconUser, IconEye, IconArrow, IconCheck, IconAlert } from './features/auth/AuthShell';
+import { readUrlAuthError, friendlyAuthError } from './features/auth/authErrors';
+import AuthShell, { IconMail, IconLock, IconEye, IconArrow, IconCheck, IconAlert } from './features/auth/AuthShell';
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
-  const [isRegistering, setIsRegistering] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [identifier, setIdentifier] = useState('');
-
-  // Registration fields
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-
   const [loading, setLoading] = useState(false);
   // An expired or already-used email link (invite or password reset) comes back here with
   // the reason in the address; say so instead of showing a blank login.
   const [error, setError] = useState(() => {
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, '') || window.location.search);
-    const code = params.get('error_code');
-    if (!code && !params.get('error_description')) return '';
+    const urlErr = readUrlAuthError();
+    if (!urlErr) return '';
     window.history.replaceState({}, document.title, window.location.pathname);
-    return code === 'otp_expired'
-      ? 'That link has expired or was already used. Ask your admin to send a new invite, or use Forgot password.'
-      : params.get('error_description')?.replace(/\+/g, ' ') || 'That link did not work. Ask your admin for a new one.';
+    return friendlyAuthError(urlErr) ?? '';
   });
   const [showPassword, setShowPassword] = useState(false);
 
@@ -68,64 +56,25 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     setError('');
 
     try {
-      if (isRegistering) {
-        if (!email || !password || !username) {
-          throw new Error("Email, username, and password are required.");
-        }
-        const strength = passwordStrength(password, email);
-        if (strength.score === 0) {
-          throw new Error(password.length < MIN_PASSWORD
-            ? `Use a password of at least ${MIN_PASSWORD} characters.`
-            : `That password is ${strength.label.toLowerCase()}. ${strength.hint}`);
-        }
-
-        // Supabase Signup
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              username,
-              full_name: fullName.trim() || undefined
-            }
-          }
-        });
-
-        if (signUpError) throw signUpError;
-
-        // If email confirmation is required, signUp succeeds but returns no session --
-        // there is nothing to log in to yet. Calling onLogin() here regardless was the
-        // bug: it claimed success while the account couldn't actually sign in until the
-        // confirmation link was clicked.
-        if (!signUpData.session) {
-          toast("Registration successful! Check your email to confirm your account before signing in.", 'success');
-          setIsRegistering(false);
-          setIdentifier(email);
-        } else {
-          onLogin();
-        }
-
-      } else {
-        if (!identifier || !password) {
-          throw new Error("Please enter your email or username and password.");
-        }
-
-        // Supabase Auth only signs in by email, but this CRM allows logging in with either
-        // email or username -- resolve a username to its email first.
-        let loginEmail = identifier.trim();
-        if (!loginEmail.includes('@')) {
-          const response = await api.post('/auth/resolve-login', { identifier: loginEmail });
-          loginEmail = response.data.data.email;
-        }
-
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: loginEmail,
-          password
-        });
-
-        if (signInError) throw signInError;
-        onLogin();
+      if (!identifier || !password) {
+        throw new Error("Please enter your email or username and password.");
       }
+
+      // Supabase Auth only signs in by email, but this CRM allows logging in with either
+      // email or username -- resolve a username to its email first.
+      let loginEmail = identifier.trim();
+      if (!loginEmail.includes('@')) {
+        const response = await api.post('/auth/resolve-login', { identifier: loginEmail });
+        loginEmail = response.data.data.email;
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password
+      });
+
+      if (signInError) throw signInError;
+      onLogin();
     } catch (err: any) {
       setError(err.response?.data?.error?.message ?? err.message ?? 'An unexpected error occurred.');
     } finally {
@@ -146,12 +95,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     });
   };
 
-  const heading = showForgot ? 'Reset your password' : isRegistering ? 'Create your account' : 'Sign in to continue';
-  const lead = showForgot
-    ? 'We will email you a link to set a new password.'
-    : isRegistering
-      ? 'Register with your work email.'
-      : 'Use your company account.';
+  const heading = showForgot ? 'Reset your password' : 'Sign in to continue';
+  const lead = showForgot ? 'We will email you a link to set a new password.' : 'Use your company account.';
 
   return (
     <AuthShell>
@@ -221,81 +166,26 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
       ) : (
         <>
           <form onSubmit={handleAuth} className="auth-form">
-            {isRegistering ? (
-              <>
-                <div className="auth-field">
-                  <label htmlFor="auth-email">Email address</label>
-                  <div className="auth-input-wrap">
-                    <IconMail />
-                    <input
-                      id="auth-email"
-                      className="auth-input"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="you@company.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="auth-field">
-                  <label htmlFor="auth-username">Username</label>
-                  <div className="auth-input-wrap">
-                    <IconUser />
-                    <input
-                      id="auth-username"
-                      className="auth-input"
-                      type="text"
-                      autoComplete="username"
-                      placeholder="jdelacruz"
-                      value={username}
-                      onChange={e => setUsername(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="auth-field">
-                  <label htmlFor="auth-fullname">
-                    Full name
-                  </label>
-                  <div className="auth-input-wrap">
-                    <IconUser />
-                    <input
-                      id="auth-fullname"
-                      className="auth-input"
-                      type="text"
-                      autoComplete="name"
-                      placeholder="Juan Dela Cruz"
-                      value={fullName}
-                      onChange={e => setFullName(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="auth-field">
-                <label htmlFor="auth-identifier">Email or username</label>
-                <div className="auth-input-wrap">
-                  <IconMail />
-                  <input
-                    id="auth-identifier"
-                    className="auth-input"
-                    type="text"
-                    autoComplete="username"
-                    placeholder="you@company.com"
-                    value={identifier}
-                    onChange={e => setIdentifier(e.target.value)}
-                    required
-                  />
-                </div>
+            <div className="auth-field">
+              <label htmlFor="auth-identifier">Email or username</label>
+              <div className="auth-input-wrap">
+                <IconMail />
+                <input
+                  id="auth-identifier"
+                  className="auth-input"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="you@company.com"
+                  value={identifier}
+                  onChange={e => setIdentifier(e.target.value)}
+                  required
+                />
               </div>
-            )}
+            </div>
 
             <div className="auth-field">
               <label htmlFor="auth-password">
                 Password
-                {isRegistering && <span>At least {MIN_PASSWORD} characters</span>}
               </label>
               <div className="auth-input-wrap">
                 <IconLock />
@@ -303,9 +193,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                   id="auth-password"
                   className="auth-input"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete={isRegistering ? 'new-password' : 'current-password'}
-                  placeholder={isRegistering ? 'Create a password' : 'Enter your password'}
-                  aria-describedby={isRegistering ? 'register-pw-strength' : undefined}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   required
@@ -319,10 +208,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                   <IconEye off={showPassword} />
                 </button>
               </div>
-              {isRegistering && <PasswordMeter id="register-pw-strength" password={password} email={email} />}
             </div>
 
-            {!isRegistering && (
               <div className="auth-row">
                 <button
                   type="button"
@@ -332,10 +219,9 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                   Forgot password?
                 </button>
               </div>
-            )}
 
             <button type="submit" className="auth-submit" disabled={loading}>
-              {loading ? (isRegistering ? 'Creating account…' : 'Signing in…') : isRegistering ? 'Create account' : 'Sign in'}
+              {loading ? 'Signing in…' : 'Sign in'}
               {!loading && <IconArrow />}
             </button>
           </form>
@@ -352,12 +238,9 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
             {googleWaiting ? 'Waiting for Google…' : 'Continue with Google'}
           </button>
 
-          <div className="auth-foot">
-            {isRegistering ? 'Already have an account? ' : "Don't have an account? "}
-            <button type="button" className="auth-link" onClick={() => setIsRegistering(!isRegistering)}>
-              {isRegistering ? 'Sign in' : 'Register'}
-            </button>
-          </div>
+          {/* Accounts are invite-only: admins add people from Users, and Supabase has
+              new sign-ups turned off (that also stops Google creating accounts). */}
+          <div className="auth-foot">New here? Ask your admin to invite you.</div>
         </>
       )}
     </AuthShell>

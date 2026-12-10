@@ -8,14 +8,6 @@ test('every default passes its own schema', () => {
   }
 });
 
-test('sign-up domains are lower-cased, de-duplicated and must look like domains', () => {
-  const ok = APP_SETTING_SCHEMAS.signup.parse({ require_approval: true, allowed_domains: ['WaveContainers.com', 'wavecontainers.com'], default_role: 'sales_manager' });
-  assert.deepEqual(ok.allowed_domains, ['wavecontainers.com']);
-  assert.equal(APP_SETTING_SCHEMAS.signup.safeParse({ require_approval: false, allowed_domains: ['@wave.com'], default_role: 'sales_manager' }).success, false);
-  // New accounts can never be made admins automatically.
-  assert.equal(APP_SETTING_SCHEMAS.signup.safeParse({ require_approval: false, allowed_domains: [], default_role: 'admin' }).success, false);
-});
-
 test('the contract prefix is short, upper-case letters and digits', () => {
   const base = DEFAULT_APP_SETTINGS.documents;
   assert.equal(APP_SETTING_SCHEMAS.documents.parse({ ...base, contract_prefix: 'wc' }).contract_prefix, 'WC');

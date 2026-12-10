@@ -764,3 +764,22 @@
 [data-theme="dark"] .pw-hint.good { color: var(--green-dot); }
 
 @media (prefers-reduced-motion: reduce) { .pw-meter i { transition: none; } }
+
+/* ---------- Password card on Account Settings ---------- */
+.pw-section { padding: 20px 24px; margin-top: 16px; }
+.pw-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pw-section-title { font-size: 14px; font-weight: 600; color: var(--t1); }
+.pw-section-sub { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--t3); max-width: 46ch; text-wrap: pretty; }
+.pw-section-head .btn { flex: none; }
+.pw-section-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-s); max-width: 380px; }
+.pw-section-error { padding: 9px 12px; border-radius: var(--r-md); background: var(--red-bg); color: var(--red-text); font-size: 13px; line-height: 1.45; }
+[data-theme="dark"] .pw-section-error { color: var(--red-dot); }
+.pw-field .form-label { display: block; margin-bottom: 6px; }
+.pw-input { position: relative; }
+.pw-input .inp { width: 100%; padding-right: 38px; }
+.pw-peek { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--t4); cursor: pointer; }
+.pw-peek:hover { color: var(--t2); background: var(--s3); }
+.pw-field .inp[aria-invalid="true"] { border-color: var(--red); }
+.pw-code { letter-spacing: 0.2em; font-variant-numeric: tabular-nums; max-width: 180px; }
+.pw-section-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) { .pw-section-head { flex-direction: column; } }

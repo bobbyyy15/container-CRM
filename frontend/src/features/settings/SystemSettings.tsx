@@ -3,11 +3,10 @@ import { api } from '../../lib/api'
 import { Ic, I } from '../../components/ui/icons'
 import type { Screen } from '../../app/types'
 import type { GoogleConnectionStatus } from '../../app/types'
-import { SectionShell, SignupSection, DocumentsSection, ReasonsSection, OutreachSection, NotificationsSection, ActivitySection } from './AppSettingsSections'
+import { SectionShell, DocumentsSection, ReasonsSection, OutreachSection, NotificationsSection, ActivitySection } from './AppSettingsSections'
 
 const SECTIONS = [
   { id: 'set-int', label: 'Integrations' },
-  { id: 'set-signup', label: 'Sign-up and approval' },
   { id: 'set-docs', label: 'Quotes and documents' },
   { id: 'set-reasons', label: 'Reason lists' },
   { id: 'set-outreach', label: 'Outreach email' },
@@ -172,7 +171,6 @@ const SystemSettings = (_props: { onNav?: (s: Screen) => void }) => {
           </div>
         </SectionShell>
 
-        <SignupSection />
         <DocumentsSection />
         <ReasonsSection />
         <OutreachSection />

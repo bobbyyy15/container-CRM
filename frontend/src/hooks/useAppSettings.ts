@@ -11,7 +11,6 @@ import { setExportCompany } from '../lib/exporters'
 export type OutreachTemplate = { id: string; name: string; subject: string; body: string }
 
 export type AppSettings = {
-  signup?: { require_approval: boolean; allowed_domains: string[]; default_role: 'sales_manager' | 'procurement' | 'operations' }
   documents: {
     quote_validity_days: number | null
     contract_prefix: string
