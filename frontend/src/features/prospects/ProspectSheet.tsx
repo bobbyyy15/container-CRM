@@ -87,17 +87,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   })
   const prospectsData = list.rows
 
-  // Visible width of the grid's scroll area, for the empty state (see below).
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const [wrapWidth, setWrapWidth] = useState(0)
-  useEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setWrapWidth(el.clientWidth))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
   // Report how a Refresh went once it lands (a slow list used to fail silently).
   const refreshAsked = useRef(false)
   useEffect(() => {
@@ -319,7 +308,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       {/* Spreadsheet table */}
       <div
         className="table-wrap"
-        ref={wrapRef}
         onScroll={e => {
           // Fetch the next page while there is still a screenful of rows left.
           const el = e.currentTarget
@@ -414,9 +402,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           {(isLoading && filtered.length === 0) || isStale ? (
             <TableSkeleton rows={10} cols={visibleCols.length + 1} asTable={false} columnWidths={[rowNumW, ...visibleCols.map(c => c.w)]} />
           ) : filtered.length === 0 ? (
-            // The grid is wider than the screen; pin the message to the visible part so it
-            // is centred on screen instead of across every column.
-            <div style={{ position: 'sticky', left: 0, width: wrapWidth || '100%' }}>
             <EmptyTableState
               icon={mode === 'warm' ? I.lead : I.prospect}
               title={mode === 'warm' ? 'No warm leads found' : 'No prospect clients found'}
@@ -426,7 +411,6 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
               actionLabel={mode === 'warm' ? 'New Warm Lead' : 'New Prospect'}
               onAction={() => mode === 'warm' ? setShowNewWarmLead(true) : setShowNewProspect(true)}
             />
-            </div>
           ) : null}
           {!isStale && filtered.map((row, ri) => {
             const isRemoved = row.cat === 'Removed'

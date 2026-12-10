@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Ic, I } from './icons'
 import Btn from './Button'
 
@@ -7,6 +7,10 @@ import Btn from './Button'
  *
  * `colSpan` renders it as a full-width table row; leaving it off returns the bare
  * block, for the grids built out of divs rather than a <table> (ProspectSheet).
+ *
+ * Wide grids scroll sideways inside `.table-wrap`, so a message centred across every
+ * column lands off-screen. The block is pinned to the left edge of that scroll area
+ * and sized to its visible width, which keeps it centred on what the user can see.
  */
 const EmptyTableState = ({
   icon,
@@ -23,10 +27,23 @@ const EmptyTableState = ({
   onAction?: () => void
   colSpan?: number
 }) => {
+  const ref = useRef<HTMLDivElement>(null)
+  const [visibleWidth, setVisibleWidth] = useState(0)
+  useEffect(() => {
+    const wrap = ref.current?.closest<HTMLElement>('.table-wrap')
+    if (!wrap) return
+    const ro = new ResizeObserver(() => setVisibleWidth(wrap.clientWidth))
+    ro.observe(wrap)
+    return () => ro.disconnect()
+  }, [])
+
   const content = (
-    <div style={{
+    <div ref={ref} style={{
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      padding: '48px 24px', textAlign: 'center', color: 'var(--t3)', width: '100%',
+      padding: '48px 24px', textAlign: 'center', color: 'var(--t3)',
+      position: 'sticky', left: 0, width: visibleWidth || '100%', boxSizing: 'border-box',
+      // Table cells don't wrap; without this a long subtitle runs off to the right.
+      whiteSpace: 'normal',
     }}>
       <div style={{
         width: 48, height: 48, borderRadius: '50%', background: 'var(--s2)',
