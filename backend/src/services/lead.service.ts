@@ -644,17 +644,17 @@ export class LeadService {
     field: string,
     rawValue: string | null | undefined,
     actorId: string,
-    picId?: string | null,
-    isAdmin: boolean = false,
+    // PICs whose records the caller may edit (their own plus edit grants); null = any (admin).
+    editablePicIds: string[] | null,
     scope?: 'everywhere' | 'this',
   ) {
     const table = stage === 'prospect' ? 'prospect_clients' : 'warm_leads';
-    if (!isAdmin && !picId) {
+    if (editablePicIds && editablePicIds.length === 0) {
       throw new Error(`${stage === 'prospect' ? 'Prospect' : 'Warm lead'} not found or unauthorized`);
     }
     let query = supabaseAdmin.from(table).select('*, companies(*), contacts(*)').eq('id', entityId);
-    if (!isAdmin && picId) {
-      query = query.eq('pic_id', picId);
+    if (editablePicIds) {
+      query = query.in('pic_id', editablePicIds);
     }
     const { data: row, error: fetchErr } = await query.single();
     if (fetchErr || !row) {

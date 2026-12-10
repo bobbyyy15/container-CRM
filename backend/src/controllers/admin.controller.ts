@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { ZodError } from 'zod';
-import { UpdateUserSchema, TransferPicSchema } from '../schemas/admin.schema';
+import { UpdateUserSchema, TransferPicSchema, PicGrantSchema } from '../schemas/admin.schema';
 import { invalidateLeadIndexCache } from './lead.controller';
 
 // Everything a PIC owns, as [table, owner column]. Must match what transfer_pic (migration 078) moves.
@@ -164,6 +164,83 @@ export class AdminController {
     } catch (error: any) {
       const message = error instanceof ZodError ? error.issues[0]?.message ?? 'Invalid request.' : error.message;
       res.status(400).json({ success: false, error: { message } });
+    }
+  }
+
+  // ---- Access grants (migration 083) -------------------------------------------------
+
+  static async listPicGrants(_req: Request, res: Response) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('pic_access_grants')
+        .select('id, grantee_profile_id, pic_id, can_edit, expires_at, created_at, pics ( name, status )')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: { message: error.message } });
+    }
+  }
+
+  /** Create a grant, or change the level / end date of an existing one for the same pair. */
+  static async savePicGrant(req: Request, res: Response) {
+    try {
+      const { granteeProfileId, picId, canEdit, expiresAt } = PicGrantSchema.parse(req.body);
+
+      const [{ data: grantee, error: granteeError }, { data: pic, error: picError }] = await Promise.all([
+        supabaseAdmin.from('profiles').select('id, role, status, pics ( id, status )').eq('id', granteeProfileId).maybeSingle(),
+        supabaseAdmin.from('pics').select('id, name, status').eq('id', picId).maybeSingle(),
+      ]);
+      if (granteeError) throw granteeError;
+      if (picError) throw picError;
+      if (!grantee) return res.status(404).json({ success: false, error: { message: 'User not found.' } });
+      if (!pic || pic.status !== 'active') {
+        return res.status(404).json({ success: false, error: { message: 'That PIC is not active.' } });
+      }
+      // Admins already see everything; procurement and operations don't work these lists.
+      if (grantee.role !== 'sales_manager') {
+        throw new Error('Only sales managers can be given access to another PIC.');
+      }
+      const ownPics = ((grantee as any).pics ?? []) as { id: string; status: string }[];
+      if (ownPics.some(p => p.id === picId && p.status === 'active')) {
+        throw new Error(`${pic.name} is already this user's own PIC.`);
+      }
+      if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+        throw new Error('The end date has already passed.');
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('pic_access_grants')
+        .upsert({
+          grantee_profile_id: granteeProfileId,
+          pic_id: picId,
+          can_edit: canEdit,
+          expires_at: expiresAt ?? null,
+          granted_by: req.auth!.user.id,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'grantee_profile_id,pic_id' })
+        .select('id, grantee_profile_id, pic_id, can_edit, expires_at, created_at, pics ( name, status )')
+        .single();
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: any) {
+      const message = error instanceof ZodError ? error.issues[0]?.message ?? 'Invalid request.' : error.message;
+      res.status(400).json({ success: false, error: { message } });
+    }
+  }
+
+  static async deletePicGrant(req: Request, res: Response) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('pic_access_grants')
+        .delete()
+        .eq('id', req.params.id as string)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) return res.status(404).json({ success: false, error: { message: 'Access grant not found.' } });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
     }
   }
 }

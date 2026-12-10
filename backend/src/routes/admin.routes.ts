@@ -14,5 +14,8 @@ router.post('/users/:id/pic', AdminController.assignPic);
 router.get('/pics/:id/summary', AdminController.picSummary);
 router.get('/pics/:id/duplicates', AdminController.picDuplicates);
 router.post('/pics/:id/transfer', AdminController.transferPic);
+router.get('/pic-grants', AdminController.listPicGrants);
+router.post('/pic-grants', AdminController.savePicGrant);
+router.delete('/pic-grants/:id', AdminController.deletePicGrant);
 
 export default router;

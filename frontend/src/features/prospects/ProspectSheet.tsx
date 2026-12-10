@@ -23,12 +23,32 @@ import { useCellEdits } from './useCellEdits'
 import { useGridSelection } from './useGridSelection'
 import CellEditor from './CellEditor'
 
+/** Another PIC whose records an admin let this user open (GET /leads/pic-access). */
+type PicGrant = { pic_id: string; pic_name: string; can_edit: boolean; expires_at: string | null }
+
 const ProspectImportDialog = lazy(() => import('../import/ProspectImportDialog'))
 
 const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' | 'warm'; onNav?: (s: Screen) => void; role?: string }) => {
   const isAdmin = role === 'admin'
   // Admins look across every PIC by default; everyone else sees their own records.
   const [picScope, setPicScope] = useState('all')
+  // A sales manager an admin gave access to other PICs can switch to one of them
+  // ('' = their own records). Grants cover Prospects and Warm leads only.
+  const [viewPic, setViewPic] = useState('')
+  const [picAccess, setPicAccess] = useState<{ own: { id: string; name: string } | null; grants: PicGrant[] }>({ own: null, grants: [] })
+  useEffect(() => {
+    if (isAdmin) return
+    let cancelled = false
+    api.get('/leads/pic-access')
+      .then(res => { if (!cancelled) setPicAccess(res.data.data) })
+      .catch(() => { /* no grants: the switcher just stays hidden */ })
+    return () => { cancelled = true }
+  }, [isAdmin])
+  const viewingGrant = picAccess.grants.find(g => g.pic_id === viewPic) ?? null
+  // If a grant ends or is removed while it's selected, fall back to their own records.
+  useEffect(() => {
+    if (viewPic && !viewingGrant) setViewPic('')
+  }, [viewPic, viewingGrant])
   const [selected, setSelected] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
@@ -74,8 +94,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const list = usePipelineList({
     endpoint: mode === 'warm' ? 'warm-leads' : 'prospects',
     status: mode === 'prospect' ? status : 'active',
-    // Ignored by the server for non-admins, who always get their own records.
-    pic: isAdmin ? picScope : 'all',
+    // Non-admins get their own records, unless they pick a PIC they were granted.
+    pic: isAdmin ? picScope : (viewingGrant ? viewingGrant.pic_id : 'all'),
     filters: {
       search: debouncedSearch,
       country: country ? (countryGroups.get(country) ?? [country]).join('|') : '',
@@ -99,6 +119,10 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   // A different filter is loading: the rows on screen belong to the old one.
   const isStale = list.stale
   const listMeta = list.meta
+  // Someone else's records: the owner's hand-off and delete actions don't apply, and a
+  // view-only grant can't change anything at all.
+  const viewingOther = !!viewingGrant
+  const readOnly = viewingOther && (listMeta?.access === 'view' || !viewingGrant?.can_edit)
 
   const { localOverrides, editingCell, setEditingCell, getVal, commitCellEdit } =
     useCellEdits({ mode, rows: prospectsData, onReload: () => setRevision(v => v + 1) })
@@ -208,7 +232,10 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
 
   // Spreadsheet-style selection, keyboard navigation and Ctrl/Cmd+C (see useGridSelection).
   const { anchor, setAnchor, setFocusCell, draggingRef, bounds, inSelection, beginSelect, selectCell } =
-    useGridSelection({ rows: filtered, cols: visibleCols, getVal, editingCell, setEditingCell })
+    useGridSelection({
+      rows: filtered, cols: visibleCols, getVal, editingCell,
+      setEditingCell: cell => { if (!cell || !readOnly) setEditingCell(cell) },
+    })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -264,6 +291,15 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             {pics.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
+        {!isAdmin && picAccess.grants.length > 0 && (
+          <select className="sel" value={viewPic} onChange={e => { setViewPic(e.target.value); setSelected([]) }} aria-label="Whose records">
+            <option value="">My records{picAccess.own ? ` (${picAccess.own.name})` : ''}</option>
+            {picAccess.grants.map(g => (
+              <option key={g.pic_id} value={g.pic_id}>{g.pic_name} · {g.can_edit ? 'can edit' : 'view only'}</option>
+            ))}
+          </select>
+        )}
+        {readOnly && <span className="status warn" title="An admin gave you view-only access to these records">View only</span>}
         {mode === 'prospect' && (
           <select className="sel" value={status} onChange={e => setStatus(e.target.value as typeof status)}>
             <option value="active">Active Prospects</option>
@@ -486,7 +522,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                       }}
                       onDoubleClick={event => {
                         event.stopPropagation()
-                        if (!isEditable) return
+                        if (!isEditable || readOnly) return
                         setEditingCell({
                           r: ri,
                           c: ci,
@@ -528,7 +564,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                             const nextCi = backwards ? Math.max(0, ci - 1) : Math.min(visibleCols.length - 1, ci + 1)
                             selectCell(ri, nextCi)
                             const nextCol = visibleCols[nextCi]
-                            if (nextCol && isEditableField(nextCol.field)) {
+                            if (nextCol && isEditableField(nextCol.field) && !readOnly) {
                               setEditingCell({
                                 r: ri,
                                 c: nextCi,
@@ -555,14 +591,17 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
                   )
                 })}
                 <div className="grid-actions" style={{ minWidth: 200, width: 200 }}>
-                  {mode === 'prospect'
+                  {!readOnly && (mode === 'prospect'
                     ? <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); handleConvert(row.id); }}>To warm lead</Btn>
                     : <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); setInquiryWarmLeadId(row.id); }}>Inquiry</Btn>
-                  }
-                  <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); handleRemove(row); }}>Remove</Btn>
-                  <Btn variant="ghost" sm className="icon-danger" title="Permanently delete this record" ariaLabel={`Delete ${row.company || 'record'} permanently`} onClick={(e) => { e.stopPropagation(); handleDelete(row); }}>
-                    <Ic n={I.removed} size={13} />
-                  </Btn>
+                  )}
+                  {!readOnly && <Btn variant="ghost" sm onClick={(e) => { e.stopPropagation(); handleRemove(row); }}>Remove</Btn>}
+                  {/* Deleting stays with the owner and admins, even with edit access. */}
+                  {!viewingOther && (
+                    <Btn variant="ghost" sm className="icon-danger" title="Permanently delete this record" ariaLabel={`Delete ${row.company || 'record'} permanently`} onClick={(e) => { e.stopPropagation(); handleDelete(row); }}>
+                      <Ic n={I.removed} size={13} />
+                    </Btn>
+                  )}
                 </div>
               </div>
             )
@@ -610,8 +649,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             navigator.clipboard.writeText(phones.join('\n'))
             toast(`Copied ${phones.length} phone numbers for RingCentral.`, 'success')
           }}><Ic n={I.phone} size={14} /><span className="bb-label">Copy numbers</span></button>
-          <button type="button" aria-label="Assign PIC" onClick={() => setShowAssignPic(true)}><Ic n={I.customer} size={14} /><span className="bb-label">Assign PIC</span></button>
-          {mode === 'prospect'
+          {!viewingOther && <button type="button" aria-label="Assign PIC" onClick={() => setShowAssignPic(true)}><Ic n={I.customer} size={14} /><span className="bb-label">Assign PIC</span></button>}
+          {readOnly ? null : mode === 'prospect'
             ? <button type="button" aria-label="Move to warm leads" onClick={() => Promise.all(selected.map(handleConvert))}><Ic n={I.lead} size={14} /><span className="bb-label">Move to warm leads</span></button>
             : <button type="button" aria-label="Create inquiry" onClick={() => setInquiryWarmLeadId(selected[0])}><Ic n={I.inquiry} size={14} /><span className="bb-label">Create inquiry</span></button>}
           <button type="button" className="bulk-close" aria-label="Clear selection" onClick={() => setSelected([])}><Ic n={I.x} size={14} /></button>

@@ -18,3 +18,14 @@ export const TransferPicSchema = z.object({
 });
 
 export type TransferPicPayload = z.infer<typeof TransferPicSchema>;
+
+// Access grants: let a sales manager open another PIC's Prospects and Warm leads.
+export const PicGrantSchema = z.object({
+  granteeProfileId: z.string().uuid('Choose who gets access.'),
+  picId: z.string().uuid('Choose whose records they can open.'),
+  canEdit: z.boolean().default(false),
+  // When access ends (the browser sends the end of the chosen day, local time), or null.
+  expiresAt: z.string().datetime({ offset: true, message: 'Choose a valid end date.' }).nullable().optional(),
+});
+
+export type PicGrantPayload = z.infer<typeof PicGrantSchema>;

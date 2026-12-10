@@ -4,6 +4,7 @@ import { toast, askReason, askConfirm } from '../../lib/notify';
 import RefreshButton from '../../components/ui/RefreshButton';
 import { TableSkeleton } from '../../components/ui/SkeletonLoader';
 import TransferPicDialog, { activePicOf } from './TransferPicDialog';
+import PicAccessDialog, { grantSummary, type PicGrantRow } from './PicAccessDialog';
 
 type Profile = {
   id: string;
@@ -27,6 +28,19 @@ export const UserManagement = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
   const [transferFrom, setTransferFrom] = useState<Profile | null>(null);
+  const [grants, setGrants] = useState<PicGrantRow[]>([]);
+  const [accessFor, setAccessFor] = useState<Profile | null>(null);
+
+  // Separate from load() so the access dialog can refresh just the grants.
+  const loadGrants = useCallback(async () => {
+    try {
+      const res = await api.get('/admin/pic-grants');
+      setGrants(res.data.data ?? []);
+    } catch {
+      setGrants([]);
+    }
+  }, []);
+  useEffect(() => { loadGrants(); }, [loadGrants]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,10 +116,10 @@ export const UserManagement = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">Users</h1>
-          <div className="page-desc">Roles and account status for everyone in the CRM. A user needs a PIC identity to own pipeline records. Use Transfer when someone leaves, so their clients go to another sales manager.</div>
+          <div className="page-desc">Roles and account status for everyone in the CRM. A user needs a PIC identity to own pipeline records. Use Transfer when someone leaves, so their clients go to another sales manager. Use Other PICs to let a sales manager cover someone else's prospects and warm leads.</div>
         </div>
         <div className="page-actions">
-          <RefreshButton label="Users" onRefresh={load} />
+          <RefreshButton label="Users" onRefresh={() => Promise.all([load(), loadGrants()])} />
         </div>
       </div>
 
@@ -115,13 +129,14 @@ export const UserManagement = () => {
             <tr>
               <th>User</th>
               <th>PIC identity</th>
+              <th>Other PICs</th>
               <th>Role</th>
               <th>Status</th>
               <th>Created</th>
             </tr>
           </thead>
           {loading && users.length === 0 ? (
-            <TableSkeleton rows={4} cols={5} asTable={true} />
+            <TableSkeleton rows={4} cols={6} asTable={true} />
           ) : (
             <tbody>
               {users.map(u => {
@@ -153,6 +168,31 @@ export const UserManagement = () => {
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => assignPic(u.id, u.full_name)} disabled={isSaving}>
                           Assign PIC
                         </button>
+                      )}
+                    </td>
+                    <td>
+                      {u.role === 'admin' ? (
+                        <span className="muted">Sees every PIC</span>
+                      ) : u.role === 'sales_manager' ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: 260 }}>
+                          {(() => {
+                            const summary = grantSummary(grants.filter(g => g.grantee_profile_id === u.id));
+                            return summary
+                              ? <span className="truncate" title={summary} style={{ fontSize: 13 }}>{summary}</span>
+                              : <span className="muted">None</span>;
+                          })()}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => setAccessFor(u)}
+                            disabled={isSaving}
+                            title={`Let ${name} open other PICs' prospects and warm leads`}
+                          >
+                            Manage
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="muted">—</span>
                       )}
                     </td>
                     <td>
@@ -191,12 +231,24 @@ export const UserManagement = () => {
         </table>
       </div>
 
+      {accessFor && (
+        <PicAccessDialog
+          user={{ id: accessFor.id, name: accessFor.full_name || accessFor.username || accessFor.email }}
+          ownPicId={activePicOf(accessFor)?.id ?? null}
+          grants={grants}
+          pics={users.flatMap(u => (u.pics ?? []).filter(p => (p.status ?? 'active') === 'active').map(p => ({ id: p.id, name: p.name })))
+            .sort((a, b) => a.name.localeCompare(b.name))}
+          onClose={() => setAccessFor(null)}
+          onChanged={loadGrants}
+        />
+      )}
+
       {transferFrom && (
         <TransferPicDialog
           source={transferFrom}
           users={users}
           onClose={() => setTransferFrom(null)}
-          onDone={() => { setTransferFrom(null); load(); }}
+          onDone={() => { setTransferFrom(null); load(); loadGrants(); }}
         />
       )}
     </div>

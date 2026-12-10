@@ -16,6 +16,10 @@ import {
 } from '../schemas/lead.schema';
 import { supabaseAdmin } from '../config/supabase';
 import { resolveCreatePic } from '../utils/createPic';
+import { AccessError, assertCanEditRecord, canEditPic, canViewPic, loadPicGrants } from '../utils/picAccess';
+
+// Access errors carry their own status (403 view-only, 404 not yours); others get the fallback.
+const statusOf = (error: unknown, fallback: number) => (error instanceof AccessError ? error.status : fallback);
 
 const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
 const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
@@ -218,12 +222,24 @@ const buildEligibleIndex = async (table: ListTable, scopePic: string | null, sta
 const listActiveLeads = async (table: ListTable, req: Request) => {
   const query = LeadListQuerySchema.parse(req.query);
   const isAdmin = req.auth?.profile.role === 'admin';
-  // Admins can ask for every PIC ('all') or a specific one; everyone else -- and an
-  // admin who asks for nothing -- gets their own PIC's records, as before. Other
-  // screens (outreach, quotations) rely on that default, so it must not change.
-  const scopePic: string | null = isAdmin && query.pic_id
-    ? (query.pic_id === 'all' ? null : query.pic_id)
-    : (req.auth?.profile.pic_id ?? null);
+  const ownPic = req.auth?.profile.pic_id ?? null;
+  // Admins can ask for every PIC ('all') or a specific one. A sales manager can ask for
+  // a PIC an admin granted them access to (Prospects and Warm leads only). Everyone
+  // else -- and anyone who asks for nothing -- gets their own PIC's records, as before.
+  // Other screens (outreach, quotations) rely on that default, so it must not change.
+  let scopePic: string | null;
+  let access: 'all' | 'own' | 'edit' | 'view' = isAdmin ? 'all' : 'own';
+  if (isAdmin && query.pic_id) {
+    scopePic = query.pic_id === 'all' ? null : query.pic_id;
+  } else if (!isAdmin && query.pic_id && query.pic_id !== 'all' && query.pic_id !== ownPic && table !== 'inquiries') {
+    if (!(await canViewPic(req, query.pic_id))) {
+      throw new AccessError("You don't have access to that PIC's records.", 403);
+    }
+    scopePic = query.pic_id;
+    access = (await canEditPic(req, query.pic_id)) ? 'edit' : 'view';
+  } else {
+    scopePic = ownPic;
+  }
   if (!scopePic && !(isAdmin && query.pic_id === 'all')) {
     return { data: [], meta: { total: 0, limit: query.limit, offset: query.offset, scope_total: 0, truncated: false } };
   }
@@ -338,18 +354,37 @@ const listActiveLeads = async (table: ListTable, req: Request) => {
       truncated: false,
       stats,
       facets: { countries: facetCountries, industries: facetIndustries },
+      // What the caller may do with these rows: 'view' hides editing in the grid.
+      access,
     },
   };
 };
 
 export class LeadController {
+  /** The PICs whose Prospects and Warm leads the caller may open: their own plus grants. */
+  static async getPicAccess(req: Request, res: Response) {
+    try {
+      const ownId = req.auth?.profile.pic_id ?? null;
+      let own: { id: string; name: string } | null = null;
+      if (ownId) {
+        const { data, error } = await supabaseAdmin.from('pics').select('id, name').eq('id', ownId).maybeSingle();
+        if (error) throw error;
+        own = data;
+      }
+      const grants = (await loadPicGrants(req)).filter(g => g.pic_id !== ownId);
+      res.json({ success: true, data: { own, grants } });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: { message: error.message } });
+    }
+  }
+
   static async getProspects(req: Request, res: Response) {
     try {
       const result = await listActiveLeads('prospect_clients', req);
       res.json({ success: true, ...result });
     } catch (error: any) {
       console.error(JSON.stringify({ level: 'error', event: 'lead_list_failed', requestId: req.requestId, table: 'prospect_clients', message: error?.message ?? String(error) }));
-      res.status(500).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 500)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -359,7 +394,7 @@ export class LeadController {
       res.json({ success: true, ...result });
     } catch (error: any) {
       console.error(JSON.stringify({ level: 'error', event: 'lead_list_failed', requestId: req.requestId, table: 'warm_leads', message: error?.message ?? String(error) }));
-      res.status(500).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 500)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -377,6 +412,7 @@ export class LeadController {
     try {
       const prospectId = req.params.prospectId as string;
       const payload = ConvertProspectSchema.parse({ ...req.body, prospectId });
+      await assertCanEditRecord(req, 'prospect', prospectId);
 
       const actorId = req.auth!.user.id;
 
@@ -388,7 +424,7 @@ export class LeadController {
         meta: {}
       });
     } catch (error: any) {
-      res.status(400).json({
+      res.status(statusOf(error, 400)).json({
         success: false,
         error: { message: error.message }
       });
@@ -461,6 +497,7 @@ export class LeadController {
     try {
       const warmLeadId = req.params.warmLeadId as string;
       const payload = CreateInquirySchema.parse({ ...req.body, warmLeadId });
+      await assertCanEditRecord(req, 'warm_lead', warmLeadId);
 
       const actorId = req.auth!.user.id;
 
@@ -472,7 +509,7 @@ export class LeadController {
         message: 'Inquiry created successfully'
       });
     } catch (error: any) {
-      res.status(400).json({
+      res.status(statusOf(error, 400)).json({
         success: false,
         error: { message: error.message }
       });
@@ -629,6 +666,7 @@ export class LeadController {
         reason: req.body.reason,
         blockCompany: req.body.blockCompany ?? false,
       });
+      await assertCanEditRecord(req, payload.stage, payload.entityId);
       const removed = await LeadService.removePipelineEntry(
         payload.stage,
         payload.entityId,
@@ -639,7 +677,7 @@ export class LeadController {
       invalidateRemovedCache();
       res.json({ success: true, data: removed });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 400)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -733,8 +771,15 @@ export class LeadController {
           error: { message: 'Only an admin can change the PIC on a record.' },
         });
       }
-      const picId = isAdmin ? req.auth?.profile.pic_id : requirePicId(req, res);
-      if (!isAdmin && !picId) return;
+      let editablePicIds: string[] | null = null;
+      if (!isAdmin) {
+        const picId = requirePicId(req, res);
+        if (!picId) return;
+        // Their own PIC, plus any PIC an admin gave them edit access to.
+        await assertCanEditRecord(req, payload.stage, payload.entityId);
+        const grants = await loadPicGrants(req);
+        editablePicIds = [picId, ...grants.filter(g => g.can_edit).map(g => g.pic_id)];
+      }
 
       const result = await LeadService.updateLeadCell(
         payload.stage,
@@ -742,8 +787,7 @@ export class LeadController {
         payload.field,
         payload.value,
         req.auth!.user.id,
-        picId,
-        isAdmin,
+        editablePicIds,
         payload.scope,
       );
       // The edit may change what a filtered or PIC-scoped list matches.
@@ -758,7 +802,8 @@ export class LeadController {
         });
       }
       const message = String(error?.message ?? 'Failed to update the record.');
-      const status = /not found or unauthorized/i.test(message) ? 403 : 400;
+      const status = error instanceof AccessError ? error.status
+        : /not found or unauthorized/i.test(message) ? 403 : 400;
       res.status(status).json({ success: false, error: { message } });
     }
   }

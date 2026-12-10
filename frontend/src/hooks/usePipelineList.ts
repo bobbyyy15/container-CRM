@@ -19,6 +19,8 @@ export type PipelineListMeta = {
   scope_total: number
   stats: { proceed: number; call: number; text: number; email: number; missing_contact: number }
   facets: { countries: string[]; industries: string[] }
+  /** What the caller may do with these rows: 'view' when an admin gave read-only access. */
+  access?: 'all' | 'own' | 'edit' | 'view'
 }
 
 export type PipelineFilters = {
