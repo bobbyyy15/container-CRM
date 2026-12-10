@@ -86,6 +86,7 @@ const InquiryList = ({ role }: { role?: string }) => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {showNewInquiry && (
         <NewInquiryDialog
+          isAdmin={role === 'admin'}
           warmLeads={warmLeads as WarmLeadOption[]}
           initialIdentity={lookup.trim() || undefined}
           onClose={() => setShowNewInquiry(false)}

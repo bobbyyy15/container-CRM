@@ -16,7 +16,7 @@ import { useSales } from '../../hooks/useSales'
 import { useQuotations } from '../../hooks/useQuotations'
 import SegmentPill from '../../components/ui/SegmentPill'
 
-const SalesTracker = () => {
+const SalesTracker = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
   const [showSale, setShowSale] = useState(false)
   const [showManualSale, setShowManualSale] = useState(false)
@@ -95,6 +95,7 @@ const SalesTracker = () => {
       )}
       {showManualSale && (
         <NewManualSaleDialog
+          isAdmin={role === 'admin'}
           onClose={() => setShowManualSale(false)}
           onSaved={() => setRevision(value => value + 1)}
         />

@@ -820,6 +820,8 @@ textarea.inp { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1
 
 /* ─── Loading ───────────────────────────────────────────────────────── */
 @keyframes spin { 100% { transform: rotate(360deg); } }
+/* An icon that turns while its action runs (e.g. the Refresh arrows). */
+.icon-spin { animation: spin 0.8s linear infinite; transform-origin: center; }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--t1); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
 .loading-row { display: flex; align-items: center; gap: 10px; padding: 40px; color: var(--t3); font-size: 13px; }
 /* Skeletons: a flat bar that fades in after 120ms (fast loads never flash it)

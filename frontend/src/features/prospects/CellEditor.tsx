@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useEffect, useRef } from 'react'
 import SuggestInput from '../../components/ui/SuggestInput'
 import { formatPhoneAsYouType } from '../../lib/formatters'
 import { getCountrySuggestOptions, getStateSuggestOptions, getCitySuggestOptions } from '../../lib/places'
@@ -20,10 +21,11 @@ const INPUT_STYLE: React.CSSProperties = { width: '100%', height: '100%', border
 /**
  * The editor drawn over a cell while it is being edited: a select for list
  * fields, a suggest box for country / state / city, and a text input for the
- * rest. Enter or leaving the cell saves, Escape cancels. In the text input,
- * Enter also moves down a row and Tab moves sideways (handled by the sheet).
+ * rest. Picking from a list saves at once; for typed values, clicking anywhere
+ * outside the cell, Enter or Tab saves. Escape cancels. In the text input, Enter
+ * also moves down a row and Tab moves sideways (handled by the sheet).
  */
-const CellEditor = ({ field, value, onChange, commit, cancel, pics, country, state, onEnter, onTab }: {
+const CellEditor = ({ field, value, onChange, commit: commitProp, cancel: cancelProp, pics, country, state, onEnter, onTab }: {
   field: string
   value: string
   onChange: (value: string) => void
@@ -39,6 +41,34 @@ const CellEditor = ({ field, value, onChange, commit, cancel, pics, country, sta
   /** Text input only: after Tab saves. */
   onTab: (backwards: boolean) => void
 }) => {
+  // Save (or cancel) once: a click outside, the blur that may follow it, and a
+  // picked suggestion can all fire for the same edit.
+  const done = useRef(false)
+  const commit = (next?: string) => {
+    if (done.current) return
+    done.current = true
+    commitProp(next)
+  }
+  const cancel = () => {
+    if (done.current) return
+    done.current = true
+    cancelProp()
+  }
+
+  // The sheet's cells call preventDefault on mousedown (for drag-selection), so
+  // clicking another cell never moves focus and the editor never blurs. Save on
+  // any press outside the editor instead of waiting for Enter.
+  const box = useRef<HTMLDivElement>(null)
+  const commitRef = useRef(commit)
+  commitRef.current = commit
+  useEffect(() => {
+    const onPress = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) commitRef.current()
+    }
+    document.addEventListener('mousedown', onPress, true)
+    return () => document.removeEventListener('mousedown', onPress, true)
+  }, [])
+
   const selectOptions = field === 'pic'
     ? [{ value: '', label: 'Unassigned' }, ...pics.map(p => ({ value: p.name, label: p.name }))]
     : SELECT_OPTIONS[field]
@@ -53,6 +83,7 @@ const CellEditor = ({ field, value, onChange, commit, cancel, pics, country, sta
 
   return (
     <div
+      ref={box}
       style={{
         position: 'absolute',
         inset: 0,
@@ -71,7 +102,10 @@ const CellEditor = ({ field, value, onChange, commit, cancel, pics, country, sta
           className="inp"
           style={SELECT_STYLE}
           value={value}
-          onChange={e => onChange(e.target.value)}
+          onChange={e => {
+            onChange(e.target.value)
+            commit(e.target.value)
+          }}
           onBlur={() => commit()}
           onKeyDown={e => {
             if (e.key === 'Enter') commit()

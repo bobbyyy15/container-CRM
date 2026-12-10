@@ -95,7 +95,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'warm-leads':          return <ProspectSheet mode="warm" onNav={handleNav} role={currentProfile?.role} />
       case 'inquiries':           return <InquiryList role={currentProfile?.role} />
       case 'quotations':          return <QuotationList />
-      case 'sales-tracker':       return <SalesTracker />
+      case 'sales-tracker':       return <SalesTracker role={currentProfile?.role} />
       case 'active-clients':      return <ActiveClientsDashboard role={currentProfile?.role} onNav={handleNav} />
       case 'customers':           return <CustomerAccounts role={currentProfile?.role} />
       case 'contact-outreach':    return <ContactOutreach />

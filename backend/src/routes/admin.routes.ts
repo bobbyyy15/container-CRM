@@ -11,5 +11,8 @@ router.use(requireRoles('admin'));
 router.get('/users', AdminController.listUsers);
 router.patch('/users/:id', AdminController.updateUser);
 router.post('/users/:id/pic', AdminController.assignPic);
+router.get('/pics/:id/summary', AdminController.picSummary);
+router.get('/pics/:id/duplicates', AdminController.picDuplicates);
+router.post('/pics/:id/transfer', AdminController.transferPic);
 
 export default router;

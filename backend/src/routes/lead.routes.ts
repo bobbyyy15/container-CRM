@@ -29,6 +29,7 @@ router.post('/prospects/:prospectId/convert-to-warm-lead', requireRoles('admin',
 router.post('/warm-leads/:warmLeadId/create-inquiry', requireRoles('admin', 'sales_manager'), LeadController.createInquiry);
 
 // Manual entry -- no source Prospect/Warm Lead required
+router.get('/contact-match', requireRoles('admin', 'sales_manager'), LeadController.findContactMatch);
 router.post('/prospects', requireRoles('admin', 'sales_manager'), LeadController.createManualProspect);
 router.post('/warm-leads', requireRoles('admin', 'sales_manager'), LeadController.createManualWarmLead);
 router.post('/inquiries', requireRoles('admin', 'sales_manager'), LeadController.createManualInquiry);

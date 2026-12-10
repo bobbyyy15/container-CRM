@@ -14,7 +14,9 @@ import {
 } from '../../lib/places'
 import { usePics, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
 
-export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
+export const NewManualSaleDialog = ({ isAdmin = false, initialData, onClose, onSaved }: {
+  /** Only admins choose the PIC; everyone else owns what they record. */
+  isAdmin?: boolean
   initialData?: {
     companyName?: string
     contactPerson?: string
@@ -91,13 +93,15 @@ export const NewManualSaleDialog = ({ initialData, onClose, onSaved }: {
             <FieldLabel label="Contact person" optional />
             <input className="inp" value={contactPerson} onChange={event => setContactPerson(event.target.value)} placeholder="Full name" />
           </div>
-          <div>
-            <FieldLabel label="PIC" optional />
-            <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
-              <option value="">Unassigned</option>
-              {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
-            </select>
-          </div>
+          {isAdmin && (
+            <div>
+              <FieldLabel label="PIC" optional />
+              <select className="inp" value={picId} onChange={event => setPicId(event.target.value)}>
+                <option value="">Unassigned (assign to me)</option>
+                {pics.map(pic => <option key={pic.id} value={pic.id}>{pic.name}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <FieldLabel label="Phone" optional />
             <input

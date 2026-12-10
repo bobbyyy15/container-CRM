@@ -23,6 +23,8 @@ export const CreateInquirySchema = z.object({
 });
 
 export const CreateManualWarmLeadSchema = z.object({
+  // The user chose "Save as a new contact" although the phone/email is already on file.
+  newContact: z.boolean().optional(),
   companyName: z.string().trim().min(1, 'Company is required'),
   contactPerson: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(50).optional(),
@@ -42,6 +44,8 @@ export const CreateManualWarmLeadSchema = z.object({
 );
 
 export const CreateManualInquirySchema = z.object({
+  // The user chose "Save as a new contact" although the phone/email is already on file.
+  newContact: z.boolean().optional(),
   // Either link to an existing Warm Lead, or (when omitted) create/match the company and
   // contact directly -- an existing customer can get a fresh inquiry without one.
   warmLeadId: z.string().uuid().optional(),
@@ -68,6 +72,8 @@ export const CreateManualInquirySchema = z.object({
 );
 
 export const CreateManualProspectSchema = z.object({
+  // The user chose "Save as a new contact" although the phone/email is already on file.
+  newContact: z.boolean().optional(),
   companyName: z.string().trim().min(1, 'Company is required'),
   contactPerson: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(50).optional(),
@@ -165,6 +171,10 @@ export const UpdateLeadCellSchema = z.object({
     'notes',
   ]),
   value: z.string().nullable().optional(),
+  // For a contact or company that other records also use: 'everywhere' edits the shared
+  // record, 'this' (contacts only) gives this row its own copy. Left out, the server
+  // refuses with SHARED_RECORD so the sheet can ask.
+  scope: z.enum(['everywhere', 'this']).optional(),
 }).superRefine((data, context) => {
   if (data.stage === 'warm_lead' && ['cat', 'sms', 'email', 'territory'].includes(data.field)) {
     context.addIssue({

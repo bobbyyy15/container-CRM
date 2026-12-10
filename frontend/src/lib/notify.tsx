@@ -74,7 +74,9 @@ type ConfirmRequest = {
   defaultValue?: string
   checkboxLabel?: string
   defaultChecked?: boolean
-  resolve: (result: { confirmed: boolean; reason?: string; checked?: boolean }) => void
+  /** A second action next to the main one; picking it resolves with `alt: true`. */
+  altLabel?: string
+  resolve: (result: { confirmed: boolean; reason?: string; checked?: boolean; alt?: boolean }) => void
 }
 let confirmListener: ((r: ConfirmRequest) => void) | null = null
 let confirmSeq = 0
@@ -89,6 +91,16 @@ export const askConfirm = (opts: { title: string; message: string; danger?: bool
 export const askReason = (opts: { title: string; message: string; confirmLabel?: string; defaultValue?: string; checkboxLabel?: string; defaultChecked?: boolean; danger?: boolean }) =>
   new Promise<{ confirmed: boolean; reason?: string; checked?: boolean }>(resolve => {
     confirmListener?.({ id: ++confirmSeq, resolve, needsReason: true, ...opts })
+  })
+
+// Two ways forward plus Cancel: resolves 'confirm', 'alt' or 'cancel'.
+export const askChoice = (opts: { title: string; message: string; confirmLabel: string; altLabel: string }) =>
+  new Promise<'confirm' | 'alt' | 'cancel'>(resolve => {
+    confirmListener?.({
+      id: ++confirmSeq,
+      ...opts,
+      resolve: r => resolve(r.alt ? 'alt' : r.confirmed ? 'confirm' : 'cancel'),
+    })
   })
 
 export const ConfirmHost = () => {
@@ -140,6 +152,14 @@ export const ConfirmHost = () => {
         </div>
         <div className="modal-footer">
           <button className="btn btn-ghost" onClick={() => settle(false)}>Cancel</button>
+          {request.altLabel && (
+            <button
+              className="btn btn-secondary"
+              onClick={() => { request.resolve({ confirmed: false, alt: true }); setRequest(null) }}
+            >
+              {request.altLabel}
+            </button>
+          )}
           <button
             className={request.danger ? 'btn btn-danger' : 'btn btn-primary'}
             disabled={request.needsReason && !reasonText.trim()}

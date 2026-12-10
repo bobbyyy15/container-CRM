@@ -3,7 +3,50 @@ import { CreateInquiryPayload, CreateManualWarmLeadPayload, CreateManualInquiryP
 import { formatPhoneNumber } from '../utils/formatters';
 import { formatCountryAbbr, formatStateAbbr, formatCityTitleCase } from '../utils/places';
 
+const CONTACT_FIELDS = ['contact', 'phone', 'phone2', 'emailAddr', 'email2'];
+const COMPANY_FIELDS = ['company', 'industry', 'country', 'state', 'city', 'address'];
+
+/** A cell edit would change a contact or company that other records also show. */
+export class SharedRecordError extends Error {
+  code = 'SHARED_RECORD';
+  constructor(
+    public kind: 'contact' | 'company',
+    public recordName: string,
+    public others: number,
+  ) {
+    super(`This ${kind} is also on ${others} other record${others === 1 ? '' : 's'}.`);
+  }
+}
+
+// Other rows that show the same contact / company (this row excluded).
+const countOtherUses = async (kind: 'contact' | 'company', id: string, table: string, rowId: string) => {
+  const tables = kind === 'contact'
+    ? ['prospect_clients', 'warm_leads', 'inquiries', 'quotations', 'customer_accounts']
+    : ['prospect_clients', 'warm_leads', 'inquiries', 'quotations', 'sales', 'contracts', 'customer_accounts'];
+  const column = kind === 'contact' ? 'contact_id' : 'company_id';
+  const counts = await Promise.all(tables.map(async t => {
+    let q = supabaseAdmin.from(t).select('id', { count: 'exact', head: true }).eq(column, id);
+    if (t === table) q = q.neq('id', rowId);
+    const { count, error } = await q;
+    if (error) throw error;
+    return count ?? 0;
+  }));
+  return counts.reduce((a, b) => a + b, 0);
+};
+
 export class LeadService {
+  /** The contact an email or phone already belongs to, for the New … dialogs to ask about. */
+  static async findContactByIdentity(phone?: string | null, email?: string | null) {
+    if (!phone?.trim() && !email?.trim()) return null;
+    const { data, error } = await supabaseAdmin.rpc('find_contact_by_identity', {
+      p_phone: phone ? formatPhoneNumber(phone) : null,
+      p_email: email ?? null,
+    });
+    if (error) throw new Error(`Failed to look up the contact: ${error.message}`);
+    return data ?? null;
+  }
+
+
   static async convertProspectToWarmLead(prospectId: string, actorId: string, reason?: string, channel?: string) {
     const { data, error } = await supabaseAdmin
       .rpc('convert_prospect_to_warm_lead', {
@@ -53,6 +96,8 @@ export class LeadService {
     const { data, error } = await supabaseAdmin
       .rpc('create_manual_prospect', {
         p_actor_id: actorId,
+        // Only sent when chosen, so the call also works before migration 081.
+        ...(payload.newContact ? { p_new_contact: true } : {}),
         p_company_name: payload.companyName,
         p_contact_person: payload.contactPerson ?? null,
         p_phone: payload.phone ? formatPhoneNumber(payload.phone) : null,
@@ -77,6 +122,8 @@ export class LeadService {
     const { data, error } = await supabaseAdmin
       .rpc('create_manual_warm_lead', {
         p_actor_id: actorId,
+        // Only sent when chosen, so the call also works before migration 081.
+        ...(payload.newContact ? { p_new_contact: true } : {}),
         p_company_name: payload.companyName,
         p_contact_person: payload.contactPerson ?? null,
         p_phone: payload.phone ? formatPhoneNumber(payload.phone) : null,
@@ -108,6 +155,8 @@ export class LeadService {
     const { data, error } = await supabaseAdmin
       .rpc('create_manual_inquiry', {
         p_actor_id: actorId,
+        // Only sent when chosen, so the call also works before migration 081.
+        ...(payload.newContact ? { p_new_contact: true } : {}),
         p_warm_lead_id: payload.warmLeadId ?? null,
         p_company_name: payload.companyName ?? null,
         p_contact_person: payload.contactPerson ?? null,
@@ -597,6 +646,7 @@ export class LeadService {
     actorId: string,
     picId?: string | null,
     isAdmin: boolean = false,
+    scope?: 'everywhere' | 'this',
   ) {
     const table = stage === 'prospect' ? 'prospect_clients' : 'warm_leads';
     if (!isAdmin && !picId) {
@@ -612,6 +662,49 @@ export class LeadService {
     }
 
     const value = rawValue !== undefined && rawValue !== null ? String(rawValue).trim() : null;
+
+    // A contact or company other records also use: ask before changing it for all of them.
+    if (!scope && CONTACT_FIELDS.includes(field) && row.contact_id) {
+      const others = await countOtherUses('contact', row.contact_id, table, entityId);
+      if (others > 0) {
+        const c = row.contacts ?? {};
+        throw new SharedRecordError('contact', [c.first_name, c.last_name].filter(Boolean).join(' ') || 'This contact', others);
+      }
+    }
+    if (!scope && COMPANY_FIELDS.includes(field) && row.company_id) {
+      const others = await countOtherUses('company', row.company_id, table, entityId);
+      if (others > 0) throw new SharedRecordError('company', row.companies?.name || 'This company', others);
+    }
+    if (scope === 'this' && !CONTACT_FIELDS.includes(field)) {
+      throw new Error('Only a contact can be split off for one record.');
+    }
+    // "Only this record": give the row its own copy of the contact, then edit the copy below.
+    if (scope === 'this' && row.contact_id) {
+      const c = row.contacts ?? {};
+      const { data: copy, error: copyErr } = await supabaseAdmin
+        .from('contacts')
+        .insert({
+          first_name: c.first_name ?? '',
+          last_name: c.last_name ?? null,
+          phone_direct: c.phone_direct ?? null,
+          phone_2: c.phone_2 ?? null,
+          email_active: c.email_active ?? null,
+          email_2: c.email_2 ?? null,
+        })
+        .select()
+        .single();
+      if (copyErr) throw copyErr;
+      if (row.company_id) {
+        const { error: linkErr } = await supabaseAdmin
+          .from('company_contacts')
+          .insert({ company_id: row.company_id, contact_id: copy.id, is_primary: false });
+        if (linkErr) throw linkErr;
+      }
+      const { error: repointErr } = await supabaseAdmin.from(table).update({ contact_id: copy.id }).eq('id', entityId);
+      if (repointErr) throw repointErr;
+      row.contact_id = copy.id;
+      row.contacts = copy;
+    }
 
     if (field === 'company') {
       if (!value) throw new Error('Company name cannot be empty');
@@ -680,8 +773,18 @@ export class LeadService {
     } else if (field === 'pic') {
       let targetPicId: string | null = null;
       if (value) {
-        const { data: picData } = await supabaseAdmin.from('pics').select('id').or(`id.eq.${value},name.ilike.${value}`).limit(1).maybeSingle();
-        if (picData) targetPicId = picData.id;
+        // Look up by id when the cell sends one, otherwise by exact name among
+        // active PICs. Never interpolate the value into a PostgREST .or() filter:
+        // a name is not a valid UUID, which made the whole lookup fail and
+        // silently cleared the row's PIC.
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+        const lookup = supabaseAdmin.from('pics').select('id').eq('status', 'active');
+        const { data: picData, error: picErr } = await (isUuid ? lookup.eq('id', value) : lookup.eq('name', value.trim()))
+          .limit(1)
+          .maybeSingle();
+        if (picErr) throw picErr;
+        if (!picData) throw new Error(`No active PIC named "${value}".`);
+        targetPicId = picData.id;
       }
       const { error } = await supabaseAdmin.from(table).update({ pic_id: targetPicId }).eq('id', entityId);
       if (error) throw error;

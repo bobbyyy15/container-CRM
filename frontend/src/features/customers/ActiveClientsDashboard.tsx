@@ -83,6 +83,7 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         </div>
         {showNewInquiry && (
           <NewInquiryDialog
+            isAdmin={role === 'admin'}
             warmLeads={warmLeads as WarmLeadOption[]}
             onClose={() => setShowNewInquiry(false)}
             onSaved={() => { setShowNewInquiry(false); setRevision(r => r + 1) }}
@@ -90,12 +91,14 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         )}
         {showManualSale && (
           <NewManualSaleDialog
+            isAdmin={role === 'admin'}
             onClose={() => setShowManualSale(false)}
             onSaved={() => { setShowManualSale(false); setRevision(r => r + 1) }}
           />
         )}
         {inquiryIdentity && (
           <NewInquiryDialog
+            isAdmin={role === 'admin'}
             warmLeads={warmLeads as WarmLeadOption[]}
             initialIdentity={inquiryIdentity}
             onClose={() => setInquiryIdentity(null)}
@@ -104,6 +107,7 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         )}
         {saleInitialData && (
           <NewManualSaleDialog
+            isAdmin={role === 'admin'}
             initialData={saleInitialData}
             onClose={() => setSaleInitialData(null)}
             onSaved={() => { setSaleInitialData(null); setRevision(r => r + 1) }}

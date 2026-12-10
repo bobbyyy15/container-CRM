@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy } from 'react'
+import React, { useState, useEffect, useMemo, useRef, lazy } from 'react'
 import RollingNumber from '../../components/ui/RollingNumber'
 import { api } from '../../lib/api'
 import { toast, askReason } from '../../lib/notify'
@@ -86,6 +86,15 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     revision,
   })
   const prospectsData = list.rows
+
+  // Report how a Refresh went once it lands (a slow list used to fail silently).
+  const refreshAsked = useRef(false)
+  useEffect(() => {
+    if (!refreshAsked.current || list.refreshing) return
+    refreshAsked.current = false
+    if (list.error) toast(`Couldn't refresh: ${list.error}`, 'error')
+    else toast(`${label} refreshed`, 'success')
+  }, [list.refreshing, list.error])
   const isLoading = list.loading
   // A different filter is loading: the rows on screen belong to the old one.
   const isStale = list.stale
@@ -211,7 +220,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
           <RefreshButton
             cacheKey={mode === 'warm' ? 'leads:warm-leads' : 'leads:prospects'}
             label={label}
-            onRefresh={() => setRevision(v => v + 1)}
+            onRefresh={() => { refreshAsked.current = true; setRevision(v => v + 1) }}
+            busy={list.refreshing}
           />
           <ExportMenu data={filtered} filename="pipeline_data" />
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('paste')}><Ic n={I.copy} size={13} /> Paste bulk</Btn>}
@@ -616,18 +626,21 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       )}
       {showNewWarmLead && (
         <NewWarmLeadDialog
+          isAdmin={isAdmin}
           onClose={() => setShowNewWarmLead(false)}
           onSaved={() => setRevision(value => value + 1)}
         />
       )}
       {showNewProspect && (
         <NewProspectDialog
+          isAdmin={isAdmin}
           onClose={() => setShowNewProspect(false)}
           onSaved={() => setRevision(value => value + 1)}
         />
       )}
       {inquiryWarmLeadId && (
         <NewInquiryDialog
+          isAdmin={isAdmin}
           warmLeads={prospectsData as WarmLeadOption[]}
           initialId={inquiryWarmLeadId}
           onClose={() => setInquiryWarmLeadId(null)}

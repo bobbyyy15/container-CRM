@@ -57,6 +57,7 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
         </div>
         {showNewCustomer && (
           <NewManualSaleDialog
+            isAdmin={role === 'admin'}
             onClose={() => setShowNewCustomer(false)}
             onSaved={() => { setShowNewCustomer(false); setRevision(r => r + 1); }}
           />

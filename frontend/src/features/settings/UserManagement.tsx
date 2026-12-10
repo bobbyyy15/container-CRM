@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { toast, askReason, askConfirm } from '../../lib/notify';
 import RefreshButton from '../../components/ui/RefreshButton';
 import { TableSkeleton } from '../../components/ui/SkeletonLoader';
+import TransferPicDialog, { activePicOf } from './TransferPicDialog';
 
 type Profile = {
   id: string;
@@ -12,7 +13,7 @@ type Profile = {
   role: 'admin' | 'sales_manager' | 'procurement' | 'operations';
   status: 'active' | 'inactive';
   created_at: string;
-  pics?: { id: string; name: string }[];
+  pics?: { id: string; name: string; status?: string }[];
 };
 
 const ROLES: Profile['role'][] = ['admin', 'sales_manager', 'procurement', 'operations'];
@@ -25,6 +26,7 @@ export const UserManagement = () => {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
+  const [transferFrom, setTransferFrom] = useState<Profile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,7 +102,7 @@ export const UserManagement = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">Users</h1>
-          <div className="page-desc">Roles and account status for everyone in the CRM. A user needs a PIC identity to own pipeline records.</div>
+          <div className="page-desc">Roles and account status for everyone in the CRM. A user needs a PIC identity to own pipeline records. Use Transfer when someone leaves, so their clients go to another sales manager.</div>
         </div>
         <div className="page-actions">
           <RefreshButton label="Users" onRefresh={load} />
@@ -125,7 +127,7 @@ export const UserManagement = () => {
               {users.map(u => {
                 const isSelf = u.id === selfId;
                 const isSaving = savingId === u.id;
-                const hasPic = u.pics && u.pics.length > 0;
+                const activePic = activePicOf(u);
                 const name = u.full_name || u.username || u.email;
                 return (
                   <tr key={u.id}>
@@ -134,8 +136,19 @@ export const UserManagement = () => {
                       <div className="cell-sub">{u.email}</div>
                     </td>
                     <td>
-                      {hasPic ? (
-                        <span className="status ok">{u.pics![0].name}</span>
+                      {activePic ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span className="status ok">{activePic.name}</span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => setTransferFrom(u)}
+                            disabled={isSaving}
+                            title={`Hand ${activePic.name} and its records to another user`}
+                          >
+                            Transfer
+                          </button>
+                        </span>
                       ) : (
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => assignPic(u.id, u.full_name)} disabled={isSaving}>
                           Assign PIC
@@ -177,6 +190,15 @@ export const UserManagement = () => {
           )}
         </table>
       </div>
+
+      {transferFrom && (
+        <TransferPicDialog
+          source={transferFrom}
+          users={users}
+          onClose={() => setTransferFrom(null)}
+          onDone={() => { setTransferFrom(null); load(); }}
+        />
+      )}
     </div>
   );
 };

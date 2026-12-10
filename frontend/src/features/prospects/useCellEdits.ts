@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api'
-import { toast } from '../../lib/notify'
+import { toast, askChoice, askConfirm } from '../../lib/notify'
 import { formatPhoneNumber, hasAtSymbol } from '../../lib/formatters'
 import {
   formatCountryAbbr,
@@ -9,6 +9,46 @@ import {
   getCountryForState,
   lookupCity,
 } from '../../lib/places'
+
+const CANCELLED = Symbol('edit cancelled')
+
+/**
+ * Save one cell. When the contact or company is shared with other records the server
+ * refuses (409 SHARED_RECORD); ask whether to change it everywhere or, for a contact,
+ * give only this row its own copy, then save again with that answer.
+ * Returns the scope used, if one was needed.
+ */
+const saveCell = async (url: string, field: string, value: string, noun: string): Promise<'everywhere' | 'this' | undefined> => {
+  try {
+    await api.patch(url, { field, value })
+    return undefined
+  } catch (err: any) {
+    const e = err.response?.data?.error
+    if (err.response?.status !== 409 || e?.code !== 'SHARED_RECORD') throw err
+    const others = `${e.others} other record${e.others === 1 ? '' : 's'}`
+    let scope: 'everywhere' | 'this'
+    if (e.kind === 'contact') {
+      const choice = await askChoice({
+        title: 'This contact is shared',
+        message: `${e.name} is also on ${others} (prospects, warm leads, inquiries, quotations or accounts). Change the contact everywhere, or give only this ${noun} its own copy?`,
+        confirmLabel: 'Update everywhere',
+        altLabel: `Only this ${noun}`,
+      })
+      if (choice === 'cancel') throw CANCELLED
+      scope = choice === 'alt' ? 'this' : 'everywhere'
+    } else {
+      const { confirmed } = await askConfirm({
+        title: 'This company is shared',
+        message: `${e.name} is also on ${others}. The change will show on all of them.`,
+        confirmLabel: 'Update everywhere',
+      })
+      if (!confirmed) throw CANCELLED
+      scope = 'everywhere'
+    }
+    await api.patch(url, { field, value, scope })
+    return scope
+  }
+}
 
 export type EditingCell = {
   r: number
@@ -26,6 +66,8 @@ export type EditingCell = {
  * Edits show at once through `localOverrides`, then save one field per request.
  * Typing a city fills in its state and country, and a state fills in its country;
  * those are saved too. A failed save rolls the overrides back and refetches.
+ * When fresh rows arrive (Refresh, realtime, a reload) the server's values win
+ * again: overrides are dropped except for saves still on their way.
  */
 export const useCellEdits = ({ mode, rows, onReload }: {
   mode: 'prospect' | 'warm'
@@ -35,6 +77,30 @@ export const useCellEdits = ({ mode, rows, onReload }: {
 }) => {
   const [localOverrides, setLocalOverrides] = useState<Record<string, Record<string, any>>>({})
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
+  // Saves in flight, by row id, so a refetch landing mid-save doesn't flash the old value.
+  const pending = useRef(new Map<string, number>())
+
+  // A refetch maps every row anew; "load more" keeps the earlier row objects. So a
+  // row whose object changed came back from the server and its override can go.
+  const seenRows = useRef(new Map<string, any>())
+  useEffect(() => {
+    const refreshed = new Set<string>()
+    const next = new Map<string, any>()
+    for (const row of rows) {
+      const before = seenRows.current.get(row.id)
+      if (before && before !== row) refreshed.add(row.id)
+      next.set(row.id, row)
+    }
+    seenRows.current = next
+    if (!refreshed.size) return
+    setLocalOverrides(prev => {
+      const drop = Object.keys(prev).filter(id => refreshed.has(id) && !pending.current.get(id))
+      if (!drop.length) return prev
+      const keep = { ...prev }
+      for (const id of drop) delete keep[id]
+      return keep
+    })
+  }, [rows])
 
   const getVal = (row: any, field: string): string => {
     if (localOverrides[row.id]?.[field] !== undefined) return localOverrides[row.id][field]
@@ -97,26 +163,22 @@ export const useCellEdits = ({ mode, rows, onReload }: {
     }));
 
     const stage = mode === 'prospect' ? 'prospect' : 'warm_lead';
+    pending.current.set(rowId, (pending.current.get(rowId) ?? 0) + 1);
+    const url = `/leads/${stage}/${rowId}/cell`;
     try {
-      await api.patch(`/leads/${stage}/${rowId}/cell`, {
-        field,
-        value: finalValue,
-      });
+      const scope = await saveCell(url, field, finalValue, mode === 'prospect' ? 'prospect' : 'warm lead');
+      // Same company as the edit just made (and already confirmed if it was shared).
       if (autoFilledState) {
-        await api.patch(`/leads/${stage}/${rowId}/cell`, {
-          field: 'state',
-          value: autoFilledState,
-        }).catch(() => {});
+        await api.patch(url, { field: 'state', value: autoFilledState, scope: 'everywhere' }).catch(() => {});
       }
       if (autoFilledCountry) {
-        await api.patch(`/leads/${stage}/${rowId}/cell`, {
-          field: 'country',
-          value: autoFilledCountry,
-        }).catch(() => {});
+        await api.patch(url, { field: 'country', value: autoFilledCountry, scope: 'everywhere' }).catch(() => {});
       }
-      toast('Saved', 'success');
+      toast(scope === 'this' ? 'Saved as a new contact for this record' : 'Saved', 'success');
+      // Other rows on screen show the shared record (or this row now has its own): reload them.
+      if (scope) onReload();
     } catch (err: any) {
-      toast(err.response?.data?.error?.message ?? 'Failed to update cell', 'error');
+      if (err !== CANCELLED) toast(err.response?.data?.error?.message ?? 'Failed to update cell', 'error');
       setLocalOverrides(prev => {
         const next = { ...prev };
         if (next[rowId]) {
@@ -126,7 +188,10 @@ export const useCellEdits = ({ mode, rows, onReload }: {
         }
         return next;
       });
-      onReload();
+      if (err !== CANCELLED) onReload();
+    } finally {
+      const left = (pending.current.get(rowId) ?? 1) - 1;
+      if (left > 0) pending.current.set(rowId, left); else pending.current.delete(rowId);
     }
   };
 

@@ -62,6 +62,10 @@ export const usePipelineList = ({
   const [meta, setMeta] = useState<PipelineListMeta | undefined>(() => cachedFirst?.meta)
   const [loading, setLoading] = useState(!cachedFirst)
   const [loadingMore, setLoadingMore] = useState(false)
+  // A Refresh (revision bump) is on its way; the Refresh button shows it.
+  const [refreshing, setRefreshing] = useState(false)
+  // Last failed load, so the screen can say so instead of keeping old rows silently.
+  const [error, setError] = useState<string | null>(null)
   // Which request the rows on screen belong to; while another one loads, `stale`
   // lets the grid show skeletons instead of the previous filter's rows.
   const [rowsKey, setRowsKey] = useState<string | null>(cachedFirst ? key : null)
@@ -73,7 +77,9 @@ export const usePipelineList = ({
     if (!enabled) return
     let cancelled = false
     const bypass = prevRevision.current.revision !== revision || prevRevision.current.liveRevision !== liveRevision
+    const userRefresh = prevRevision.current.revision !== revision
     prevRevision.current = { revision, liveRevision }
+    if (userRefresh) setRefreshing(true)
 
     const cached = getFromCache<Page>(key)
     if (cached && !bypass) {
@@ -95,10 +101,14 @@ export const usePipelineList = ({
       .then(page => {
         if (cancelled) return
         setRows(page.map(mapPipelineRow)); setMeta(page.meta); setRowsKey(key); setLoading(false)
+        setError(null); setRefreshing(false)
       })
       .catch(e => {
         console.error('Failed to load the list', e)
-        if (!cancelled) { setLoading(false); setRowsKey(key) }
+        if (!cancelled) {
+          setLoading(false); setRowsKey(key); setRefreshing(false)
+          setError(e?.response?.data?.error?.message ?? (e?.code === 'ECONNABORTED' ? 'The list took too long to load.' : 'The list could not be loaded.'))
+        }
       })
     return () => { cancelled = true }
   }, [key, revision, liveRevision, enabled])
@@ -131,6 +141,8 @@ export const usePipelineList = ({
     loadingMore,
     hasMore,
     loadMore,
+    refreshing,
+    error,
     stale: loading && rowsKey !== null && rowsKey !== key,
   }
 }

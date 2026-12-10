@@ -15,6 +15,7 @@ import {
   UpdateLeadCellSchema,
 } from '../schemas/lead.schema';
 import { supabaseAdmin } from '../config/supabase';
+import { resolveCreatePic } from '../utils/createPic';
 
 const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
 const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
@@ -38,6 +39,12 @@ const requirePicId = (req: Request, res: Response): string | null => {
 // page of a list (and any refresh) rebuilds it; "load more" pages and filter changes
 // reuse it for a minute. Removals clear it.
 const indexCache = new Map<string, { rows: any[]; timestamp: number }>();
+// Builds in progress, so overlapping requests (Refresh, realtime, other tabs) share
+// one read of the list instead of each starting its own and timing out together.
+// `generation` goes up on every invalidation; a build started before an edit is
+// not reused by a request that needs to see that edit.
+const indexBuilds = new Map<string, { promise: Promise<any[]>; generation: number }>();
+let indexGeneration = 0;
 
 let cachedRemoved: {
   companies: Set<string>;
@@ -47,10 +54,17 @@ let cachedRemoved: {
   timestamp: number;
 } | null = null;
 
+// Ownership changes (e.g. an admin PIC transfer) change which rows each PIC's list shows.
+export const invalidateLeadIndexCache = () => {
+  indexCache.clear();
+  indexGeneration++;
+};
+
 export const invalidateRemovedCache = () => {
   cachedRemoved = null;
   // Removals change which rows a list may show.
   indexCache.clear();
+  indexGeneration++;
 };
 
 const getCachedRemovedEntries = async () => {
@@ -221,8 +235,21 @@ const listActiveLeads = async (table: ListTable, req: Request) => {
     eligible = cached.rows;
   } else {
     const started = Date.now();
-    eligible = await buildEligibleIndex(table, scopePic, query.status);
-    indexCache.set(cacheKey, { rows: eligible, timestamp: Date.now() });
+    let build = indexBuilds.get(cacheKey);
+    if (!build || build.generation !== indexGeneration) {
+      const generation = indexGeneration;
+      const promise = buildEligibleIndex(table, scopePic, query.status)
+        .then(rows => {
+          if (generation === indexGeneration) indexCache.set(cacheKey, { rows, timestamp: Date.now() });
+          return rows;
+        })
+        .finally(() => {
+          if (indexBuilds.get(cacheKey)?.promise === promise) indexBuilds.delete(cacheKey);
+        });
+      build = { promise, generation };
+      indexBuilds.set(cacheKey, build);
+    }
+    eligible = await build.promise;
     // How long reading a whole list takes in production (Vercel logs: search for
     // lead_list_index_built). Over a few seconds is the cue to move this into SQL.
     console.log(JSON.stringify({
@@ -321,6 +348,7 @@ export class LeadController {
       const result = await listActiveLeads('prospect_clients', req);
       res.json({ success: true, ...result });
     } catch (error: any) {
+      console.error(JSON.stringify({ level: 'error', event: 'lead_list_failed', requestId: req.requestId, table: 'prospect_clients', message: error?.message ?? String(error) }));
       res.status(500).json({ success: false, error: { message: error.message } });
     }
   }
@@ -330,6 +358,7 @@ export class LeadController {
       const result = await listActiveLeads('warm_leads', req);
       res.json({ success: true, ...result });
     } catch (error: any) {
+      console.error(JSON.stringify({ level: 'error', event: 'lead_list_failed', requestId: req.requestId, table: 'warm_leads', message: error?.message ?? String(error) }));
       res.status(500).json({ success: false, error: { message: error.message } });
     }
   }
@@ -339,6 +368,7 @@ export class LeadController {
       const result = await listActiveLeads('inquiries', req);
       res.json({ success: true, ...result });
     } catch (error: any) {
+      console.error(JSON.stringify({ level: 'error', event: 'lead_list_failed', requestId: req.requestId, table: 'inquiries', message: error?.message ?? String(error) }));
       res.status(500).json({ success: false, error: { message: error.message } });
     }
   }
@@ -365,13 +395,24 @@ export class LeadController {
     }
   }
 
+  static async findContactMatch(req: Request, res: Response) {
+    try {
+      const phone = typeof req.query.phone === 'string' ? req.query.phone.slice(0, 50) : null;
+      const email = typeof req.query.email === 'string' ? req.query.email.slice(0, 254) : null;
+      const match = await LeadService.findContactByIdentity(phone, email);
+      res.json({ success: true, data: match });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: { message: error.message } });
+    }
+  }
+
   static async createManualProspect(req: Request, res: Response) {
     try {
       const payload = CreateManualProspectSchema.parse(req.body);
       const actorId = req.auth!.user.id;
 
-      // DATA SILOS ENFORCEMENT
-      const picId = requirePicId(req, res);
+      // Admins may pick the PIC; otherwise (or when left unassigned) the creator owns it.
+      const picId = await resolveCreatePic(req, res, payload.picId);
       if (!picId) return;
       payload.picId = picId;
 
@@ -387,8 +428,8 @@ export class LeadController {
       const payload = CreateManualWarmLeadSchema.parse(req.body);
       const actorId = req.auth!.user.id;
 
-      // DATA SILOS ENFORCEMENT
-      const picId = requirePicId(req, res);
+      // Admins may pick the PIC; otherwise (or when left unassigned) the creator owns it.
+      const picId = await resolveCreatePic(req, res, payload.picId);
       if (!picId) return;
       payload.picId = picId;
 
@@ -404,8 +445,8 @@ export class LeadController {
       const payload = CreateManualInquirySchema.parse(req.body);
       const actorId = req.auth!.user.id;
 
-      // DATA SILOS ENFORCEMENT
-      const picId = requirePicId(req, res);
+      // Admins may pick the PIC; otherwise (or when left unassigned) the creator owns it.
+      const picId = await resolveCreatePic(req, res, payload.picId);
       if (!picId) return;
       payload.picId = picId;
 
@@ -680,6 +721,7 @@ export class LeadController {
         entityId: req.params.entityId,
         field: req.body.field,
         value: req.body.value,
+        scope: req.body.scope,
       });
 
       const isAdmin = req.auth?.profile.role === 'admin';
@@ -694,10 +736,19 @@ export class LeadController {
         req.auth!.user.id,
         picId,
         isAdmin,
+        payload.scope,
       );
+      // The edit may change what a filtered or PIC-scoped list matches.
+      invalidateLeadIndexCache();
 
       res.json({ success: true, data: result });
     } catch (error: any) {
+      if (error?.code === 'SHARED_RECORD') {
+        return res.status(409).json({
+          success: false,
+          error: { code: 'SHARED_RECORD', message: error.message, kind: error.kind, name: error.recordName, others: error.others },
+        });
+      }
       const message = String(error?.message ?? 'Failed to update the record.');
       const status = /not found or unauthorized/i.test(message) ? 403 : 400;
       res.status(status).json({ success: false, error: { message } });
