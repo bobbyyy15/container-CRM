@@ -150,7 +150,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                 <div style={{ maxHeight: 300, overflowY: 'auto' }}>
                   {notifications.length === 0 ? (
                     <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--t3)', fontSize: 12.5 }}>
-                      <Ic n={I.bell} size={24} style={{ opacity: 0.3, marginBottom: 8 }} />
+                      <Ic n={I.bell} size={24} style={{ opacity: 0.3, margin: '0 auto 8px', display: 'block' }} />
                       <div>You have no new notifications.</div>
                     </div>
                   ) : (
