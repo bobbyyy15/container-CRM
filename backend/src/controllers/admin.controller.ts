@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { UpdateUserSchema, TransferPicSchema, PicGrantSchema } from '../schemas/admin.schema';
 import { invalidateLeadIndexCache } from './lead.controller';
 import { logAdminAction } from '../utils/audit';
-import { isPendingInvite } from './invite.controller';
+import { isPendingInvite } from '../utils/invites';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' };
 const who = (p: { full_name?: string | null; username?: string | null; email?: string | null } | null | undefined) =>

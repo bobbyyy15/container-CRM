@@ -1,10 +1,13 @@
 import { Request, Response } from 'express';
-import type { User } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import { supabaseAdmin } from '../config/supabase';
 import { env } from '../config/env';
 import { InviteUserSchema } from '../schemas/admin.schema';
 import { logAdminAction } from '../utils/audit';
+import { isPendingInvite, hasOpenedLink } from '../utils/invites';
+
+export { isPendingInvite };
 
 /**
  * Admin invites. The admin picks the email, name and role; Supabase sends the invite
@@ -29,9 +32,11 @@ const PIC_OWNED: [string, string][] = [
   ['companies', 'account_owner_pic_id'],
 ];
 
-/** Invited, and has never signed in. */
-export const isPendingInvite = (user: Pick<User, 'invited_at' | 'last_sign_in_at'> | null | undefined) =>
-  Boolean(user?.invited_at && !user.last_sign_in_at);
+// A separate client for sending sign-in emails, so nothing it does can touch the shared
+// admin client's auth state.
+const otpClient = () => createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false, flowType: 'implicit' },
+});
 
 const redirectTo = () => env.FRONTEND_URL;
 
@@ -72,19 +77,23 @@ const loadPendingInvite = async (res: Response, id: string) => {
   const { data, error } = await supabaseAdmin.auth.admin.getUserById(id);
   if (error || !data?.user) { fail(res, 404, 'User not found.'); return null; }
   if (!isPendingInvite(data.user)) {
-    fail(res, 409, 'This person has already accepted their invite and signed in.');
+    fail(res, 409, 'This person has already set their password and signed in.');
     return null;
   }
   return data.user;
 };
 
-/** A fresh invite link, without sending an email. It replaces any earlier link. */
-const generateInviteLink = async (email: string, metadata?: Record<string, string>) => {
-  const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-    type: 'invite',
-    email,
-    options: { redirectTo: redirectTo(), ...(metadata ? { data: metadata } : {}) },
-  });
+/**
+ * A fresh invite link, without sending an email. It replaces any earlier link. Once the
+ * person has opened an invite, Supabase won't make another for that address, so they
+ * get a one-time sign-in link instead; it lands on the same set-password screen.
+ */
+const generateInviteLink = async (email: string, metadata?: Record<string, string>, opened = false) => {
+  const { data, error } = await supabaseAdmin.auth.admin.generateLink(
+    opened
+      ? { type: 'magiclink', email, options: { redirectTo: redirectTo() } }
+      : { type: 'invite', email, options: { redirectTo: redirectTo(), ...(metadata ? { data: metadata } : {}) } },
+  );
   if (error) throw error;
   return { user: data.user, link: data.properties.action_link };
 };
@@ -156,10 +165,20 @@ export class InviteController {
       if (!user) return;
       const { data: profile } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).maybeSingle();
       const { invited_by, role_label } = await emailDetails(req, profile?.role ?? '');
-      const { error } = await supabaseAdmin.auth.admin.inviteUserByEmail(user.email!, {
-        redirectTo: redirectTo(),
-        data: { ...(user.user_metadata ?? {}), invited_by, role_label },
-      });
+      const details = { ...(user.user_metadata ?? {}), invited_by, role_label };
+      // Supabase sends invite emails only to addresses nobody has verified yet. If they
+      // opened an earlier invite, update the details and send a sign-in link instead
+      // (Supabase's "Magic link" email template), which lands on the set-password screen.
+      let error: { status?: number; code?: string; message?: string } | null = null;
+      if (hasOpenedLink(user)) {
+        await supabaseAdmin.auth.admin.updateUserById(user.id, { user_metadata: details });
+        ({ error } = await otpClient().auth.signInWithOtp({
+          email: user.email!,
+          options: { shouldCreateUser: false, emailRedirectTo: redirectTo() },
+        }));
+      } else {
+        ({ error } = await supabaseAdmin.auth.admin.inviteUserByEmail(user.email!, { redirectTo: redirectTo(), data: details }));
+      }
       if (error) {
         if (isEmailDeliveryError(error)) {
           return fail(res, 502, 'Supabase could not send the email. Use Copy invite link and send it yourself.');
@@ -180,7 +199,7 @@ export class InviteController {
     try {
       const user = await loadPendingInvite(res, req.params.id as string);
       if (!user) return;
-      const { link } = await generateInviteLink(user.email!);
+      const { link } = await generateInviteLink(user.email!, undefined, hasOpenedLink(user));
       await logAdminAction(req, {
         action: 'user.invite_link', targetType: 'profile', targetId: user.id,
         summary: `Copied a new invite link for ${user.email}`,

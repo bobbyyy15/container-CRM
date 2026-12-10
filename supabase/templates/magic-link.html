@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Finish setting up your Container CRM account</title>
+</head>
+<!--
+  Supabase "Magic link" email (Authentication > Emails > Magic link).
+  Subject: Finish setting up your Container CRM account
+  The app has no magic-link sign-in, so this template is only used when an admin resends
+  an invite to someone who opened their first invite link but never set a password
+  (InviteController.resend). The link lands on the same set-password screen.
+  Filled in by Supabase: {{ .Email }}, {{ .ConfirmationURL }}. The logo is served from the production frontend.
+  {{ .Data.invited_by }} and {{ .Data.role_label }} come from the backend (invite.controller.ts)
+  and are only shown here; the real role is set on the profile by the server.
+  Email clients ignore <style> blocks and modern CSS, so everything is tables and inline styles.
+-->
+<body style="margin:0; padding:0; background-color:#F4F4F5;">
+  <!-- Preview text shown next to the subject in the inbox list. -->
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Your invite link is ready again. Set your password to finish.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F4F5" style="background-color:#F4F4F5;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <!-- Logo -->
+          <tr>
+            <td style="padding:0 4px 20px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <img src="https://container-crm-frontend.vercel.app/icon-192.png" width="28" height="28" alt="" style="display:block; width:28px; height:28px; border:0; border-radius:7px;">
+                  </td>
+                  <td style="vertical-align:middle; padding-left:9px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; letter-spacing:-0.01em; color:#0B0D1A;">
+                    Container<span style="color:#315EF6;">CRM</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Card -->
+          <tr>
+            <td bgcolor="#FFFFFF" style="background-color:#FFFFFF; border:1px solid #E4E4E7; border-radius:12px; padding:36px 36px 32px;">
+              <h1 style="margin:0 0 12px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:22px; line-height:1.3; font-weight:600; letter-spacing:-0.015em; color:#18181B;">
+                Finish setting up your account
+              </h1>
+              <p style="margin:0 0 24px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; line-height:1.6; color:#3F3F46;">
+                {{ if .Data.invited_by }}<strong style="color:#18181B; font-weight:600;">{{ .Data.invited_by }}</strong> sent you a new link for{{ else }}Here's a new link for{{ end }} Container CRM. You haven't chosen a password yet, so use it to set one and finish setting up your account.
+              </p>
+
+              <!-- Account details -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px; border-top:1px solid #EFEFF1; border-bottom:1px solid #EFEFF1;">
+                <tr>
+                  <td style="padding:11px 0; width:96px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; color:#71717A;">Your email</td>
+                  <td style="padding:11px 0; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; color:#18181B; font-weight:500; word-break:break-all;">{{ .Email }}</td>
+                </tr>
+                {{ if .Data.role_label }}
+                <tr>
+                  <td style="padding:11px 0; border-top:1px solid #EFEFF1; width:96px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; color:#71717A;">Role</td>
+                  <td style="padding:11px 0; border-top:1px solid #EFEFF1; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; color:#18181B; font-weight:500;">{{ .Data.role_label }}</td>
+                </tr>
+                {{ end }}
+              </table>
+
+              <!-- Button -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+                <tr>
+                  <td bgcolor="#315EF6" style="background-color:#315EF6; border-radius:8px;">
+                    <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block; padding:12px 22px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:600; line-height:1; color:#FFFFFF; text-decoration:none; border-radius:8px;">Set your password</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 6px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; line-height:1.55; color:#71717A;">
+                Button not working? Paste this link into your browser:
+              </p>
+              <p style="margin:0; font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size:12px; line-height:1.55; color:#315EF6; word-break:break-all;">
+                <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#315EF6; text-decoration:underline;">{{ .ConfirmationURL }}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 4px 0; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12.5px; line-height:1.6; color:#71717A;">
+              The link works once and expires in 1 hour. If it has expired, ask your admin to send a new one.
+              Weren't expecting this? You can ignore this email and nothing will change.
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
