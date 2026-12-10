@@ -743,3 +743,24 @@
 .auth-lockup.reversed { display: none; }
 [data-theme="dark"] .auth-lockup { display: none; }
 [data-theme="dark"] .auth-lockup.reversed { display: block; }
+
+/* ---------- Set password ---------- */
+.auth-strong { color: var(--t1); font-weight: 600; overflow-wrap: anywhere; }
+.auth-input.invalid, .auth-input.invalid:focus { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-bg); }
+
+.pw-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
+.pw-meter i { height: 4px; border-radius: 2px; background: var(--border); transition: background-color 180ms ease; }
+.pw-meter[data-score="0"] i:nth-child(-n+1) { background: var(--red); }
+.pw-meter[data-score="1"] i:nth-child(-n+1) { background: var(--red); }
+.pw-meter[data-score="2"] i:nth-child(-n+2) { background: var(--amber); }
+.pw-meter[data-score="3"] i:nth-child(-n+3) { background: var(--green); }
+.pw-meter[data-score="4"] i { background: var(--green); }
+
+.pw-hint { margin: 7px 0 0; min-height: 1.5em; font-size: 12.5px; line-height: 1.5; color: var(--t4); text-wrap: pretty; }
+.pw-hint strong { font-weight: 600; color: var(--t2); }
+.pw-hint.bad { color: var(--red-text); }
+.pw-hint.good { color: var(--green-text); }
+[data-theme="dark"] .pw-hint.bad { color: var(--red-dot); }
+[data-theme="dark"] .pw-hint.good { color: var(--green-dot); }
+
+@media (prefers-reduced-motion: reduce) { .pw-meter i { transition: none; } }
