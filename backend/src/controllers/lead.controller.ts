@@ -725,6 +725,14 @@ export class LeadController {
       });
 
       const isAdmin = req.auth?.profile.role === 'admin';
+      // Changing who owns a row is an admin action. A sales manager editing the PIC
+      // cell would hand the row to someone else, or clear it and orphan it.
+      if (payload.field === 'pic' && !isAdmin) {
+        return res.status(403).json({
+          success: false,
+          error: { message: 'Only an admin can change the PIC on a record.' },
+        });
+      }
       const picId = isAdmin ? req.auth?.profile.pic_id : requirePicId(req, res);
       if (!isAdmin && !picId) return;
 

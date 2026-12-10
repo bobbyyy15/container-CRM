@@ -181,7 +181,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const emailElig = stats?.email ?? 0
   const missingContact = stats?.missing_contact ?? 0
 
-  const COLS = buildColumns(mode)
+  // A sales manager only ever sees their own PIC's rows, so the PIC column says nothing
+  // to them, and editing it would hand the row away (or orphan it). Admins keep it.
+  const COLS = buildColumns(mode).filter(c => isAdmin || c.field !== 'pic')
 
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
   // Checkbox + row-number column. It grows with the largest row number so 3-,
