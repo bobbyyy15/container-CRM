@@ -329,7 +329,6 @@ export const exportToPDF = (data: any[], filename: string) => {
   if (!data || !data.length) return toast('There is nothing to export.', 'error')
   void downloadPdfDocument({
     title: titleCase(filename),
-    scope: 'Container CRM',
     filename,
     sections: [{ rows: data }],
   })
