@@ -14,6 +14,7 @@ import {
   getStateSuggestOptions,
 } from '../../lib/places'
 import { useCatalog, usePics, type WarmLeadOption, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
+import { MoneyHint } from '../../components/ui/Money'
 
 export const NewInquiryDialog = ({ isAdmin = false, warmLeads, initialId, initialIdentity, onClose, onSaved }: {
   /** Only admins choose the PIC; everyone else owns what they add. */
@@ -314,8 +315,9 @@ export const NewInquiryDialog = ({ isAdmin = false, warmLeads, initialId, initia
               <input className="inp" type="number" min="1" value={quantity} onChange={event => setQuantity(Number(event.target.value))} required />
             </div>
             <div>
-              <FieldLabel label="Asking price ($)" optional />
+              <FieldLabel label="Asking price (USD)" optional />
               <input className="inp" type="number" min="0" step="0.01" value={askingPrice} onChange={event => setAskingPrice(event.target.value)} placeholder="Target budget" />
+              <MoneyHint value={askingPrice} />
             </div>
             <div>
               <FieldLabel label="Needed by" optional />

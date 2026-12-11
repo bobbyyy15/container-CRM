@@ -16,6 +16,7 @@ import { QuotationDialog, SaleDialog, type InquiryOption, type QuotationOption }
 import { useQuotations } from '../../hooks/useQuotations'
 import { useInquiries } from '../../hooks/useInquiries'
 import { useAppSettings } from '../../hooks/useAppSettings'
+import Money from '../../components/ui/Money'
 
 const QuotationList = () => {
   // Common removal reasons from System settings, offered as one-click picks.
@@ -182,8 +183,8 @@ const QuotationList = () => {
                 <td className="trunc" title={q.category}>{q.category}</td>
                 <td className="mono">{q.size}</td>
                 <td className="r">{q.qty}</td>
-                <td className="r revenue-cell">${q.sellTotal.toLocaleString()}</td>
-                <td className="r profit-cell">${q.profit.toLocaleString()}</td>
+                <td className="r revenue-cell"><Money value={q.sellTotal} /></td>
+                <td className="r profit-cell"><Money value={q.profit} /></td>
                 <td className="r">{q.margin.toFixed(1)}%</td>
                 <td><Badge status={q.status as BadgeStatus} /></td>
                 <td><span className="ref-id" style={{ color: 'var(--t3)' }}>{q.source || '—'}</span></td>
@@ -220,8 +221,8 @@ const QuotationList = () => {
             { label: 'Status', value: <Badge status={viewRow.status as BadgeStatus} /> },
             { label: 'Category', value: viewRow.category },
             { label: 'Quantity', value: viewRow.qty },
-            { label: 'Total sell', value: `$${viewRow.sellTotal.toLocaleString()}` },
-            { label: 'Est. profit', value: `$${viewRow.profit.toLocaleString()}` },
+            { label: 'Total sell', value: <Money value={viewRow.sellTotal} /> },
+            { label: 'Est. profit', value: <Money value={viewRow.profit} /> },
             { label: 'Margin', value: `${viewRow.margin.toFixed(1)}%` },
             { label: 'Source inquiry', value: viewRow.source },
             { label: 'PIC', value: viewRow.pic },

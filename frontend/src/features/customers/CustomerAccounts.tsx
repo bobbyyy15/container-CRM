@@ -12,8 +12,11 @@ import RefreshButton from '../../components/ui/RefreshButton'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { NewManualSaleDialog, usePics } from '../pipeline/PipelineDialogs'
 import { useCustomers } from '../../hooks/useCustomers'
+import Money from '../../components/ui/Money'
+import { useMoney } from '../../lib/money'
 
 const CustomerAccounts = ({ role }: { role?: string }) => {
+  const money = useMoney()
   const [tab, setTab] = useState('All');
   const [search, setSearch] = useState('');
   const [picFilter, setPicFilter] = useState('');
@@ -33,7 +36,7 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
     name: c.co,
     endpoint: `/customers/${c.id}${picFilter ? `?pic_id=${picFilter}` : ''}`,
     cacheKey: 'customers',
-    detail: `Its ${c.sales} Won sale${c.sales === 1 ? '' : 's'} ($${c.revenue.toLocaleString()} revenue) will be deleted with it.`,
+    detail: `Its ${c.sales} Won sale${c.sales === 1 ? '' : 's'} (${money.text(c.revenue)} revenue) will be deleted with it.`,
     onDeleted: () => setRevision(r => r + 1),
   });
   const customers = useCustomers(tab, search, revision, undefined, 'master', picFilter || undefined);
@@ -117,8 +120,8 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
                   <td><ChipPIC label={c.pic} /></td>
                   <td className="r">{c.sales}</td>
                   <td className="r">{c.units}</td>
-                  <td className="r revenue-cell">${c.revenue.toLocaleString()}</td>
-                  <td className="r profit-cell">${c.profit.toLocaleString()}</td>
+                  <td className="r revenue-cell"><Money value={c.revenue} /></td>
+                  <td className="r profit-cell"><Money value={c.profit} /></td>
                   <td className="muted">{c.last}</td>
                   <td><Badge status={c.status as BadgeStatus} /></td>
                   <td className="col-actions">
@@ -151,8 +154,8 @@ const CustomerAccounts = ({ role }: { role?: string }) => {
             { label: 'PIC', value: viewRow.pic },
             { label: 'Sales', value: viewRow.sales },
             { label: 'Units', value: viewRow.units },
-            { label: 'Revenue', value: `$${viewRow.revenue.toLocaleString()}` },
-            { label: 'Gross profit', value: `$${viewRow.profit.toLocaleString()}` },
+            { label: 'Revenue', value: <Money value={viewRow.revenue} /> },
+            { label: 'Gross profit', value: <Money value={viewRow.profit} /> },
             { label: 'Last purchase', value: viewRow.last },
           ]}
         />

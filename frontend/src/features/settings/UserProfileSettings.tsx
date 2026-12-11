@@ -6,6 +6,7 @@ import { Ic, I } from '../../components/ui/icons';
 import Avatar from '../../components/ui/Avatar';
 import { loadMyProfile, patchMyProfile, useMyProfile } from '../../lib/myProfile';
 import { setThemePref, useThemePref, type ThemePref } from '../../lib/theme';
+import { formatRate, formatRateDate, setCurrencyPref, useMoney, type CurrencyPref } from '../../lib/money';
 import { SaveBar } from './AppSettingsSections';
 import PasswordSection from './PasswordSection';
 import AvatarCropper from './AvatarCropper';
@@ -18,6 +19,12 @@ const THEMES: { value: ThemePref; label: string; icon: string }[] = [
   { value: 'light', label: 'Light', icon: I.sun },
   { value: 'dark', label: 'Dark', icon: I.moon },
   { value: 'system', label: 'Match device', icon: I.monitor },
+];
+
+const CURRENCIES: { value: CurrencyPref; label: string }[] = [
+  { value: 'usd', label: 'US dollars' },
+  { value: 'php', label: 'Pesos' },
+  { value: 'both', label: 'Both' },
 ];
 
 /** Storage and database errors before migration 085 is applied read as gibberish; say what's missing. */
@@ -54,6 +61,7 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
   const [pictureBusy, setPictureBusy] = useState(false);
 
   const theme = useThemePref();
+  const money = useMoney();
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -132,6 +140,11 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
     patchMyProfile({ avatar_path: null });
     supabase.storage.from('avatars').remove([previous]).catch(() => {});
     toast('Picture removed.', 'success');
+  };
+
+  const chooseCurrency = (value: CurrencyPref) => {
+    setCurrencyPref(value);
+    supabase.auth.updateUser({ data: { currency: value } }).catch(() => {});
   };
 
   const chooseTheme = (value: ThemePref) => {
@@ -267,6 +280,24 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
                       {t.label}
                     </button>
                   ))}
+                </span>
+              </span>
+              <span className="acct-a" />
+            </div>
+            <div className="acct-row">
+              <span className="acct-k" id="acct-currency-label">Amounts</span>
+              <span className="acct-v">
+                <span className="segmented acct-theme" role="group" aria-labelledby="acct-currency-label" aria-describedby="acct-currency-rate">
+                  {CURRENCIES.map(c => (
+                    <button key={c.value} type="button" aria-pressed={money.pref === c.value} onClick={() => chooseCurrency(c.value)}>
+                      {c.label}
+                    </button>
+                  ))}
+                </span>
+                <span className="acct-quiet" id="acct-currency-rate">
+                  {money.rate
+                    ? `${formatRate(money.rate)} · ${money.rate.source}, ${formatRateDate(money.rate)}. Updated daily. Prices are entered and exported in US dollars.`
+                    : 'Amounts are stored in US dollars. The peso rate isn’t available right now.'}
                 </span>
               </span>
               <span className="acct-a" />

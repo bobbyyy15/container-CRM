@@ -7,6 +7,7 @@ import { PageSkeleton } from '../components/ui/SkeletonLoader'
 import type { Screen } from './types'
 import { supabase } from '../config/supabase'
 import { adoptAccountTheme, setThemePref, useIsDark } from '../lib/theme'
+import { adoptAccountCurrency } from '../lib/money'
 import { loadMyProfile } from '../lib/myProfile'
 
 // Every screen is its own file, downloaded the first time it's opened (the Suspense
@@ -111,6 +112,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
   // the profile fields the top bar shows.
   useEffect(() => {
     adoptAccountTheme(session?.user?.user_metadata?.theme)
+    adoptAccountCurrency(session?.user?.user_metadata?.currency)
     if (session?.user?.id) loadMyProfile(session.user.id).catch(() => {})
   }, [session?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Phone: the sidebar is an off-canvas drawer opened from the top bar.

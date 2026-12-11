@@ -13,6 +13,7 @@ import { useInventorySummary } from '../../hooks/useInventory'
 import type { AlternativeOffer } from '../../app/types'
 import { Skeleton } from '../../components/ui/SkeletonLoader'
 import { useAppSettings } from '../../hooks/useAppSettings'
+import Money, { MoneyHint } from '../../components/ui/Money'
 
 const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
   ticketRef: string
@@ -99,8 +100,9 @@ const RejectTicketModal = ({ ticketRef, onClose, onReject }: {
                 <input className="inp" type="number" min={1} value={altQuantity} onChange={e => setAltQuantity(e.target.value)} placeholder="Unchanged" />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Asking price</label>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Asking price (USD)</label>
                 <input className="inp" type="number" min={0} value={altPrice} onChange={e => setAltPrice(e.target.value)} placeholder="Unchanged" />
+                <MoneyHint value={altPrice} />
               </div>
             </div>
             <div style={{ marginTop: 10 }}>
@@ -252,7 +254,7 @@ const TicketDecisionPanel = ({ t, onApprove, onReject, processing }: {
           <InfoBox label="Condition">{t.condition}</InfoBox>
           <InfoBox label="Quantity">{t.quantity}</InfoBox>
           <InfoBox label="Needed by">{t.neededBy}</InfoBox>
-          <InfoBox label="Target price">{t.price != null ? `$${t.price.toLocaleString()}` : '—'}</InfoBox>
+          <InfoBox label="Target price">{t.price != null ? <Money value={t.price} /> : '—'}</InfoBox>
         </div>
 
         <LiveStockWidget check={check} />
@@ -281,7 +283,7 @@ const TicketDecisionPanel = ({ t, onApprove, onReject, processing }: {
               {t.altSize && <span className="depot-chip">{t.altSize}</span>}
               {t.altCondition && <span className="depot-chip">{t.altCondition}</span>}
               {t.altQuantity != null && <span className="depot-chip">Qty {t.altQuantity}</span>}
-              {t.altAskingPrice != null && <span className="depot-chip">${t.altAskingPrice.toLocaleString()}</span>}
+              {t.altAskingPrice != null && <span className="depot-chip"><Money value={t.altAskingPrice} /></span>}
             </div>
             {t.altNotes && <div style={{ fontSize: 13, color: 'var(--t2)', lineHeight: 1.55 }}>{t.altNotes}</div>}
           </div>

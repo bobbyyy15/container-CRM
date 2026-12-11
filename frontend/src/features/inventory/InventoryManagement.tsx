@@ -12,6 +12,7 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useInventory, useInventorySummary } from '../../hooks/useInventory'
 import { useCatalogList } from '../../hooks/useCatalogList'
+import Money, { MoneyHint } from '../../components/ui/Money'
 
 // ─── Monthly Report ───────────────────────────────────────────────────────────
 
@@ -70,8 +71,8 @@ const InventoryForm = ({ initial, onClose, refresh }: { initial?: any; onClose: 
           <div><label className="form-label">Country</label><input className="inp" value={form.country} onChange={set('country')} /></div>
           <div><label className="form-label">Units available</label><input className="inp" type="number" min={0} value={form.quantity_available} onChange={set('quantity_available')} /></div>
           <div><label className="form-label">Units reserved</label><input className="inp" type="number" min={0} value={form.quantity_reserved} onChange={set('quantity_reserved')} /></div>
-          <div><label className="form-label">Unit cost ($)</label><input className="inp" type="number" min={0} step="0.01" value={form.unit_cost} onChange={set('unit_cost')} /></div>
-          <div><label className="form-label">Target sell price ($)</label><input className="inp" type="number" min={0} step="0.01" value={form.target_sell_price} onChange={set('target_sell_price')} /></div>
+          <div><label className="form-label">Unit cost (USD)</label><input className="inp" type="number" min={0} step="0.01" value={form.unit_cost} onChange={set('unit_cost')} /><MoneyHint value={form.unit_cost} /></div>
+          <div><label className="form-label">Target sell price (USD)</label><input className="inp" type="number" min={0} step="0.01" value={form.target_sell_price} onChange={set('target_sell_price')} /><MoneyHint value={form.target_sell_price} /></div>
           <div style={{ gridColumn:'1/-1' }}><label className="form-label">Notes</label><textarea className="inp" rows={2} style={{ resize:'vertical' }} value={form.notes} onChange={set('notes')} /></div>
         </div>
         <div className="modal-footer"><button className="btn btn-ghost" onClick={onClose} disabled={saving}>Cancel</button><button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add stock'}</button></div>
@@ -343,8 +344,8 @@ const InventoryManagement = ({ role }: { role?: string }) => {
                         </div>
                       </td>
                       <td className="r">{row.quantity_reserved}</td>
-                      <td className="r">${Number(row.unit_cost).toLocaleString()}</td>
-                      <td className="r">${Number(row.target_sell_price||0).toLocaleString()}</td>
+                      <td className="r"><Money value={Number(row.unit_cost)} /></td>
+                      <td className="r"><Money value={Number(row.target_sell_price||0)} /></td>
                       <td><span className={`status ${tone}`}>{row.status}</span></td>
                       {canWrite && <td className="col-actions"><div className="row-actions"><Btn variant="ghost" sm className="btn-icon" title="Edit" ariaLabel={`Edit ${row.container_size} at ${row.depot_name}`} onClick={() => setEditRow(row)}><Ic n={I.edit} size={13} /></Btn>{role==='admin' && <Btn variant="ghost" sm className="icon-danger" title="Delete" ariaLabel={`Delete ${row.container_size} at ${row.depot_name}`} onClick={() => handleDelete(row.id)}><Ic n={I.removed} size={13} /></Btn>}</div></td>}
                     </tr>

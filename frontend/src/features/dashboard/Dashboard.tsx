@@ -12,6 +12,9 @@ import { useContracts } from '../../hooks/useContracts'
 import { downloadPdfDocument } from '../../lib/exporters'
 import type { Screen, ProfitChartPoint, ChartSlice, PicPerformanceRow, LossReasonRow } from '../../app/types'
 import SegmentPill from '../../components/ui/SegmentPill'
+import Money, { MoneyAlt } from '../../components/ui/Money'
+import RateNote from '../../components/ui/RateNote'
+import { useMoney } from '../../lib/money'
 
 // Inquiry statuses use the shared status tones (dot + text elsewhere in the app);
 // everything that isn't a warning, a failure or a win stays ink.
@@ -27,6 +30,7 @@ const INQUIRY_TONE: Record<string, string> = {
 const inquiryTone = (name: string) => INQUIRY_TONE[name] ?? 'var(--brand)'
 
 const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; session?: any; role?: string }) => {
+  const money = useMoney()
   const [userRole, setUserRole] = useState<string | undefined>(role)
 
   useEffect(() => {
@@ -126,8 +130,8 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           })
 
   const scopeWord = isAdmin ? 'Team' : 'Your'
-  // Whole dollars on the overview; record screens keep cents.
-  const usd = (v: number | null | undefined) => '$' + Math.round(Number(v) || 0).toLocaleString()
+  // Whole units on the overview; record screens keep cents. Currency per user (lib/money).
+  const usd = (v: number | null | undefined) => money.primary(v, { round: true })
   const pipeline = [
     { label: 'Prospects', count: funnel.prospects || 0, note: 'open now', rate: undefined as number | null | undefined, from: '', screen: 'prospects' as Screen },
     { label: 'Warm leads', count: funnel.warm_leads || 0, note: 'open now', rate: conv.prospect_to_warm_lead?.rate, from: 'prospects', screen: 'warm-leads' as Screen },
@@ -175,11 +179,11 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
         <div className="stat-strip" aria-label={`${scopeWord} results, ${dateRange.toLowerCase()}`}>
           <div>
             <div className="stat-label">Gross profit</div>
-            <div className="stat-value"><><RollingNumber value={usd(m.total_gross_profit)} /> {changeTrend(changes?.total_gross_profit)}</></div>
+            <div className="stat-value"><><RollingNumber value={usd(m.total_gross_profit)} /> {changeTrend(changes?.total_gross_profit)}<MoneyAlt value={m.total_gross_profit} round /></></div>
             <div className="stat-sub">
               {range !== 'month'
                 ? compareLabel
-                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of $${monthlyProfitTarget.toLocaleString()} target` : 'No monthly target set'}
+                : monthlyProfitTarget > 0 ? `${profitTargetPct}% of ${money.text(monthlyProfitTarget)} target` : 'No monthly target set'}
             </div>
             {range === 'month' && monthlyProfitTarget > 0 && (
               <div className="prog sm" style={{ marginTop: 8 }} role="progressbar" aria-label="Progress to monthly target" aria-valuenow={profitTargetPct} aria-valuemin={0} aria-valuemax={100}>
@@ -189,7 +193,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
           </div>
           <div>
             <div className="stat-label">Revenue</div>
-            <div className="stat-value"><><RollingNumber value={usd(m.total_revenue)} /> {changeTrend(changes?.total_revenue)}</></div>
+            <div className="stat-value"><><RollingNumber value={usd(m.total_revenue)} /> {changeTrend(changes?.total_revenue)}<MoneyAlt value={m.total_revenue} round /></></div>
             <div className="stat-sub">{changes?.total_revenue == null && range !== 'all' ? `no sales in the same days last ${range}` : compareLabel}</div>
           </div>
           <div>
@@ -227,11 +231,11 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
               <BarChart data={profitChartData} barCategoryGap="32%">
                 <CartesianGrid stroke="var(--border-s)" vertical={false} />
                 <XAxis dataKey="m" tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={44} />
+                <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => money.axis(v)} width={44} />
                 <Tooltip
                   cursor={{ fill: 'var(--s3)' }}
                   contentStyle={{ background: 'var(--ws)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 13, color: 'var(--t1)' }}
-                  formatter={(v: any) => [`$${Number(v).toLocaleString()}`, chartMetric]}
+                  formatter={(v: any) => [money.text(Number(v)), chartMetric]}
                 />
                 <Bar dataKey={chartMetric} fill={chartMetric === 'cost' ? 'var(--t4)' : 'var(--brand)'} radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -357,7 +361,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                     <td><RankBadge index={idx} /></td>
                     <td style={{ fontWeight: 500, color: 'var(--t1)' }}>{sk(row.co, '60%')}</td>
                     <td className="r">{sk(row.units.toLocaleString(), 32)}</td>
-                    <td className="r profit-cell">{sk(usd(row.profit), 56)}</td>
+                    <td className="r profit-cell">{sk(<Money value={row.profit} round />, 56)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -380,7 +384,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="meter-head">
                       <span className="list-title">{sk(p.name.split(' ')[0], 64)}</span>
-                      <span className="profit-cell">{sk(usd(p.profit), 56)}</span>
+                      <span className="profit-cell">{sk(<Money value={p.profit} round />, 56)}</span>
                     </div>
                     <Prog pct={((p.profit || 0) / picMaxProfit) * 100} color="var(--t1)" />
                     <div className="list-sub" style={{ marginTop: 4 }}>{sk(`${p.sales} sales · ${p.units} units`, 96, 10)}</div>
@@ -390,6 +394,7 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
             </section>
           )}
         </div>
+        <RateNote />
         </>}
       </div>
     </div>

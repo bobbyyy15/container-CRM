@@ -6,6 +6,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../lib/api'
 import { type InquiryOption, type QuotationOption, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
 import { useAppSettings } from '../../hooks/useAppSettings'
+import { MoneyHint, UsdAmount } from '../../components/ui/Money'
+import { formatUsd } from '../../lib/money'
 
 /** Today plus `days`, as YYYY-MM-DD in local time (for a date input). */
 const inDays = (days: number) => {
@@ -77,14 +79,15 @@ export const QuotationDialog = ({ inquiries, initialId, onClose, onSaved }: {
               <input className="inp" type="number" min="1" value={quantity} onChange={event => setQuantity(Number(event.target.value))} required />
             </div>
             <div>
-              <FieldLabel label="Unit price ($)" required />
+              <FieldLabel label="Unit price (USD)" required />
               <input className="inp" type="number" min="0" step="0.01" value={unitPrice || ''} onChange={event => setUnitPrice(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+              <MoneyHint value={unitPrice} />
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
               <FieldLabel label="Valid until" optional />
               <input className="inp" type="date" value={validUntil} onChange={event => setValidUntil(event.target.value)} />
             </div>
-            <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', fontWeight: 700 }}>Quotation total: ${(quantity * unitPrice).toLocaleString()}</div>
+            <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', fontWeight: 700 }}>Quotation total: <UsdAmount value={quantity * unitPrice} /></div>
           </> : <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>There are no active inquiries available for quotation.</div>}
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
@@ -157,14 +160,16 @@ export const SaleDialog = ({ quotations, initialId, onClose, onSaved }: {
               <input className="inp" type="number" min="1" value={units} onChange={event => setUnits(Number(event.target.value))} required />
             </div>
             <div>
-              <FieldLabel label="Buying cost total ($)" required />
+              <FieldLabel label="Buying cost total (USD)" required />
               <input className="inp" type="number" min="0" step="1" value={buyingCost || ''} onChange={event => setBuyingCost(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+              <MoneyHint value={buyingCost} />
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
-              <FieldLabel label="Revenue total ($)" required />
+              <FieldLabel label="Revenue total (USD)" required />
               <input className="inp" type="number" min="0" step="1" value={revenue || ''} onChange={event => setRevenue(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+              <MoneyHint value={revenue} />
             </div>
-            <div className="summary-box" style={{ gridColumn: '1 / -1', gridTemplateColumns: '1fr' }}><div><div className="stat-label">Gross profit</div><div className="summary-num" style={{ color: revenue - buyingCost < 0 ? 'var(--red-text)' : undefined }}>${(revenue - buyingCost).toLocaleString()}</div></div></div>
+            <div className="summary-box" style={{ gridColumn: '1 / -1', gridTemplateColumns: '1fr' }}><div><div className="stat-label">Gross profit</div><div className="summary-num" style={{ color: revenue - buyingCost < 0 ? 'var(--red-text)' : undefined }}><UsdAmount value={revenue - buyingCost} /></div></div></div>
           </> : <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>No accepted quotations are available. Open Quotations and accept one first.</div>}
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
@@ -245,7 +250,7 @@ export const NewContractDialog = ({ sales, onClose, onSaved }: {
               <option value="">-- Select a sale --</option>
               {sales.map(s => (
                 <option key={s.id} value={s.id}>
-                  {s.company || 'Unknown Company'} (Total: ${(s.totalSell || 0).toLocaleString()})
+                  {s.company || 'Unknown Company'} (Total: {formatUsd(s.totalSell || 0)})
                 </option>
               ))}
             </select>

@@ -15,6 +15,7 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { NewInquiryDialog, QuotationDialog, type InquiryOption, type WarmLeadOption } from '../pipeline/PipelineDialogs'
 import { useInquiries } from '../../hooks/useInquiries'
 import { useWarmLeads } from '../../hooks/useWarmLeads'
+import Money from '../../components/ui/Money'
 
 const InquiryList = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
@@ -286,7 +287,7 @@ const InquiryList = ({ role }: { role?: string }) => {
             ...(viewRow.altSize ? [{ label: 'Alternative size', value: viewRow.altSize }] : []),
             ...(viewRow.altCondition ? [{ label: 'Alternative condition', value: viewRow.altCondition }] : []),
             ...(viewRow.altQuantity != null ? [{ label: 'Alternative quantity', value: viewRow.altQuantity }] : []),
-            ...(viewRow.altAskingPrice != null ? [{ label: 'Alternative asking price', value: `$${viewRow.altAskingPrice.toLocaleString()}` }] : []),
+            ...(viewRow.altAskingPrice != null ? [{ label: 'Alternative asking price', value: <Money value={viewRow.altAskingPrice} /> }] : []),
             ...(viewRow.altNotes ? [{ label: 'Alternative offer notes', value: viewRow.altNotes }] : []),
           ]}
         />

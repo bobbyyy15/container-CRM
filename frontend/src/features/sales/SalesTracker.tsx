@@ -15,6 +15,8 @@ import { NewManualSaleDialog, SaleDialog, type QuotationOption } from '../pipeli
 import { useSales } from '../../hooks/useSales'
 import { useQuotations } from '../../hooks/useQuotations'
 import SegmentPill from '../../components/ui/SegmentPill'
+import Money from '../../components/ui/Money'
+import { useMoney } from '../../lib/money'
 
 const SalesTracker = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
@@ -53,8 +55,9 @@ const SalesTracker = ({ role }: { role?: string }) => {
   const totalSell = filteredSales.reduce((s, r) => s + r.totalSell, 0)
   const totalProfit = filteredSales.reduce((s, r) => s + r.profit, 0)
   const totalUnits = filteredSales.reduce((s, r) => s + r.qty, 0)
-  // Totals can pick up cents from per-unit prices; show them as 2 decimals, never "x.5".
-  const money = (n: number) => '$' + n.toLocaleString(undefined, n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)
+  // Amounts in the currency the user chose (lib/money). Totals can pick up cents
+  // from per-unit prices; those show as 2 decimals, never "x.5".
+  const money = useMoney()
 
   const handleUpdateSaleStatus = async (id: string, ref: string, newStatus: string) => {
     try {
@@ -115,15 +118,15 @@ const SalesTracker = ({ role }: { role?: string }) => {
 
       <div className="stat-strip in-page" aria-label="Totals for the sales in view">
         {[
-          { label: 'Gross profit', val: `$${Math.round(totalProfit).toLocaleString()}`, sub: `${filteredSales.length.toLocaleString()} sales, ${dateRange.toLowerCase()}` },
-          { label: 'Revenue', val: `$${Math.round(totalSell).toLocaleString()}`, sub: '' },
-          { label: 'Buying cost', val: `$${Math.round(totalBuy).toLocaleString()}`, sub: '' },
+          { label: 'Gross profit', val: money.primary(totalProfit, { round: true }), alt: money.secondary(totalProfit, { round: true }), sub: `${filteredSales.length.toLocaleString()} sales, ${dateRange.toLowerCase()}` },
+          { label: 'Revenue', val: money.primary(totalSell, { round: true }), alt: money.secondary(totalSell, { round: true }), sub: '' },
+          { label: 'Buying cost', val: money.primary(totalBuy, { round: true }), alt: money.secondary(totalBuy, { round: true }), sub: '' },
           { label: 'Units sold', val: totalUnits.toLocaleString(), sub: '' },
           { label: 'Avg margin', val: `${(totalSell ? totalProfit / totalSell * 100 : 0).toFixed(1)}%`, sub: '' },
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            <div className="stat-value"><RollingNumber value={k.val} />{k.alt && <span className="stat-alt">{k.alt}</span>}</div>
             {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
@@ -180,11 +183,11 @@ const SalesTracker = ({ role }: { role?: string }) => {
                 <td className="mono">{s.size}</td>
                 <td className="muted">{s.condition}</td>
                 <td className="r">{s.qty}</td>
-                <td className="r cost-cell">${s.buyPU.toLocaleString()}</td>
-                <td className="r">${s.sellPU.toLocaleString()}</td>
-                <td className="r cost-cell">${s.totalBuy.toLocaleString()}</td>
-                <td className="r revenue-cell">${s.totalSell.toLocaleString()}</td>
-                <td className="r profit-cell">${s.profit.toLocaleString()}</td>
+                <td className="r cost-cell"><Money value={s.buyPU} /></td>
+                <td className="r"><Money value={s.sellPU} /></td>
+                <td className="r cost-cell"><Money value={s.totalBuy} /></td>
+                <td className="r revenue-cell"><Money value={s.totalSell} /></td>
+                <td className="r profit-cell"><Money value={s.profit} /></td>
                 <td className="r">{s.margin.toFixed(1)}%</td>
                 <td><ChipPIC label={s.pic} /></td>
                 <td>
@@ -210,9 +213,9 @@ const SalesTracker = ({ role }: { role?: string }) => {
               <td colSpan={6}>Totals, {filteredSales.length.toLocaleString()} sales</td>
               <td className="r">{totalUnits.toLocaleString()}</td>
               <td colSpan={2} />
-              <td className="r">{money(totalBuy)}</td>
-              <td className="r">{money(totalSell)}</td>
-              <td className="r">{money(totalProfit)}</td>
+              <td className="r"><Money value={totalBuy} /></td>
+              <td className="r"><Money value={totalSell} /></td>
+              <td className="r"><Money value={totalProfit} /></td>
               <td className="r">{(totalSell ? totalProfit / totalSell * 100 : 0).toFixed(1)}%</td>
               <td colSpan={3} />
             </tr>
@@ -230,11 +233,11 @@ const SalesTracker = ({ role }: { role?: string }) => {
             { label: 'Category', value: viewRow.category },
             { label: 'Condition', value: viewRow.condition },
             { label: 'Quantity', value: viewRow.qty },
-            { label: 'Tracking Buy', value: `$${viewRow.buyPU.toLocaleString()}` },
-            { label: 'Tracking Sell', value: `$${viewRow.sellPU.toLocaleString()}` },
-            { label: 'Total buy', value: `$${viewRow.totalBuy.toLocaleString()}` },
-            { label: 'Total sell', value: `$${viewRow.totalSell.toLocaleString()}` },
-            { label: 'Profit', value: `$${viewRow.profit.toLocaleString()}` },
+            { label: 'Tracking Buy', value: <Money value={viewRow.buyPU} /> },
+            { label: 'Tracking Sell', value: <Money value={viewRow.sellPU} /> },
+            { label: 'Total buy', value: <Money value={viewRow.totalBuy} /> },
+            { label: 'Total sell', value: <Money value={viewRow.totalSell} /> },
+            { label: 'Profit', value: <Money value={viewRow.profit} /> },
             { label: 'Margin', value: `${viewRow.margin.toFixed(1)}%` },
             { label: 'PIC', value: viewRow.pic },
             { label: 'Date', value: viewRow.date },
