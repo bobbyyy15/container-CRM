@@ -372,110 +372,34 @@ export class LeadService {
   }
 
   static async bulkAddRemovedEntries(text: string, reason: string | undefined, actorId: string, blockCompany: boolean = false) {
-    const identifiers = text.split('\n').map(line => line.trim()).filter(Boolean).slice(0, 1000);
+    const identifiers = text.split('\n').map(line => line.trim()).filter(Boolean);
     if (identifiers.length === 0) return [];
+    if (identifiers.length > 1000) throw new Error('Paste at most 1,000 lines at a time.');
 
-    let data: any[] | null = null;
-    let rpcSuccess = false;
+    // The database function does all of the work in one transaction: exact matching only
+    // (migration 087), the suppression rows, and — with blockCompany — the whole-company
+    // cascade, capped at 100 companies per paste. Over the cap it raises and nothing changes.
+    const res = await supabaseAdmin.rpc('bulk_add_removed_entries', {
+      p_identifiers: identifiers,
+      p_reason: reason ?? null,
+      p_actor_id: actorId,
+      p_block_company: blockCompany,
+    });
+    if (!res.error) return (res.data ?? []) as any[];
 
-    // 1. Try modern 4-arg RPC
-    try {
-      const res = await supabaseAdmin.rpc('bulk_add_removed_entries', {
+    // An older database without the 4-argument version can still take a plain paste,
+    // but never a company block.
+    if (!blockCompany && res.error.code === 'PGRST202') {
+      const legacy = await supabaseAdmin.rpc('bulk_add_removed_entries', {
         p_identifiers: identifiers,
         p_reason: reason ?? null,
         p_actor_id: actorId,
-        p_block_company: blockCompany,
       });
-      if (!res.error) {
-        data = res.data;
-        rpcSuccess = true;
-      }
-    } catch (_) {}
-
-    // 2. If 4-arg failed or wasn't found in schema cache, try 3-arg RPC
-    if (!rpcSuccess) {
-      try {
-        const res = await supabaseAdmin.rpc('bulk_add_removed_entries', {
-          p_identifiers: identifiers,
-          p_reason: reason ?? null,
-          p_actor_id: actorId,
-        });
-        if (!res.error) {
-          data = res.data;
-          rpcSuccess = true;
-        }
-      } catch (_) {}
+      if (!legacy.error) return (legacy.data ?? []) as any[];
     }
 
-    // 3. If blockCompany is requested, resolve company for each identifier and cascade
-    if (blockCompany) {
-      const companyIds = new Set<string>();
-
-      // Check companies from rpc output
-      if (Array.isArray(data)) {
-        for (const row of data) {
-          if (row.company_name) {
-            const { data: comps } = await supabaseAdmin.from('companies').select('id').ilike('name', row.company_name).limit(1);
-            if (comps?.[0]?.id) companyIds.add(comps[0].id);
-          }
-        }
-      }
-
-      // Check companies directly from identifiers
-      for (const idf of identifiers) {
-        try {
-          const { data: lookup } = await supabaseAdmin.rpc('lookup_client_by_identity', { p_identity: idf });
-          const match = Array.isArray(lookup) ? lookup[0] : lookup;
-          if (match?.company_id) {
-            companyIds.add(match.company_id);
-          }
-        } catch (_) {}
-
-        // Contacts email search
-        if (idf.includes('@')) {
-          const { data: conts } = await supabaseAdmin
-            .from('contacts')
-            .select('id, company_contacts(company_id)')
-            .or(`email_active.ilike.${idf},email_2.ilike.${idf},email_active_normalized.eq.${idf.toLowerCase()}`);
-          for (const c of (conts ?? [])) {
-            for (const cc of ((c as any).company_contacts ?? [])) if (cc.company_id) companyIds.add(cc.company_id);
-          }
-        } else {
-          // Phone digits search
-          const digits = idf.replace(/\D/g, '');
-          if (digits.length >= 7) {
-            const { data: conts } = await supabaseAdmin
-              .from('contacts')
-              .select('id, company_contacts(company_id)')
-              .or(`phone_direct.ilike.%${digits}%,phone_2.ilike.%${digits}%,phone_direct_normalized.ilike.%${digits}%`);
-            for (const c of (conts ?? [])) {
-              for (const cc of ((c as any).company_contacts ?? [])) if (cc.company_id) companyIds.add(cc.company_id);
-            }
-          }
-        }
-
-        // Direct company name match
-        const { data: comps } = await supabaseAdmin.from('companies').select('id').ilike('name', `%${idf}%`).limit(5);
-        for (const c of (comps ?? [])) if (c.id) companyIds.add(c.id);
-      }
-
-      for (const compId of companyIds) {
-        await this.cascadeCompanyBlock(compId, reason || 'Bulk paste (Company Block)', actorId, 'deliverability');
-      }
-    }
-
-    if (!data) {
-      data = identifiers.map(raw => ({
-        raw_value: raw,
-        identity_type: blockCompany ? 'company' : (raw.includes('@') ? 'email' : 'phone'),
-        normalized_value: raw,
-        company_name: null,
-        contact_name: null,
-        was_new: true,
-      }));
-    }
-
-    return data;
+    if (res.error.code === 'P0001') throw new Error(res.error.message);
+    throw new Error('Could not add these entries. Nothing was changed.');
   }
 
   static async restoreRemovedEntry(removedId: string, actorId: string) {

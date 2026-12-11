@@ -29,11 +29,15 @@ export class ImportController {
 
   static async getConflicts(req: Request, res: Response) {
     try {
-      const { data, error } = await supabaseAdmin
+      // Rows hold the raw spreadsheet data, so non-admins see only their own imports.
+      const isAdmin = req.auth?.profile.role === 'admin';
+      let query = supabaseAdmin
         .from('import_rows')
-        .select('*')
-        .in('status', ['conflict', 'error'])
-        .order('created_at', { ascending: false });
+        .select(isAdmin ? '*' : '*, batch:import_batches!inner(created_by)')
+        .in('status', ['conflict', 'error']);
+      if (!isAdmin) query = query.eq('batch.created_by', req.auth!.user.id);
+
+      const { data, error } = await query.order('created_at', { ascending: false });
 
       if (error) throw error;
 
