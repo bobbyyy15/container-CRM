@@ -6,32 +6,72 @@ import Sidebar from '../components/layout/Sidebar'
 import TopBar from '../components/layout/TopBar'
 import { PageSkeleton } from '../components/ui/SkeletonLoader'
 import type { Screen } from './types'
-import Dashboard from '../features/dashboard/Dashboard'
-import OutreachDashboard from '../features/outreach/OutreachDashboard'
-import InquiryDashboard from '../features/inquiries/InquiryDashboard'
-import ProspectSheet from '../features/prospects/ProspectSheet'
-import InquiryList from '../features/inquiries/InquiryList'
-import QuotationList from '../features/quotations/QuotationList'
-import SalesTracker from '../features/sales/SalesTracker'
-import CustomerAccounts from '../features/customers/CustomerAccounts'
-import ActiveClientsDashboard from '../features/customers/ActiveClientsDashboard'
-import ContactOutreach from '../features/outreach/ContactOutreach'
-import DailyTasks from '../features/outreach/DailyTasks'
-import RemovedSheet from '../features/outreach/RemovedSheet'
-import Deliverability from '../features/outreach/Deliverability'
-import Contracts from '../features/contracts/Contracts'
-import Pickups from '../features/pickups/Pickups'
-import ContainerCatalog from '../features/catalog/ContainerCatalog'
-import PICPerformance from '../features/analytics/PICPerformance'
-import ProfitAnalytics from '../features/analytics/ProfitAnalytics'
-import BestClients from '../features/analytics/BestClients'
-import InquiryFunnel from '../features/analytics/InquiryFunnel'
-import InquiryValidation from '../features/procurement/InquiryValidation'
-import InventoryManagement from '../features/inventory/InventoryManagement'
-import MonthlyReport from '../features/reports/MonthlyReport'
-import DailyTargets from '../features/targets/DailyTargets'
-import ServiceTerritories from '../features/territories/ServiceTerritories'
-import SystemSettings from '../features/settings/SystemSettings'
+
+// Every screen is its own file, downloaded the first time it's opened (the Suspense
+// skeleton below covers the wait). Shortly after the workspace loads, the rest are
+// fetched in the background so moving between screens stays instant.
+const SCREEN_LOADERS = {
+  Dashboard: () => import('../features/dashboard/Dashboard'),
+  OutreachDashboard: () => import('../features/outreach/OutreachDashboard'),
+  InquiryDashboard: () => import('../features/inquiries/InquiryDashboard'),
+  ProspectSheet: () => import('../features/prospects/ProspectSheet'),
+  InquiryList: () => import('../features/inquiries/InquiryList'),
+  QuotationList: () => import('../features/quotations/QuotationList'),
+  SalesTracker: () => import('../features/sales/SalesTracker'),
+  CustomerAccounts: () => import('../features/customers/CustomerAccounts'),
+  ActiveClientsDashboard: () => import('../features/customers/ActiveClientsDashboard'),
+  ContactOutreach: () => import('../features/outreach/ContactOutreach'),
+  DailyTasks: () => import('../features/outreach/DailyTasks'),
+  RemovedSheet: () => import('../features/outreach/RemovedSheet'),
+  Deliverability: () => import('../features/outreach/Deliverability'),
+  Contracts: () => import('../features/contracts/Contracts'),
+  Pickups: () => import('../features/pickups/Pickups'),
+  ContainerCatalog: () => import('../features/catalog/ContainerCatalog'),
+  PICPerformance: () => import('../features/analytics/PICPerformance'),
+  ProfitAnalytics: () => import('../features/analytics/ProfitAnalytics'),
+  BestClients: () => import('../features/analytics/BestClients'),
+  InquiryFunnel: () => import('../features/analytics/InquiryFunnel'),
+  InquiryValidation: () => import('../features/procurement/InquiryValidation'),
+  InventoryManagement: () => import('../features/inventory/InventoryManagement'),
+  MonthlyReport: () => import('../features/reports/MonthlyReport'),
+  DailyTargets: () => import('../features/targets/DailyTargets'),
+  ServiceTerritories: () => import('../features/territories/ServiceTerritories'),
+  SystemSettings: () => import('../features/settings/SystemSettings'),
+} as const
+
+const Dashboard = lazy(SCREEN_LOADERS.Dashboard)
+const OutreachDashboard = lazy(SCREEN_LOADERS.OutreachDashboard)
+const InquiryDashboard = lazy(SCREEN_LOADERS.InquiryDashboard)
+const ProspectSheet = lazy(SCREEN_LOADERS.ProspectSheet)
+const InquiryList = lazy(SCREEN_LOADERS.InquiryList)
+const QuotationList = lazy(SCREEN_LOADERS.QuotationList)
+const SalesTracker = lazy(SCREEN_LOADERS.SalesTracker)
+const CustomerAccounts = lazy(SCREEN_LOADERS.CustomerAccounts)
+const ActiveClientsDashboard = lazy(SCREEN_LOADERS.ActiveClientsDashboard)
+const ContactOutreach = lazy(SCREEN_LOADERS.ContactOutreach)
+const DailyTasks = lazy(SCREEN_LOADERS.DailyTasks)
+const RemovedSheet = lazy(SCREEN_LOADERS.RemovedSheet)
+const Deliverability = lazy(SCREEN_LOADERS.Deliverability)
+const Contracts = lazy(SCREEN_LOADERS.Contracts)
+const Pickups = lazy(SCREEN_LOADERS.Pickups)
+const ContainerCatalog = lazy(SCREEN_LOADERS.ContainerCatalog)
+const PICPerformance = lazy(SCREEN_LOADERS.PICPerformance)
+const ProfitAnalytics = lazy(SCREEN_LOADERS.ProfitAnalytics)
+const BestClients = lazy(SCREEN_LOADERS.BestClients)
+const InquiryFunnel = lazy(SCREEN_LOADERS.InquiryFunnel)
+const InquiryValidation = lazy(SCREEN_LOADERS.InquiryValidation)
+const InventoryManagement = lazy(SCREEN_LOADERS.InventoryManagement)
+const MonthlyReport = lazy(SCREEN_LOADERS.MonthlyReport)
+const DailyTargets = lazy(SCREEN_LOADERS.DailyTargets)
+const ServiceTerritories = lazy(SCREEN_LOADERS.ServiceTerritories)
+const SystemSettings = lazy(SCREEN_LOADERS.SystemSettings)
+
+/** Fetch every screen's file once the browser is idle, without rendering anything. */
+const prefetchScreens = () => {
+  const run = () => Object.values(SCREEN_LOADERS).forEach(load => { load().catch(() => {}) })
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 })
+  else setTimeout(run, 1500)
+}
 
 // Rarely reached admin screens stay lazy so they keep their own chunks.
 const UserProfileSettings = lazy(() => import('../features/settings/UserProfileSettings').then(m => ({ default: m.UserProfileSettings })))
@@ -45,6 +85,7 @@ type AppShellProps = {
 // Owns screen selection and the surrounding chrome. Session and profile are
 // resolved by App and passed in, so this component never touches auth.
 export default function AppShell({ session, currentProfile }: AppShellProps) {
+  useEffect(() => { const t = setTimeout(prefetchScreens, 1200); return () => clearTimeout(t) }, [])
   const [screen, setScreen] = useState<Screen>(() =>
     new URLSearchParams(window.location.search).has('google_sync') ? 'system-settings' : 'dashboard'
   )

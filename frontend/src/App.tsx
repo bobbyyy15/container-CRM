@@ -3,7 +3,6 @@ import { supabase } from './config/supabase'
 import { api } from './lib/api'
 import { ToastHost } from './lib/notify'
 import Login from './Login'
-import AppShell from './app/AppShell'
 import AuthTransition, { measureLoginLogo, type LogoRect } from './features/auth/AuthTransition'
 import { GOOGLE_REDIRECT_FLAG, saveGoogleConnection } from './features/auth/googlePopup'
 import PendingApproval from './features/auth/PendingApproval'
@@ -15,6 +14,13 @@ import { hasPassword, otherProviders } from './features/auth/accountPassword'
 let passwordSuggestionAsked = false
 
 const ResetPassword = lazy(() => import('./features/settings/ResetPassword'))
+
+// The workspace is a separate download so the login page doesn't wait for it. It starts
+// loading straight away in the background, so it's normally ready by the time someone
+// signs in (or, when they're already signed in, by the time their profile has loaded).
+const loadAppShell = () => import('./app/AppShell')
+const AppShell = lazy(loadAppShell)
+loadAppShell().catch(() => {})
 
 /** The sign-in flood: `covered` flips once the blue fills the screen and the workspace can mount. */
 type Flood = { from: LogoRect | null; covered: boolean }
@@ -149,7 +155,11 @@ export default function App() {
     <>
       {showLogin ? <><Login onLogin={() => {}} /><ToastHost /></>
         : inactive ? <PendingApproval email={session?.user?.email} />
-        : <AppShell session={session} currentProfile={currentProfile} />}
+        : (
+          <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
+            <AppShell session={session} currentProfile={currentProfile} />
+          </Suspense>
+        )}
       {overlay}
     </>
   )
