@@ -40,17 +40,19 @@ export const setExportCompany = (company: typeof exportCompany) => {
 }
 
 
-// A plain, printed-report palette: black text, greys for structure, no brand colour.
+// Corporate report palette, from the brand guidelines: Yard Navy for structure,
+// Container Blue as the single accent, greys for secondary text and hairlines.
 type Rgb = [number, number, number]
-const PDF_INK: Rgb = [17, 17, 17]
-const PDF_MUTED: Rgb = [102, 102, 102]
-const PDF_RULE: Rgb = [51, 51, 51]
-const PDF_BORDER: Rgb = [214, 214, 214]
-const PDF_HEAD_FILL: Rgb = [242, 242, 242]
-const PDF_STRIPE: Rgb = [250, 250, 250]
+const PDF_NAVY: Rgb = [11, 13, 26]
+const PDF_BLUE: Rgb = [49, 94, 246]
+const PDF_INK: Rgb = [24, 24, 27]
+const PDF_MUTED: Rgb = [100, 106, 120]
+const PDF_FAINT: Rgb = [160, 165, 176]
+const PDF_RULE: Rgb = [222, 225, 231]
+const PDF_STRIPE: Rgb = [247, 248, 251]
 
 const PDF_FONT_SIZE = 7.5
-const PDF_CELL_PAD = 4
+const PDF_CELL_PAD = 4.5
 // A column never gets narrower than its header's longest word, nor than this.
 const PDF_MIN_COL = 34
 // Long free text (addresses, emails) wraps instead of setting a column's width.
@@ -73,6 +75,10 @@ export const humanizeKey = (key: string) => PDF_LABELS[key] ?? key
 
 
 export const isInternalKey = (key: string) => key === 'id' || /Id$/.test(key)
+
+const PDF_EMPTY = '—'
+// Amounts, counts and percentages ("$1,250", "PHP 64,055", "12.5%", "3 (25%)") read best right-aligned.
+const PDF_NUMERIC = /^[-+]?(\$|PHP\s?|USD\s?)?[\d,]+(\.\d+)?\s?%?(\s*\([^)]*\))?$/
 
 export const downloadPdfDocument = async (opts: {
   title: string; scope?: string; filename: string; sections: PdfSection[];
@@ -99,43 +105,63 @@ export const downloadPdfDocument = async (opts: {
 
     const pageW = doc.internal.pageSize.getWidth()
     const pageH = doc.internal.pageSize.getHeight()
-    const margin = 36
-    const headerH = 90
+    const margin = 40
+    const right = pageW - margin
+    const contTop = 70          // where content starts on pages after the first
+    const footerSpace = 46
 
     const totalRecords = sections.reduce((n, s) => n + s.rows.length, 0)
     const generated = new Date().toLocaleString(undefined, {
-      year: 'numeric', month: 'short', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
     })
-
-    const drawPageFurniture = () => {
-      // Masthead: company name on the left, the report title under it, details on the right.
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...PDF_MUTED)
-      doc.text(exportCompany.name.toUpperCase(), margin, margin + 6)
-
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...PDF_INK)
-      doc.text(opts.title, margin, margin + 26)
-
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...PDF_MUTED)
-      const meta = [opts.scope, `Generated ${generated}`, `${totalRecords.toLocaleString()} record${totalRecords === 1 ? '' : 's'}`]
-        .filter(Boolean) as string[]
-      meta.forEach((line, i) => doc.text(line, pageW - margin - doc.getTextWidth(line), margin + 6 + i * 11))
-
-      doc.setDrawColor(...PDF_RULE); doc.setLineWidth(0.75)
-      doc.line(margin, margin + 40, pageW - margin, margin + 40)
-
-      // Footer
-      const page = doc.getNumberOfPages()
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...PDF_MUTED)
-      const contact = [exportCompany.address, exportCompany.phone, exportCompany.email, exportCompany.website]
-        .map(v => v.trim()).filter(Boolean).join(' · ')
-      doc.text(`${exportCompany.name}${contact ? ` · ${contact}` : ' · Container CRM'}`, margin, pageH - 20)
-      const pageLabel = `Page ${page}`
-      doc.text(pageLabel, pageW - margin - doc.getTextWidth(pageLabel), pageH - 20)
+    const font = (style: 'normal' | 'bold', size: number, color: Rgb) => {
+      doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color)
+    }
+    const textRight = (text: string, y: number) => doc.text(text, right - doc.getTextWidth(text), y)
+    // Small tracked capitals for labels. Real character spacing, so the text still copies
+    // and searches as words.
+    const LABEL_TRACK = 1.1
+    const label = (text: string, x: number, y: number) => {
+      doc.text(text.toUpperCase(), x, y, { charSpace: LABEL_TRACK })
+      return doc.getTextWidth(text.toUpperCase()) + LABEL_TRACK * (text.length - 1)
     }
 
-    let cursorY = headerH
+    // ---- Page 1: letterhead, title and document details --------------------------------
+    font('bold', 12, PDF_NAVY)
+    doc.text(exportCompany.name, margin, 46)
+    font('normal', 7.5, PDF_MUTED)
+    const contactLines = [exportCompany.address, [exportCompany.phone, exportCompany.email].map(v => v.trim()).filter(Boolean).join('   ·   '), exportCompany.website]
+      .map(v => v.trim()).filter(Boolean)
+    if (contactLines.length) contactLines.forEach((line, i) => textRight(line, 38 + i * 10))
+    else textRight('Container CRM', 46)
+    const letterRule = Math.max(58, 38 + contactLines.length * 10 + 2)
+    doc.setDrawColor(...PDF_BLUE); doc.setLineWidth(1.6)
+    doc.line(margin, letterRule, right, letterRule)
 
+    font('bold', 7, PDF_BLUE)
+    label('Report', margin, letterRule + 26)
+    font('bold', 20, PDF_NAVY)
+    doc.text(opts.title, margin, letterRule + 48)
+
+    const facts: [string, string][] = [
+      ...(opts.scope ? [['Period', opts.scope] as [string, string]] : []),
+      ['Generated', generated],
+      ['Records', totalRecords.toLocaleString()],
+    ]
+    const factsTop = letterRule + 64
+    doc.setDrawColor(...PDF_RULE); doc.setLineWidth(0.6)
+    doc.line(margin, factsTop, right, factsTop)
+    doc.line(margin, factsTop + 34, right, factsTop + 34)
+    const factW = Math.min(190, (right - margin) / facts.length)
+    facts.forEach(([name, value], i) => {
+      const x = margin + i * factW
+      font('bold', 6.5, PDF_MUTED); label(name, x, factsTop + 13)
+      font('normal', 9, PDF_INK); doc.text(value, x, factsTop + 26)
+    })
+
+    let cursorY = factsTop + 60
+
+    // ---- Sections ----------------------------------------------------------------------
     sections.forEach((section, index) => {
       const headers = Object.keys(section.rows[0]).filter(k => !isInternalKey(k))
 
@@ -146,7 +172,7 @@ export const downloadPdfDocument = async (opts: {
       // The PDF's built-in font has no peso sign, so it is spelled out.
       const body = section.rows.map(row => headers.map(h => {
         const v = row[h]
-        return v === null || v === undefined || v === '' ? '—' : String(v).replace(/₱\s?/g, 'PHP ')
+        return v === null || v === undefined || v === '' ? PDF_EMPTY : String(v).replace(/₱\s?/g, 'PHP ')
       }))
       const labels = headers.map(humanizeKey)
       const textW = (text: string, bold = false) => {
@@ -160,45 +186,77 @@ export const downloadPdfDocument = async (opts: {
         const typical = values.length ? values[Math.floor(values.length * 0.9)] : 0
         return Math.max(PDF_MIN_COL, headWord, Math.min(typical, PDF_MAX_NATURAL_COL)) + PDF_CELL_PAD * 2
       })
-      const usable = pageW - margin * 2
+      const usable = right - margin
       const overflow = widths.reduce((s, w) => s + w, 0) > usable
-      const columnStyles = Object.fromEntries(widths.map((w, i) => [i, { minCellWidth: w }]))
+      const numeric = headers.map((_, c) => {
+        const values = body.map(r => r[c]).filter(v => v !== PDF_EMPTY)
+        return values.length > 0 && values.every(v => PDF_NUMERIC.test(v.trim()))
+      })
+      const columnStyles = Object.fromEntries(widths.map((w, i) => [i, { minCellWidth: w, halign: numeric[i] ? 'right' : 'left' }]))
+      // A short label/value table reads better compact than stretched across the page.
+      const compact = headers.length <= 2 && !overflow && body.every(r => r.every(v => v.length <= 60))
 
       if (section.title) {
         // Keep a heading with its table rather than stranded at a page foot.
-        if (cursorY > pageH - 120) { doc.addPage(); cursorY = headerH }
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...PDF_INK)
-        doc.text(section.title, margin, cursorY)
+        if (cursorY > pageH - footerSpace - 90) { doc.addPage(); cursorY = contTop + 6 }
+        const number = String(index + 1).padStart(2, '0')
+        font('bold', 10.5, PDF_BLUE); doc.text(number, margin, cursorY)
+        font('bold', 10.5, PDF_NAVY); doc.text(section.title, margin + 20, cursorY)
         cursorY += 10
       } else if (index > 0) {
-        cursorY += 6
+        cursorY += 8
       }
 
       autoTable(doc, {
         startY: cursorY,
-        margin: { left: margin, right: margin, top: headerH, bottom: 34 },
+        margin: { left: margin, right: margin, top: contTop, bottom: footerSpace },
+        tableWidth: compact ? Math.min(380, usable) : 'auto',
         head: [labels],
         body,
-        theme: 'grid',
+        theme: 'plain',
+        showHead: 'everyPage',
         columnStyles,
         horizontalPageBreak: overflow,
         horizontalPageBreakRepeat: overflow ? 0 : undefined,
         styles: {
           font: 'helvetica', fontSize: PDF_FONT_SIZE, cellPadding: PDF_CELL_PAD,
-          lineColor: PDF_BORDER, lineWidth: 0.4,
-          textColor: PDF_INK, overflow: 'linebreak', valign: 'top',
+          textColor: PDF_INK, overflow: 'linebreak', valign: 'middle', lineColor: PDF_RULE,
         },
         headStyles: {
-          fillColor: PDF_HEAD_FILL, textColor: PDF_INK,
-          fontStyle: 'bold', valign: 'bottom',
+          fillColor: PDF_NAVY, textColor: [255, 255, 255], fontStyle: 'bold',
+          fontSize: 7, valign: 'middle', cellPadding: { top: 6, bottom: 6, left: PDF_CELL_PAD, right: PDF_CELL_PAD },
         },
         alternateRowStyles: { fillColor: PDF_STRIPE },
-        // Redrawn per page so the masthead and footer repeat.
-        didDrawPage: drawPageFurniture,
+        didParseCell: (data: any) => {
+          if (data.section === 'head') {
+            if (numeric[data.column.index]) data.cell.styles.halign = 'right'
+            return
+          }
+          // Hairline under each row rather than a full grid.
+          data.cell.styles.lineWidth = { bottom: 0.5, top: 0, left: 0, right: 0 }
+          if (data.cell.raw === PDF_EMPTY) data.cell.styles.textColor = PDF_FAINT
+        },
       })
 
-      cursorY = (doc as any).lastAutoTable.finalY + 18
+      cursorY = (doc as any).lastAutoTable.finalY + 26
     })
+
+    // ---- Running header (pages 2+) and footer (all pages), drawn once per page ---------
+    const pages = doc.getNumberOfPages()
+    for (let page = 1; page <= pages; page++) {
+      doc.setPage(page)
+      if (page > 1) {
+        font('bold', 8.5, PDF_NAVY); doc.text(exportCompany.name, margin, 38)
+        font('normal', 8, PDF_MUTED); textRight(opts.title, 38)
+        doc.setDrawColor(...PDF_BLUE); doc.setLineWidth(0.8)
+        doc.line(margin, 48, right, 48)
+      }
+      doc.setDrawColor(...PDF_RULE); doc.setLineWidth(0.6)
+      doc.line(margin, pageH - 34, right, pageH - 34)
+      font('bold', 6.5, PDF_MUTED); const confW = label('Confidential', margin, pageH - 21)
+      font('normal', 7, PDF_FAINT); doc.text(`·  Internal use only  ·  ${exportCompany.name}`, margin + confW + 6, pageH - 21)
+      font('normal', 7, PDF_MUTED); textRight(`Page ${page} of ${pages}`, pageH - 21)
+    }
 
     doc.save(`${opts.filename}.pdf`)
   } catch (err: any) {

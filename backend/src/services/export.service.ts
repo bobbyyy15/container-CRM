@@ -122,6 +122,15 @@ export class ExportService {
       // token has no Drive access until they reconnect and approve the new scope.
       const reason = err?.response?.data?.error;
       const message = String(err?.message ?? '');
+      // A 403 also comes back when the Sheets API is switched off in the Google Cloud
+      // project; reconnecting can't fix that, so say what actually needs doing.
+      const errorReason = err?.errors?.[0]?.reason ?? err?.response?.data?.error?.status;
+      if (
+        errorReason === 'accessNotConfigured' || errorReason === 'SERVICE_DISABLED' ||
+        message.includes('has not been used in project') || message.includes('it is disabled')
+      ) {
+        throw new Error('Google Sheets is not turned on for this app yet. Someone with access to the Google Cloud project must enable the Google Sheets API, then try again.');
+      }
       if (
         err?.code === 403 || err?.code === 401 ||
         reason === 'invalid_scope' || reason === 'insufficient_scope' ||

@@ -17,3 +17,6 @@ graphify-out/
 
 # Playwright MCP snapshots and screenshots
 .playwright-mcp/
+
+# Office lock files (created while a document is open)
+~$*
