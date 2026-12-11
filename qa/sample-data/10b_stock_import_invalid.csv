@@ -1,0 +1,7 @@
+﻿Container Size,Condition,Depot,Vendor,City,State,Country,Quantity,Unit Cost,Sell Price
+,Cargo Worthy,QA Missing Size Yard,QA Vendor,Chicago,IL,USA,5,1800,2500
+20ft,,QA Missing Condition Yard,QA Vendor,Chicago,IL,USA,5,1800,2500
+20ft,Used,,QA Vendor,Chicago,IL,USA,5,1800,2500
+20ft,Used,QA Negative Qty Yard,QA Vendor,Chicago,IL,USA,-3,1800,2500
+20ft,Used,QA Text Qty Yard,QA Vendor,Chicago,IL,USA,ten,1800,2500
+20ft,Used,QA Valid Row Yard,QA Vendor,Chicago,IL,USA,5,1800,2500

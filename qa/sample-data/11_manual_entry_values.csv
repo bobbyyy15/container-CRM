@@ -1,0 +1,16 @@
+﻿Step,Field,Value
+New prospect,Company,QA Pipeline Walkthrough Inc
+New prospect,Contact person,Morgan Pipeline
+New prospect,Email,morgan.pipeline@qa-pipeline.example.com
+New prospect,Phone,(312) 555-0177
+New prospect,City / State / Country,Chicago / IL / USA
+Inquiry,Container,"40ft HC, One Trip, quantity 2"
+Inquiry,Delivery,"Chicago, IL"
+Inquiry,Target price (USD),"5,400 each"
+Quotation,Unit price (USD),"5,350"
+Quotation,Delivery fee (USD),450
+Sale,Payment,Paid in full
+Second salesperson (SM2),Company,"QA Pipeline Walkthrough Inc (same company, different contact)"
+Second salesperson (SM2),Contact person,Jamie Secondrep
+Second salesperson (SM2),Email,jamie.secondrep@qa-pipeline.example.com
+Second salesperson (SM2),Phone,(312) 555-0178
