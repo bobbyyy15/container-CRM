@@ -14,12 +14,14 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_rejected: { icon: I.x, color: 'var(--red)' },
   password_suggested: { icon: I.key, color: 'var(--brand)' },
   account_setup: { icon: I.customer, color: 'var(--brand)' },
+  client_opted_out: { icon: I.removed, color: 'var(--amber)' },
 }
 
 /** Notifications that open a screen when clicked, besides being marked read. */
 const NOTIFICATION_TARGET: Record<string, Screen> = {
   password_suggested: 'profile-settings',
   account_setup: 'profile-settings',
+  client_opted_out: 'inquiries',
 }
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' }

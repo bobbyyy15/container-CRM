@@ -83,7 +83,7 @@ const QuotationList = () => {
     setActionError('')
     try {
       await api.post(`/leads/quotation/${id}/remove`, { reason, blockCompany: checked ?? false })
-      toast(checked ? `Entire company ${companyName ? `"${companyName}" ` : ''}& all contacts removed and blocked` : 'Quotation removed', 'success')
+      toast(checked ? `Entire company ${companyName ? `"${companyName}" ` : ''}blocked. Open inquiries and quotations elsewhere were kept and their owners notified.` : 'Quotation removed', 'success')
       setRevision(value => value + 1)
     } catch (error: any) {
       setActionError(error.response?.data?.error?.message ?? error.message ?? 'Could not remove the quotation.')

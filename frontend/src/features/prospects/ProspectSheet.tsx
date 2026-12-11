@@ -160,7 +160,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         reason,
         blockCompany: checked ?? false,
       })
-      toast(checked ? `Entire company ${companyName ? `"${companyName}" ` : ''}& all contacts removed and blocked` : 'Contact removed from active lists', 'success')
+      toast(checked ? `Entire company ${companyName ? `"${companyName}" ` : ''}blocked. Open inquiries and quotations elsewhere were kept and their owners notified.` : 'Contact removed from active lists', 'success')
       setSelected(current => current.filter(value => value !== id))
       setRevision(value => value + 1)
     } catch (e: any) {

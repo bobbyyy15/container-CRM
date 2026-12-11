@@ -211,164 +211,19 @@ export class LeadService {
     return data;
   }
 
-  static async insertRemovedEntrySafe(entry: {
-    company_id?: string | null;
-    contact_id?: string | null;
-    identity_type: string;
-    normalized_value?: string | null;
-    reason: string;
-    source: string;
-    created_by?: string | null;
-  }) {
-    try {
-      if (entry.normalized_value) {
-        const { data: existing } = await supabaseAdmin
-          .from('removed_entries')
-          .select('id')
-          .eq('identity_type', entry.identity_type)
-          .eq('normalized_value', entry.normalized_value)
-          .maybeSingle();
-
-        if (existing?.id) {
-          await supabaseAdmin
-            .from('removed_entries')
-            .update({
-              company_id: entry.company_id ?? undefined,
-              contact_id: entry.contact_id ?? undefined,
-              reason: entry.reason,
-              source: entry.source,
-            })
-            .eq('id', existing.id);
-          return;
-        }
-      } else if (entry.company_id && entry.contact_id) {
-        const { data: existing } = await supabaseAdmin
-          .from('removed_entries')
-          .select('id')
-          .eq('company_id', entry.company_id)
-          .eq('contact_id', entry.contact_id)
-          .maybeSingle();
-
-        if (existing?.id) {
-          await supabaseAdmin
-            .from('removed_entries')
-            .update({
-              reason: entry.reason,
-              source: entry.source,
-            })
-            .eq('id', existing.id);
-          return;
-        }
-      }
-
-      await supabaseAdmin.from('removed_entries').insert(entry);
-    } catch (err) {
-      console.error('insertRemovedEntrySafe error:', err);
-    }
-  }
-
-  static async cascadeCompanyBlock(companyId: string, reason: string, actorId: string, source = 'deliverability') {
-    if (!companyId) return;
-
-    // 1. Insert parent company suppression row
-    await this.insertRemovedEntrySafe({
-      company_id: companyId,
-      contact_id: null,
-      identity_type: 'company',
-      normalized_value: companyId,
-      reason: reason || 'Bulk paste (Company Block)',
-      source,
-      created_by: actorId,
-    });
-
-    // 2. Query all distinct contacts associated with this company
-    const contactIds = new Set<string>();
-    const [ccRes, pcRes, wlRes, inqRes, sRes] = await Promise.all([
-      supabaseAdmin.from('company_contacts').select('contact_id').eq('company_id', companyId),
-      supabaseAdmin.from('prospect_clients').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
-      supabaseAdmin.from('warm_leads').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
-      supabaseAdmin.from('inquiries').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
-      supabaseAdmin.from('sales').select('contact_id').eq('company_id', companyId).not('contact_id', 'is', null),
-    ]);
-
-    for (const r of (ccRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
-    for (const r of (pcRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
-    for (const r of (wlRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
-    for (const r of (inqRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
-    for (const r of (sRes.data ?? [])) if (r.contact_id) contactIds.add(r.contact_id);
-
-    if (contactIds.size > 0) {
-      const { data: contacts } = await supabaseAdmin
-        .from('contacts')
-        .select('id, first_name, last_name, email_active, email_2, phone_direct, phone_2')
-        .in('id', Array.from(contactIds));
-
-      for (const c of (contacts ?? [])) {
-        // Clean up any individual email/phone suppression rows for this contact
-        await supabaseAdmin
-          .from('removed_entries')
-          .delete()
-          .eq('contact_id', c.id)
-          .in('identity_type', ['phone', 'email']);
-
-        // Insert exactly one Company Block row for this contact
-        await this.insertRemovedEntrySafe({
-          company_id: companyId,
-          contact_id: c.id,
-          identity_type: 'company',
-          normalized_value: c.id,
-          reason: reason || 'Bulk paste (Company Block)',
-          source,
-          created_by: actorId,
-        });
-      }
-    }
-
-    // 3. Cascade pipeline records across the company
-    const nowIso = new Date().toISOString();
-    await Promise.all([
-      supabaseAdmin.from('prospect_clients').update({ lifecycle_status: 'removed', removed_at: nowIso }).eq('company_id', companyId).neq('lifecycle_status', 'removed'),
-      supabaseAdmin.from('warm_leads').update({ status: 'removed', removed_at: nowIso }).eq('company_id', companyId).neq('status', 'removed'),
-      supabaseAdmin.from('inquiries').update({ status: 'Removed' }).eq('company_id', companyId).not('status', 'in', '("Removed","Won","Converted to Sale")'),
-      supabaseAdmin.from('quotations').update({ status: 'Rejected' }).eq('company_id', companyId).not('status', 'in', '("Converted","Rejected")'),
-    ]);
-  }
-
+  // The database function does the whole removal in one transaction, including a company
+  // block: suppress every contact, take its prospects and warm leads out of outreach for
+  // all PICs, and notify the owners of open inquiries/quotations, which are kept (088).
   static async removePipelineEntry(stage: string, entityId: string, actorId: string, reason: string, blockCompany = false) {
-    let removedData: any = null;
-    let rpcError: any = null;
-
-    try {
-      const res = await supabaseAdmin.rpc('remove_pipeline_entry', {
-        p_stage: stage,
-        p_entity_id: entityId,
-        p_actor_id: actorId,
-        p_reason: reason,
-        p_block_company: blockCompany,
-      });
-      if (!res.error) removedData = res.data;
-      else rpcError = res.error;
-    } catch (e: any) {
-      rpcError = e;
-    }
-
-    if (rpcError) {
-      // Graceful fallback to 4-param RPC
-      const { data, error } = await supabaseAdmin.rpc('remove_pipeline_entry', {
-        p_stage: stage,
-        p_entity_id: entityId,
-        p_actor_id: actorId,
-        p_reason: reason,
-      });
-      if (error) throw new Error(`Failed to remove pipeline entry: ${error.message}`);
-      removedData = data;
-    }
-
-    if (blockCompany && removedData?.company_id) {
-      await this.cascadeCompanyBlock(removedData.company_id, reason, actorId, stage);
-    }
-
-    return removedData;
+    const { data, error } = await supabaseAdmin.rpc('remove_pipeline_entry', {
+      p_stage: stage,
+      p_entity_id: entityId,
+      p_actor_id: actorId,
+      p_reason: reason,
+      p_block_company: blockCompany,
+    });
+    if (error) throw new Error(`Failed to remove pipeline entry: ${error.message}`);
+    return data;
   }
 
   static async bulkAddRemovedEntries(text: string, reason: string | undefined, actorId: string, blockCompany: boolean = false) {
