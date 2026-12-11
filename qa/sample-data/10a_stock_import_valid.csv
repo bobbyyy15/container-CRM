@@ -1,0 +1,8 @@
+﻿Container Size,Condition,Depot,Vendor,City,State,Country,Quantity,Unit Cost,Sell Price
+20ft,Cargo Worthy,QA Chicago Yard,QA Vendor Alpha,Chicago,IL,USA,12,1850,2650
+40ft HC,One Trip,QA Chicago Yard,QA Vendor Alpha,Chicago,IL,USA,6,4200,5400
+20ft HC,WWT,QA Toronto Depot,QA Vendor Beta,Toronto,ON,Canada,9,2100,2950
+10ft,Brand New,QA Denver Yard,QA Vendor Gamma,Denver,CO,USA,4,2900,3800
+45ft HC,Used,QA Seattle Terminal,QA Vendor Beta,Seattle,WA,USA,3,3600,4700
+53ft HC,Refurbished,QA Calgary Yard,QA Vendor Delta,Calgary,AB,Canada,2,5200,6900
+40ft HC,As-Is,QA Columbus Yard,QA Vendor Gamma,Columbus,OH,USA,0,1500,2100

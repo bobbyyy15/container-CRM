@@ -17,6 +17,7 @@ import {
   isKnownCountry,
 } from '../../lib/places'
 import { useCatalog, usePics, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
+import { MoneyHint, UsdAmount } from '../../components/ui/Money'
 
 export const NewManualSaleDialog = ({ isAdmin = false, initialData, onClose, onSaved }: {
   /** Only admins choose the PIC; everyone else owns what they record. */
@@ -252,25 +253,27 @@ export const NewManualSaleDialog = ({ isAdmin = false, initialData, onClose, onS
             <input className="inp" type="number" min="1" value={totalUnits} onChange={event => setTotalUnits(Number(event.target.value))} required />
           </div>
           <div>
-            <FieldLabel label="Tracking buy per unit ($)" required />
+            <FieldLabel label="Tracking buy per unit (USD)" required />
             <input className="inp" type="number" min="0" step="1" value={buyPerUnit || ''} onChange={event => setBuyPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+            <MoneyHint value={buyPerUnit} />
           </div>
           <div>
-            <FieldLabel label="Tracking sell per unit ($)" required />
+            <FieldLabel label="Tracking sell per unit (USD)" required />
             <input className="inp" type="number" min="0" step="1" value={sellPerUnit || ''} onChange={event => setSellPerUnit(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+            <MoneyHint value={sellPerUnit} />
           </div>
           <div className="summary-box" style={{ gridColumn: '1 / -1' }}>
             <div>
               <div className="stat-label">Total buying cost</div>
-              <div className="summary-num">${buyingCost.toLocaleString()}</div>
+              <div className="summary-num"><UsdAmount value={buyingCost} /></div>
             </div>
             <div>
               <div className="stat-label">Revenue</div>
-              <div className="summary-num">${revenue.toLocaleString()}</div>
+              <div className="summary-num"><UsdAmount value={revenue} /></div>
             </div>
             <div>
               <div className="stat-label">Gross profit</div>
-              <div className="summary-num" style={{ color: grossProfit < 0 ? 'var(--red-text)' : undefined }}>${grossProfit.toLocaleString()}</div>
+              <div className="summary-num" style={{ color: grossProfit < 0 ? 'var(--red-text)' : undefined }}><UsdAmount value={grossProfit} /></div>
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>

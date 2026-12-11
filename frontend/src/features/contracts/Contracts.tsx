@@ -14,6 +14,7 @@ import { confirmDelete } from '../../lib/deleteRecord'
 import { NewContractDialog } from '../pipeline/PipelineDialogs'
 import { useContracts } from '../../hooks/useContracts'
 import { useSales } from '../../hooks/useSales'
+import Money from '../../components/ui/Money'
 
 const Contracts = ({ role }: { role?: string }) => {
   const [status, setStatus] = useState('All Statuses');
@@ -115,7 +116,7 @@ const Contracts = ({ role }: { role?: string }) => {
                 </td>
                 <td>{c.category} · {c.size}</td>
                 <td className="r">{c.qty}</td>
-                <td className="r revenue-cell">${c.value.toLocaleString()}</td>
+                <td className="r revenue-cell"><Money value={c.value} /></td>
                 <td>{c.pickup}</td>
                 <td><Badge status={c.pickStatus as BadgeStatus} /></td>
                 <td><Badge status={c.status as BadgeStatus} /></td>
@@ -150,7 +151,7 @@ const Contracts = ({ role }: { role?: string }) => {
             { label: 'Container', value: `${viewRow.category} · ${viewRow.size}` },
             { label: 'Quantity', value: viewRow.qty },
             { label: 'Reserved inventory', value: viewRow.inventory },
-            { label: 'Value', value: `$${viewRow.value.toLocaleString()}` },
+            { label: 'Value', value: <Money value={viewRow.value} /> },
             { label: 'Pickup date', value: viewRow.pickup },
             { label: 'PIC', value: viewRow.pic },
             { label: 'Source sale', value: viewRow.sale },

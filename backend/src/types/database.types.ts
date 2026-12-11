@@ -1487,10 +1487,12 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           created_at: string
           email: string
           full_name: string | null
           id: string
+          phone: string | null
           role: string
           status: string
           updated_at: string
@@ -1498,20 +1500,24 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_path?: string | null
           created_at?: string
           email: string
           full_name?: string | null
           id: string
+          phone?: string | null
           role?: string
           status?: string
           updated_at?: string
           username?: string | null
         }
         Update: {
+          avatar_path?: string | null
           created_at?: string
           email?: string
           full_name?: string | null
           id?: string
+          phone?: string | null
           role?: string
           status?: string
           updated_at?: string

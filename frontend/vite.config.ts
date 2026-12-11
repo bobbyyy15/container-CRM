@@ -27,18 +27,19 @@ export default defineConfig(({ mode }) => {
       minify: !emitSourcemaps,
       rollupOptions: {
         output: {
-          // Split the heavy vendor libraries out of the main bundle. recharts in
-          // particular is only needed by the five chart screens, and pulling it into
-          // its own chunk lets it cache independently of app code. (xlsx is already
-          // kept out via dynamic import at its call sites.)
+          // React and Supabase are needed on every page, so they get their own long-lived
+          // files that cache independently of app code. Everything else (recharts, jspdf,
+          // xlsx, html2canvas) is only reached from screens and exporters that load on
+          // demand, so the bundler splits it out by itself and nothing downloads it until
+          // it's used. Don't add a group for those: a named group pulls shared helpers
+          // (React's JSX runtime, last time) into it, which made the 420 kB charts file
+          // part of every page load.
           // Rolldown requires the function form here -- the object map form that
           // Rollup accepts throws "manualChunks is not a function".
           manualChunks: (id: string) => {
             if (!id.includes('node_modules')) return
-            if (id.includes('recharts') || id.includes('d3-')) return 'charts'
-            if (id.includes('@supabase')) return 'supabase'
-            if (id.includes('socket.io-client') || id.includes('engine.io-client') || id.includes('socket.io-parser') || id.includes('@socket.io')) return 'realtime'
-            if (id.includes('react-dom') || id.includes('/react/')) return 'react-vendor'
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-vendor'
+            if (id.includes('/node_modules/@supabase/')) return 'supabase'
           },
         },
       },

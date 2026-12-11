@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { api } from '../../lib/api'
 import { supabase } from '../../config/supabase'
-import { useRealtimeStatus } from '../../lib/realtime'
 import { Ic, I } from '../ui/icons'
 import { useNotifications } from '../../hooks/useNotifications'
 import type { Screen } from '../../app/types'
 import { SCREEN_LABELS, groupOf } from '../../app/navigation'
+import Avatar from '../ui/Avatar'
+import { useMyProfile } from '../../lib/myProfile'
 
 const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_pending_validation: { icon: I.inquiry, color: 'var(--amber)' },
@@ -17,11 +18,15 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   contract_updated: { icon: I.contract, color: 'var(--brand)' },
   pickup_completed: { icon: I.pickup, color: 'var(--green)' },
   password_suggested: { icon: I.key, color: 'var(--brand)' },
+  account_setup: { icon: I.customer, color: 'var(--brand)' },
+  client_opted_out: { icon: I.removed, color: 'var(--amber)' },
 }
 
 /** Notifications that open a set screen by their type, whatever record they mention. */
 const NOTIFICATION_TARGET: Record<string, Screen> = {
   password_suggested: 'profile-settings',
+  account_setup: 'profile-settings',
+  client_opted_out: 'inquiries',
 }
 
 /** Where any other notification leads, by what it is about and who is reading it. */
@@ -49,10 +54,8 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
   }, [])
   const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [showNotifs, setShowNotifs] = useState(false)
-  const realtimeStatus = useRealtimeStatus()
-  const syncText = realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'connecting' ? 'Connecting…' : 'Offline'
-  const userName = session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User'
-  const initials = userName.substring(0, 2).toUpperCase()
+  const me = useMyProfile()
+  const userName = me?.full_name || session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User'
   
   const { notifications, unread, refresh } = useNotifications()
   const timeAgo = (iso: string) => {
@@ -150,11 +153,6 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
       </div>
 
       <div className="topbar-right">
-        <div className="sync-pill" data-status={realtimeStatus} title="Realtime connection status">
-          <span className="sync-dot" />
-          {syncText}
-        </div>
-
         <button className="tb-btn" onClick={onToggleDark} title={isDark ? 'Light mode' : 'Dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
           <Ic n={isDark ? I.sun : I.moon} size={16} />
         </button>
@@ -202,9 +200,9 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
               </div>
             </>
           )}
-          <button className="tb-btn" onClick={() => setShowNotifs(!showNotifs)} title="Notifications" aria-label="Notifications">
+          <button className="tb-btn" onClick={() => setShowNotifs(!showNotifs)} title="Notifications" aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
             <Ic n={I.bell} size={17} />
-            {unread > 0 && <span className="notif-dot" />}
+            {unread > 0 && <span className="notif-dot" aria-hidden="true" />}
           </button>
         </div>
 
@@ -221,7 +219,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                 <div style={{ padding: 4 }}>
                   <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('profile-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.customer} size={14} style={{ color: 'var(--t3)' }} />
-                    My profile
+                    Account settings
                   </button>
                   <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('system-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.config} size={14} style={{ color: 'var(--t3)' }} />
@@ -236,7 +234,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
             </>
           )}
           <button type="button" className="avatar-btn" onClick={() => setShowAccountMenu(!showAccountMenu)} aria-haspopup="menu" aria-expanded={showAccountMenu} aria-label={`Account: ${userName}`}>
-            <span className="avatar">{initials}</span>
+            <Avatar path={me?.avatar_path} name={userName} fallback={session?.user?.email} />
             <span className="avatar-name">
               <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--t1)', lineHeight: 1.2 }}>{userName}</span>
               <span style={{ fontSize: 12, color: 'var(--t4)', lineHeight: 1.3 }}>{role ? ROLE_LABEL[role] ?? role : '\u00a0'}</span>

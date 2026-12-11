@@ -7,6 +7,8 @@ import { api } from '../../lib/api'
 import AccountChoice, { accountChoiceError, type AccountChoiceValue } from '../sales/AccountChoice'
 import { type InquiryOption, type QuotationOption, Modal, ErrorMessage, apiError, FieldLabel } from './shared'
 import { useAppSettings } from '../../hooks/useAppSettings'
+import { MoneyHint, UsdAmount } from '../../components/ui/Money'
+import { formatUsd } from '../../lib/money'
 
 /** Today plus `days`, as YYYY-MM-DD in local time (for a date input). */
 const inDays = (days: number) => {
@@ -78,14 +80,15 @@ export const QuotationDialog = ({ inquiries, initialId, onClose, onSaved }: {
               <input className="inp" type="number" min="1" value={quantity} onChange={event => setQuantity(Number(event.target.value))} required />
             </div>
             <div>
-              <FieldLabel label="Unit price ($)" required />
+              <FieldLabel label="Unit price (USD)" required />
               <input className="inp" type="number" min="0" step="0.01" value={unitPrice || ''} onChange={event => setUnitPrice(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
+              <MoneyHint value={unitPrice} />
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
               <FieldLabel label="Valid until" optional />
               <input className="inp" type="date" value={validUntil} onChange={event => setValidUntil(event.target.value)} />
             </div>
-            <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', fontWeight: 700 }}>Quotation total: ${(quantity * unitPrice).toLocaleString()}</div>
+            <div style={{ gridColumn: '1 / -1', padding: 10, borderRadius: 8, background: 'var(--s2)', fontWeight: 700 }}>Quotation total: <UsdAmount value={quantity * unitPrice} /></div>
           </> : <div className="notice" style={{ gridColumn: '1 / -1', margin: 0 }}>There are no active inquiries available for quotation.</div>}
           <div style={{ gridColumn: '1 / -1' }}><ErrorMessage message={error} /></div>
         </div>
@@ -184,9 +187,9 @@ export const SaleDialog = ({ quotations, initialId, onClose, onSaved }: {
               <input className="inp" type="number" min="0" step="0.01" value={sellRate || ''} onChange={event => setSellRate(event.target.value === '' ? 0 : Number(event.target.value))} placeholder="0" required />
             </div>
             <div className="summary-box" style={{ gridColumn: '1 / -1', gridTemplateColumns: 'repeat(4, 1fr)' }}>
-              <div><div className="stat-label">Total buy</div><div className="summary-num">${totalBuy.toLocaleString()}</div></div>
-              <div><div className="stat-label">Total sell</div><div className="summary-num">${totalSell.toLocaleString()}</div></div>
-              <div><div className="stat-label">Profit</div><div className="summary-num" style={{ color: profit < 0 ? 'var(--red-text)' : undefined }}>${profit.toLocaleString()}</div></div>
+              <div><div className="stat-label">Total buy</div><div className="summary-num"><UsdAmount value={totalBuy} /></div></div>
+              <div><div className="stat-label">Total sell</div><div className="summary-num"><UsdAmount value={totalSell} /></div></div>
+              <div><div className="stat-label">Profit</div><div className="summary-num" style={{ color: profit < 0 ? 'var(--red-text)' : undefined }}><UsdAmount value={profit} /></div></div>
               <div><div className="stat-label">Margin</div><div className="summary-num">{(totalSell > 0 ? profit / totalSell * 100 : 0).toFixed(1)}%</div></div>
             </div>
             <AccountChoice
@@ -274,7 +277,7 @@ export const NewContractDialog = ({ sales, onClose, onSaved }: {
               <option value="">-- Select a sale --</option>
               {sales.map(s => (
                 <option key={s.id} value={s.id}>
-                  {s.company || 'Unknown Company'} (Total: ${(s.totalSell || 0).toLocaleString()})
+                  {s.company || 'Unknown Company'} (Total: {formatUsd(s.totalSell || 0)})
                 </option>
               ))}
             </select>

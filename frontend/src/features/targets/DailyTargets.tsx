@@ -7,9 +7,10 @@ import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { DashPageSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
+import { MoneyHint } from '../../components/ui/Money'
 
 const TARGET_FIELDS: { key: string; label: string; section: string }[] = [
-  { key: 'monthly_gross_profit_target', label: 'Monthly Gross Profit Target ($)', section: 'Monthly Targets' },
+  { key: 'monthly_gross_profit_target', label: 'Monthly Gross Profit Target (USD)', section: 'Monthly Targets' },
   { key: 'working_days_per_month',      label: 'Working Days per Month',          section: 'Monthly Targets' },
   { key: 'daily_email_target',          label: 'Daily Email Target',              section: 'Daily Outreach Targets' },
   { key: 'daily_call_target_min',       label: 'Daily Call Target (Minimum)',     section: 'Daily Outreach Targets' },
@@ -69,6 +70,7 @@ const DailyTargets = () => {
                     value={form[f.key] ?? 0}
                     onChange={e => setForm({ ...form, [f.key]: Number(e.target.value) })}
                   />
+                  {f.key === 'monthly_gross_profit_target' && <MoneyHint value={form[f.key]} />}
                 </div>
               </div>
             )

@@ -11,8 +11,11 @@ import { useProspects } from '../../hooks/useProspects'
 import { downloadPdfDocument } from '../../lib/exporters'
 import { isAdminRole, scopedLabel } from '../../lib/scope'
 import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
+import { MoneyAlt } from '../../components/ui/Money'
+import { useMoney } from '../../lib/money'
 
 const OutreachDashboard = ({ role }: { role?: string }) => {
+  const money = useMoney()
   const analytics = useAnalytics()
   // The API scopes these to the caller's PIC unless they are an admin, so the labels say
   // whose numbers they are rather than implying the whole company's.
@@ -120,19 +123,19 @@ const OutreachDashboard = ({ role }: { role?: string }) => {
         <div className="stat-strip" aria-label="Profit this month">
           <div className="stat-cell">
             <div className="stat-label">{mine('Gross profit this month')}</div>
-            <div className="stat-value"><RollingNumber value={`$${Math.round(profitDone).toLocaleString()}`} /></div>
+            <div className="stat-value"><RollingNumber value={money.primary(profitDone, { round: true })} /><MoneyAlt value={profitDone} round /></div>
             {profitTarget > 0
-              ? <><div className="stat-sub">{safePct(profitDone, profitTarget)}% of ${profitTarget.toLocaleString()} target</div><div style={{ marginTop: 8 }}><Prog pct={safePct(profitDone, profitTarget)} color="var(--t1)" /></div></>
+              ? <><div className="stat-sub">{safePct(profitDone, profitTarget)}% of {money.text(profitTarget)} target</div><div style={{ marginTop: 8 }}><Prog pct={safePct(profitDone, profitTarget)} color="var(--t1)" /></div></>
               : <div className="stat-sub">No profit target set</div>}
           </div>
           <div className="stat-cell">
             <div className="stat-label">{mine('Projected by month end')}</div>
-            <div className="stat-value"><RollingNumber value={`$${projectedProfit.toLocaleString()}`} /></div>
+            <div className="stat-value"><RollingNumber value={money.primary(projectedProfit)} /><MoneyAlt value={projectedProfit} /></div>
             <div className="stat-sub">{profitTarget > 0 ? <span className={`status ${projectedPct >= 100 ? 'ok' : 'warn'}`}>{projectedPct}% of target at this pace</span> : 'At the current daily pace'}</div>
           </div>
           <div className="stat-cell">
             <div className="stat-label">Still needed</div>
-            <div className="stat-value"><RollingNumber value={profitTarget > 0 ? `$${Math.max(0, profitTarget - profitDone).toLocaleString()}` : '—'} /></div>
+            <div className="stat-value"><RollingNumber value={profitTarget > 0 ? money.primary(Math.max(0, profitTarget - profitDone)) : '—'} />{profitTarget > 0 && <MoneyAlt value={Math.max(0, profitTarget - profitDone)} />}</div>
             <div className="stat-sub">to reach the profit target</div>
           </div>
           <div className="stat-cell">

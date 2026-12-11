@@ -25,8 +25,9 @@ import { formatDateOnly } from '../../hooks/mappers'
 
 const COLUMN_COUNT = 19
 
-const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
 import SegmentPill from '../../components/ui/SegmentPill'
+import Money from '../../components/ui/Money'
+import { useMoney } from '../../lib/money'
 
 const SalesTracker = ({ role }: { role?: string }) => {
   const [revision, setRevision] = useState(0)
@@ -104,6 +105,8 @@ const SalesTracker = ({ role }: { role?: string }) => {
     'PIC': s.pic,
     'Status': s.status,
   }))
+  // Amounts in the currency the user chose (lib/money).
+  const money = useMoney()
 
   const handleUpdateSaleStatus = async (id: string, ref: string, newStatus: string) => {
     try {
@@ -204,15 +207,15 @@ const SalesTracker = ({ role }: { role?: string }) => {
 
       <div className="stat-strip in-page" aria-label="Totals for the sales in view">
         {[
-          { label: 'Gross profit', val: money(totalProfit), sub: `${countedSales.length.toLocaleString()} sales, ${dateRange.toLowerCase()}${cancelledCount ? ` · ${cancelledCount} cancelled not counted` : ''}` },
-          { label: 'Revenue', val: money(totalSell), sub: '' },
-          { label: 'Buying cost', val: money(totalBuy), sub: '' },
+          { label: 'Gross profit', val: money.primary(totalProfit, { round: true }), alt: money.secondary(totalProfit, { round: true }), sub: `${countedSales.length.toLocaleString()} sales, ${dateRange.toLowerCase()}${cancelledCount ? ` · ${cancelledCount} cancelled not counted` : ''}` },
+          { label: 'Revenue', val: money.primary(totalSell, { round: true }), alt: money.secondary(totalSell, { round: true }), sub: '' },
+          { label: 'Buying cost', val: money.primary(totalBuy, { round: true }), alt: money.secondary(totalBuy, { round: true }), sub: '' },
           { label: 'Units sold', val: totalUnits.toLocaleString(), sub: '' },
           { label: 'Avg margin', val: `${totalMargin.toFixed(1)}%`, sub: '' },
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            <div className="stat-value"><RollingNumber value={k.val} />{k.alt && <span className="stat-alt">{k.alt}</span>}</div>
             {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
@@ -312,11 +315,11 @@ const SalesTracker = ({ role }: { role?: string }) => {
                 <td className="mono">{s.size}</td>
                 <td className="muted">{s.condition}</td>
                 <td className="r">{s.qty}</td>
-                <td className="r cost-cell">{money(s.buyPU)}</td>
-                <td className="r">{money(s.sellPU)}</td>
-                <td className="r cost-cell">{money(s.totalBuy)}</td>
-                <td className="r revenue-cell">{money(s.totalSell)}</td>
-                <td className="r profit-cell">{money(s.profit)}</td>
+                <td className="r cost-cell"><Money value={s.buyPU} /></td>
+                <td className="r"><Money value={s.sellPU} /></td>
+                <td className="r cost-cell"><Money value={s.totalBuy} /></td>
+                <td className="r revenue-cell"><Money value={s.totalSell} /></td>
+                <td className="r profit-cell"><Money value={s.profit} /></td>
                 <td className="r">{s.margin.toFixed(1)}%</td>
                 <td><ChipPIC label={s.pic} /></td>
                 <td>
@@ -343,9 +346,9 @@ const SalesTracker = ({ role }: { role?: string }) => {
               <td colSpan={9}>Totals, {countedSales.length.toLocaleString()} sales{cancelledCount ? ` (${cancelledCount} cancelled not counted)` : ''}</td>
               <td className="r">{totalUnits.toLocaleString()}</td>
               <td colSpan={2} />
-              <td className="r">{money(totalBuy)}</td>
-              <td className="r">{money(totalSell)}</td>
-              <td className="r">{money(totalProfit)}</td>
+              <td className="r"><Money value={totalBuy} /></td>
+              <td className="r"><Money value={totalSell} /></td>
+              <td className="r"><Money value={totalProfit} /></td>
               <td className="r">{totalMargin.toFixed(1)}%</td>
               <td colSpan={3} />
             </tr>
@@ -371,11 +374,11 @@ const SalesTracker = ({ role }: { role?: string }) => {
             { label: 'Size', value: viewRow.size },
             { label: 'Condition', value: viewRow.condition },
             { label: 'Quantity', value: viewRow.qty },
-            { label: 'Tracking Buy', value: money(viewRow.buyPU) },
-            { label: 'Tracking Sell', value: money(viewRow.sellPU) },
-            { label: 'Total buy', value: money(viewRow.totalBuy) },
-            { label: 'Total sell', value: money(viewRow.totalSell) },
-            { label: 'Profit', value: money(viewRow.profit) },
+            { label: 'Tracking Buy', value: <Money value={viewRow.buyPU} /> },
+            { label: 'Tracking Sell', value: <Money value={viewRow.sellPU} /> },
+            { label: 'Total buy', value: <Money value={viewRow.totalBuy} /> },
+            { label: 'Total sell', value: <Money value={viewRow.totalSell} /> },
+            { label: 'Profit', value: <Money value={viewRow.profit} /> },
             { label: 'Profit margin', value: `${viewRow.margin.toFixed(1)}%` },
             { label: 'PIC', value: viewRow.pic },
           ]}

@@ -15,8 +15,11 @@ import { useWarmLeads } from '../../hooks/useWarmLeads'
 import { isAdminRole } from '../../lib/scope'
 import AccountInquiries from './AccountInquiries'
 import { Skeleton, TableSkeleton, StatStripSkeleton } from '../../components/ui/SkeletonLoader'
+import Money from '../../components/ui/Money'
+import { useMoney } from '../../lib/money'
 
 const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Screen, intent?: NavIntent) => void }) => {
+  const money = useMoney()
   const [tab, setTab] = useState('All')
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
@@ -57,7 +60,7 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
     name: c.co,
     endpoint: `/customers/${c.id}`,
     cacheKey: 'customers',
-    detail: `Its ${c.sales} Won sale${c.sales === 1 ? '' : 's'} ($${c.revenue.toLocaleString()} revenue) will be deleted with it. Other accounts under the same company are not touched.`,
+    detail: `Its ${c.sales} Won sale${c.sales === 1 ? '' : 's'} (${money.text(c.revenue)} revenue) will be deleted with it. Other accounts under the same company are not touched.`,
     onDeleted: () => setRevision(r => r + 1),
   })
 
@@ -136,12 +139,12 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
           { label: <span className="status ok">Active accounts</span>, val: activeCount.toLocaleString(), sub: null },
           { label: <span className="status warn">Floating accounts</span>, val: floatingCount.toLocaleString(), sub: null },
           { label: 'Units sold', val: totalUnits.toLocaleString(), sub: null },
-          { label: 'Revenue', val: `$${Math.round(totalRevenue).toLocaleString()}`, sub: null },
-          { label: 'Gross profit', val: `$${Math.round(totalGrossProfit).toLocaleString()}`, sub: `${avgMargin}% margin` },
+          { label: 'Revenue', val: money.primary(totalRevenue, { round: true }), alt: money.secondary(totalRevenue, { round: true }), sub: null },
+          { label: 'Gross profit', val: money.primary(totalGrossProfit, { round: true }), alt: money.secondary(totalGrossProfit, { round: true }), sub: `${avgMargin}% margin` },
         ].map((k, i) => (
           <div key={i} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            <div className="stat-value"><RollingNumber value={k.val} />{k.alt && <span className="stat-alt">{k.alt}</span>}</div>
             {k.sub && <div className="stat-sub">{k.sub}</div>}
           </div>
         ))}
@@ -206,8 +209,8 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
                   <td className="muted">{c.firstTransaction}</td>
                   <td className="r">{c.sales}</td>
                   <td className="r">{c.units}</td>
-                  <td className="r revenue-cell">${c.revenue.toLocaleString()}</td>
-                  <td className="r profit-cell">${c.profit.toLocaleString()}</td>
+                  <td className="r revenue-cell"><Money value={c.revenue} /></td>
+                  <td className="r profit-cell"><Money value={c.profit} /></td>
                   <td className="muted">{c.last}</td>
                   <td><Badge status={c.status as BadgeStatus} /></td>
                   <td className="col-actions">
@@ -246,8 +249,8 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
             { label: 'PIC', value: viewRow.pic },
             { label: 'Sales', value: viewRow.sales },
             { label: 'Units', value: viewRow.units },
-            { label: 'Revenue', value: `$${viewRow.revenue.toLocaleString()}` },
-            { label: 'Gross profit', value: `$${viewRow.profit.toLocaleString()}` },
+            { label: 'Revenue', value: <Money value={viewRow.revenue} /> },
+            { label: 'Gross profit', value: <Money value={viewRow.profit} /> },
             { label: 'Last purchase', value: viewRow.last },
           ]}
           extra={<AccountInquiries accountId={viewRow.id} companyId={viewRow.companyId} onOpen={openInquiry} />}

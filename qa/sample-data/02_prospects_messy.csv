@@ -1,0 +1,14 @@
+﻿Client Name,Contact Name,Mobile Number,Work Email,Category,Province,City,Country
+QA Riverbend Freight Ltd 40,Pat Lindqvist,+1 614 555 0140,PAT.LINDQVIST@QARIVERBENDFREIGHTLTD4.EXAMPLE.COM,Proceed,oh,columbus,usa
+QA Timberline Farms LLC 41   ,  Reese Duarte,614.555.0141,reese.duarte@qatimberlinefarmsllc41.example.com,,OH,Columbus,United States
+QA Westgate Contracting Ltd 42,Zoë Lefèvre,(514) 555-0142,zoe.lefevre@qa-quebec.example.org,Proceed,QC,Montréal,Canada
+QA Nameless Desk Ltd,,(416) 555-0143,,Proceed,ON,Toronto,Canada
+QA Extremely Long Company Name For Layout Testing Holdings International Group Limited,Lena Longfield,(403) 555-0144,long.name@qa-long.example.com,Proceed,AB,Calgary,Canada
+,Olive Orphan,(206) 555-0145,orphan@qa-orphan.example.com,Proceed,WA,Seattle,USA
+QA Unreachable Co,Nora Silent,,,Proceed,OR,Portland,USA
+QA Broken Inbox Supply Inc,Bea Broken,(303) 555-0146,bad.email.qa-bad.example.com,Proceed,CO,Denver,USA
+QA Twin Inbox Holdings,Dana Twin,(612) 555-0147,pat.lindqvist@qariverbendfreightltd4.example.com,Proceed,MN,Minneapolis,USA
+QA Twin Dial Farms,Pat Twin,514-555-0142,dup.phone@qa-dupphone.example.com,Proceed,QC,Laval,Canada
+QA Eastport Industries Inc 43,Blake Chen,(716) 555-0148,blake.chen@qaeastportindustriesin.example.com,Removed,NY,Buffalo,USA
+,,,,,,,
+QA Highland Storage Co 44,Emery Silva,(412) 555-0149,emery.silva@qahighlandstorageco44.example.com,Proceed,PA,Pittsburgh,USA

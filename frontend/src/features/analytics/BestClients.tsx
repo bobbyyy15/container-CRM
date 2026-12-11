@@ -8,6 +8,7 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useCustomers } from '../../hooks/useCustomers'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
+import Money from '../../components/ui/Money'
 
 const BestClients = () => {
   const [search, setSearch] = useState('')
@@ -48,8 +49,8 @@ const BestClients = () => {
                 <td><ChipPIC label={c.pic} /></td>
                 <td className="r">{c.sales}</td>
                 <td className="r">{c.units}</td>
-                <td className="r">${c.revenue.toLocaleString()}</td>
-                <td className="r" style={{ fontWeight: 500 }}>${c.profit.toLocaleString()}</td>
+                <td className="r"><Money value={c.revenue} /></td>
+                <td className="r" style={{ fontWeight: 500 }}><Money value={c.profit} /></td>
                 <td className="muted">{c.last}</td>
                 <td><Badge status={c.status as BadgeStatus} /></td>
               </tr>

@@ -67,6 +67,9 @@ api.interceptors.response.use(
     return response
   },
   async error => {
+    // Sign-in requests answer 401/429 for a wrong password or too many tries; the login
+    // screen shows those itself, so skip the session-expired and slow-down handling.
+    if (String(error.config?.url ?? '').startsWith('/auth/username-')) return Promise.reject(error)
     const originalRequest = error.config
 
     // 1. Connection timeout or network drop

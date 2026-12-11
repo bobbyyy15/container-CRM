@@ -10,8 +10,9 @@ import ExportMenu from '../../components/ui/ExportMenu'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { downloadPdfDocument } from '../../lib/exporters'
 import { Skeleton, DashPageSkeleton, StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
-
-const money = (n: any) => `$${Math.round(Number(n) || 0).toLocaleString()}`
+import Money from '../../components/ui/Money'
+import RateNote from '../../components/ui/RateNote'
+import { useMoney } from '../../lib/money'
 
 const num = (n: any) => (Number(n) || 0).toLocaleString()
 
@@ -85,6 +86,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 )
 
 const MonthlyReport = () => {
+  const money = useMoney()
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [report, setReport] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -224,24 +226,25 @@ const MonthlyReport = () => {
         {/* Headline numbers */}
         <div className="stat-strip report-kpis report-block" style={{ marginBottom: 16 }}>
           {[
-            { label: 'Gross profit', val: money(s.gross_profit) },
-            { label: 'Revenue',      val: money(s.revenue) },
-            { label: 'Buying cost',  val: money(s.buying_cost) },
+            { label: 'Gross profit', val: money.primary(s.gross_profit, { round: true }), alt: money.secondary(s.gross_profit, { round: true }) },
+            { label: 'Revenue',      val: money.primary(s.revenue, { round: true }), alt: money.secondary(s.revenue, { round: true }) },
+            { label: 'Buying cost',  val: money.primary(s.buying_cost, { round: true }), alt: money.secondary(s.buying_cost, { round: true }) },
             { label: 'Margin',       val: `${Number(s.margin) || 0}%` },
           ].map(k => (
             <div key={k.label} className="stat-cell">
               <div className="stat-label">{k.label}</div>
-              <div className="stat-value"><RollingNumber value={k.val} /></div>
+              <div className="stat-value"><RollingNumber value={k.val} />{k.alt && <span className="stat-alt">{k.alt}</span>}</div>
             </div>
           ))}
         </div>
+        <RateNote />
 
         <Section title="Performance against target">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
             {[
               { k: 'Deals won', v: num(s.deals_won) },
               { k: 'Units sold', v: num(s.units) },
-              { k: 'Average deal', v: money(s.avg_deal) },
+              { k: 'Average deal', v: money.primary(s.avg_deal, { round: true }), alt: money.secondary(s.avg_deal, { round: true }) },
               {
                 k: 'vs last month',
                 v: change === null || change === undefined ? '—' : `${change > 0 ? '+' : ''}${change}%`,
@@ -250,7 +253,7 @@ const MonthlyReport = () => {
             ].map(x => (
               <div key={x.k}>
                 <div className="stat-label">{x.k}</div>
-                <div className="stat-value" style={{ fontSize: 18, color: (x as any).color || 'var(--t1)' }}><RollingNumber value={x.v} /></div>
+                <div className="stat-value" style={{ fontSize: 18, color: (x as any).color || 'var(--t1)' }}><RollingNumber value={x.v} />{(x as any).alt && <span className="stat-alt">{(x as any).alt}</span>}</div>
               </div>
             ))}
           </div>
@@ -258,7 +261,7 @@ const MonthlyReport = () => {
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--t3)', marginBottom: 6 }}>
                 <span>Gross profit target</span>
-                <span>{`${money(s.gross_profit)} of ${money(profitTarget)} · ${profitPct}%`}</span>
+                <span>{`${money.text(s.gross_profit, { round: true })} of ${money.text(profitTarget, { round: true })} · ${profitPct}%`}</span>
               </div>
               <div className="prog"><div className="prog-fill" style={{ width: `${Math.min(100, profitPct ?? 0)}%`, background: (profitPct ?? 0) >= 100 ? 'var(--green-dot)' : 'var(--t1)' }} /></div>
             </div>
@@ -330,8 +333,8 @@ const MonthlyReport = () => {
                     <td style={{ fontWeight: 500 }}>{sk(x.name, 90)}</td>
                     <td className="r">{sk(num(x.deals), 28)}</td>
                     <td className="r">{sk(num(x.units), 28)}</td>
-                    <td className="r">{sk(money(x.revenue), 60)}</td>
-                    <td className="r" style={{ fontWeight: 500 }}>{sk(money(x.gross_profit), 60)}</td>
+                    <td className="r">{sk(<Money value={x.revenue} round />, 60)}</td>
+                    <td className="r" style={{ fontWeight: 500 }}>{sk(<Money value={x.gross_profit} round />, 60)}</td>
                     <td className="r">{sk(num(x.emails), 28)}</td>
                     <td className="r">{sk(num(x.calls), 28)}</td>
                     <td className="r">{sk(num(x.texts), 28)}</td>
@@ -352,8 +355,8 @@ const MonthlyReport = () => {
                     <td style={{ fontWeight: 500 }}>{sk(x.company, 140)}</td>
                     <td className="r">{sk(num(x.deals), 28)}</td>
                     <td className="r">{sk(num(x.units), 28)}</td>
-                    <td className="r">{sk(money(x.revenue), 60)}</td>
-                    <td className="r" style={{ fontWeight: 500 }}>{sk(money(x.gross_profit), 60)}</td>
+                    <td className="r">{sk(<Money value={x.revenue} round />, 60)}</td>
+                    <td className="r" style={{ fontWeight: 500 }}>{sk(<Money value={x.gross_profit} round />, 60)}</td>
                   </tr>
                 ))}
               </tbody>

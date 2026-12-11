@@ -9,6 +9,7 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import type { PicPerformanceRow } from '../../app/types'
 import { ChartSkeleton, ListSkeleton } from '../../components/ui/SkeletonLoader'
+import Money from '../../components/ui/Money'
 
 const PICPerformance = () => {
   const analytics = useAnalytics();
@@ -43,7 +44,7 @@ const PICPerformance = () => {
         {PIC_DATA.map(p => (
           <div key={p.name} className="bar-row">
             <span className="bar-label">{p.name}</span>
-            <span className="bar-num">${Math.round(p.profit).toLocaleString()} <span className="muted">· {p.sales} sales · {p.units} units</span></span>
+            <span className="bar-num"><Money value={p.profit} round /> <span className="muted">· {p.sales} sales · {p.units} units</span></span>
             <span className="bar-track"><span style={{ width: `${(p.profit / maxProfit) * 100}%`, background: 'var(--brand)' }} /></span>
           </div>
         ))}
@@ -73,8 +74,8 @@ const PICPerformance = () => {
                   <td className="r">{p.quotes}</td>
                   <td className="r">{p.sales}</td>
                   <td className="r">{p.units}</td>
-                  <td className="r">${p.revenue.toLocaleString()}</td>
-                  <td className="r" style={{ fontWeight: 500 }}>${p.profit.toLocaleString()}</td>
+                  <td className="r"><Money value={p.revenue} /></td>
+                  <td className="r" style={{ fontWeight: 500 }}><Money value={p.profit} /></td>
                 </tr>
               ))}
               {PIC_DATA.length === 0 && <tr><td colSpan={12} style={{ textAlign: 'center', padding: 28, color: 'var(--t4)' }}>No activity recorded yet this month.</td></tr>}

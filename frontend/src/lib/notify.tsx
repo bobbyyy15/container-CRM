@@ -80,6 +80,9 @@ type ConfirmRequest = {
   altLabel?: string
   /** Reason prompts only: common reasons (System settings) offered as one-click picks. */
   suggestions?: string[]
+  /** Reason prompts only: a one-line box (Enter saves) for short values like a username. */
+  singleLine?: boolean
+  placeholder?: string
   resolve: (result: { confirmed: boolean; reason?: string; checked?: boolean; alt?: boolean }) => void
 }
 let confirmListener: ((r: ConfirmRequest) => void) | null = null
@@ -92,7 +95,7 @@ export const askConfirm = (opts: { title: string; message: string; danger?: bool
   })
 
 // Drop-in async replacement for window.prompt('...') -- await it, check .confirmed, read .reason and .checked.
-export const askReason = (opts: { title: string; message: string; confirmLabel?: string; defaultValue?: string; checkboxLabel?: string; defaultChecked?: boolean; danger?: boolean; suggestions?: string[] }) =>
+export const askReason = (opts: { title: string; message: string; confirmLabel?: string; defaultValue?: string; checkboxLabel?: string; defaultChecked?: boolean; danger?: boolean; suggestions?: string[]; singleLine?: boolean; placeholder?: string }) =>
   new Promise<{ confirmed: boolean; reason?: string; checked?: boolean }>(resolve => {
     confirmListener?.({ id: ++confirmSeq, resolve, needsReason: true, ...opts })
   })
@@ -133,7 +136,17 @@ export const ConfirmHost = () => {
         </div>
         <div className="modal-body">
           <p style={{ fontSize: 14, color: 'var(--t2)', lineHeight: 1.5, margin: request.needsReason ? '0 0 12px' : 0 }}>{request.message}</p>
-          {request.needsReason && (
+          {request.needsReason && request.singleLine && (
+            <input
+              className="inp" autoFocus spellCheck={false} autoCapitalize="none" autoComplete="off"
+              aria-label={request.title}
+              value={reasonText}
+              onChange={e => setReasonText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && reasonText.trim()) { e.preventDefault(); settle(true) } }}
+              placeholder={request.placeholder}
+            />
+          )}
+          {request.needsReason && !request.singleLine && (
             <textarea
               className="inp" rows={3} autoFocus
               style={{ height: 'auto', padding: '8px 12px' }}

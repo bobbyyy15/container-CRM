@@ -115,7 +115,7 @@ export const SCREEN_LABELS: Record<Screen, string> = {
   'service-territories': 'Territories',
   'daily-targets': 'Daily targets',
   'system-settings': 'System settings',
-  'profile-settings': 'Profile',
+  'profile-settings': 'Account settings',
   'user-management': 'Users',
   'inquiry-validation': 'Validation queue',
   'inventory-management': 'Stock',

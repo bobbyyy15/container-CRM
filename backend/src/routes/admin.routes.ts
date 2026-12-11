@@ -12,6 +12,7 @@ router.use(requireRoles('admin'));
 
 router.get('/users', AdminController.listUsers);
 router.patch('/users/:id', AdminController.updateUser);
+router.put('/users/:id/username', AdminController.setUsername);
 router.post('/invites', InviteController.invite);
 router.post('/invites/:id/resend', InviteController.resend);
 router.post('/invites/:id/link', InviteController.link);

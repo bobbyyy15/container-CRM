@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { fetchCached, getFromCache, invalidateCache } from '../lib/dataCache'
 import { setExportCompany } from '../lib/exporters'
+import { setExchangeRate, type ExchangeRate } from '../lib/money'
 
 /**
  * The System settings an admin configures (GET /settings/app, migration 084).
@@ -19,6 +20,8 @@ export type AppSettings = {
   reasons: { removal: string[]; loss: string[] }
   outreach: { signature: string; templates: OutreachTemplate[] }
   notifications?: { inquiry_pending_validation: boolean; inquiry_approved: boolean; inquiry_rejected: boolean }
+  /** USD to PHP, refreshed daily by the server (read-only; null if never fetched). */
+  exchange_rate?: ExchangeRate | null
 }
 
 const KEY = 'settings:app'
@@ -31,6 +34,8 @@ export const loadAppSettings = () =>
     .then(settings => {
       // PDF exports read the company details outside React.
       if (settings?.documents?.company) setExportCompany(settings.documents.company)
+      // Peso amounts read the rate from lib/money.
+      setExchangeRate(settings?.exchange_rate)
       return settings
     })
 

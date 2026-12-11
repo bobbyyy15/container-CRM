@@ -6,6 +6,7 @@ import { DealService } from '../services/deal.service';
 import { assertOwnsRecord, statusFor } from '../services/ownership';
 import { withPayment } from '../services/masterpay-rows';
 import { CreateQuotationSchema, UpdateQuotationStatusSchema, ConvertToSaleSchema, CreateManualSaleSchema, UpdateSaleStatusSchema, UpdateSaleSchema, ImportSalesSchema } from '../schemas/deal.schema';
+import { AccessError, assertCanEditRecord } from '../utils/picAccess';
 
 // A record created with no PIC stamped on it is invisible under the pic_id-based data
 // silos (NULL never equals NULL for row-ownership checks), so it becomes unreachable the
@@ -34,6 +35,7 @@ const readableError = (error: any): string => {
   const field = Array.isArray(issue.path) && issue.path.length ? `${issue.path.join('.')}: ` : '';
   return `${field}${issue.message}`;
 };
+const statusOf = (error: unknown, fallback: number) => (error instanceof AccessError ? error.status : fallback);
 
 export class DealController {
 
@@ -101,12 +103,14 @@ export class DealController {
   static async createQuotation(req: Request, res: Response) {
     try {
       const payload = CreateQuotationSchema.parse(req.body);
+      // Only the inquiry's own PIC (or an admin) may quote it.
+      await assertCanEditRecord(req, 'inquiry', payload.inquiry_id);
       const userId = req.auth!.user.id;
       await assertOwnsRecord('inquiries', payload.inquiry_id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Inquiry');
       const quote = await DealService.createQuotation(payload, userId);
       res.status(201).json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, statusFor(error))).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -114,12 +118,13 @@ export class DealController {
     try {
       const id = req.params.id as string;
       const payload = UpdateQuotationStatusSchema.parse(req.body);
+      await assertCanEditRecord(req, 'quotation', id);
       const userId = req.auth!.user.id;
       await assertOwnsRecord('quotations', id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Quotation');
       const quote = await DealService.updateQuotationStatus(id, payload, userId);
       res.json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(statusFor(error)).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, statusFor(error))).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -185,6 +190,7 @@ export class DealController {
     try {
       const id = req.params.id as string;
       const payload = ConvertToSaleSchema.parse(req.body);
+      await assertCanEditRecord(req, 'quotation', id);
       const userId = req.auth!.user.id;
       await assertOwnsRecord('quotations', id, { role: req.auth?.profile.role, picId: req.auth?.profile.pic_id }, 'Quotation');
       const sale = await DealService.convertToSale(id, payload, userId);
@@ -201,7 +207,7 @@ export class DealController {
       }
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
-      res.status(statusFor(error)).json({ success: false, error: { message: readableError(error) } });
+      res.status(statusOf(error, statusFor(error))).json({ success: false, error: { message: readableError(error) } });
     }
   }
 

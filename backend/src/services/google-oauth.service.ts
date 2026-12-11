@@ -67,19 +67,25 @@ export class GoogleOAuthService {
     });
   }
 
-  static async completeAuthorization(code: string, state: string) {
+  /**
+   * Finishes a connection for `userId`, the signed-in caller. The state only matches if
+   * that same user started the request, so someone can't complete another person's
+   * consent link and have their Google account saved on the starter's CRM account.
+   */
+  static async completeAuthorization(code: string, state: string, userId: string) {
     const now = new Date().toISOString();
     const { data: consumedState, error: stateError } = await supabaseAdmin
       .from('google_oauth_states')
       .update({ consumed_at: now })
       .eq('state_hash', hashOAuthState(state))
+      .eq('user_id', userId)
       .is('consumed_at', null)
       .gt('expires_at', now)
       .select('user_id')
       .maybeSingle();
 
     if (stateError || !consumedState) {
-      throw new Error('The Google authorization request is invalid, expired, or has already been used.');
+      throw new Error('This Google connection request is invalid, expired, already used, or was started from a different CRM account. Start again from this account.');
     }
 
     const oauthClient = createOAuthClient();

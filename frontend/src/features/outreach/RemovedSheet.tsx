@@ -38,7 +38,7 @@ const RemovedSheet = () => {
       })
       const matched = (res.data.data || []).filter((r: any) => r.company_name || r.contact_name).length
       if (blockCompany) {
-        toast(`${detectedCount} ${detectedCount === 1 ? 'entry' : 'entries'} processed — matched companies and all associated customers removed and blocked.`, 'success')
+        toast(`${detectedCount} ${detectedCount === 1 ? 'entry' : 'entries'} processed — matched companies blocked. Open inquiries and quotations were kept and their owners notified.`, 'success')
       } else {
         toast(`${detectedCount} ${detectedCount === 1 ? 'entry' : 'entries'} suppressed — ${matched} matched an existing CRM contact.`, 'success')
       }
@@ -307,7 +307,7 @@ const RemovedSheet = () => {
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--t1)' }}>Also block everyone at the same company</div>
                     <div style={{ fontSize: 12.5, color: 'var(--t3)', marginTop: 2 }}>
-                      If checked, any company matched from the pasted details will have all associated customers, contacts, and pipeline records removed and blocked from outreach.
+                      Everyone at a matched company goes on the opt-out list and leaves outreach for all PICs. Open inquiries and quotations stay with their owners, who get a notification.
                     </div>
                   </div>
                 </label>

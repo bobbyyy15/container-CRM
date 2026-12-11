@@ -3,7 +3,6 @@ import { supabase } from './config/supabase'
 import { api } from './lib/api'
 import { ToastHost } from './lib/notify'
 import Login from './Login'
-import AppShell from './app/AppShell'
 import AuthTransition, { measureLoginLogo, type LogoRect } from './features/auth/AuthTransition'
 import { GOOGLE_REDIRECT_FLAG, saveGoogleConnection } from './features/auth/googlePopup'
 import PendingApproval from './features/auth/PendingApproval'
@@ -13,8 +12,16 @@ import { hasPassword, otherProviders } from './features/auth/accountPassword'
 // Ask for the one-time "set a password" reminder at most once per page load. The server
 // decides whether it's needed and never creates it twice.
 let passwordSuggestionAsked = false
+let accountSetupAsked = false
 
 const ResetPassword = lazy(() => import('./features/settings/ResetPassword'))
+
+// The workspace is a separate download so the login page doesn't wait for it. It starts
+// loading straight away in the background, so it's normally ready by the time someone
+// signs in (or, when they're already signed in, by the time their profile has loaded).
+const loadAppShell = () => import('./app/AppShell')
+const AppShell = lazy(loadAppShell)
+loadAppShell().catch(() => {})
 
 /** The sign-in flood: `covered` flips once the blue fills the screen and the workspace can mount. */
 type Flood = { from: LogoRect | null; covered: boolean }
@@ -24,7 +31,7 @@ export default function App() {
   const [session, setSession] = useState<any>(null)
   const [authChecking, setAuthChecking] = useState(true)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
-  const [currentProfile, setCurrentProfile] = useState<{ role?: string } | null>(null)
+  const [currentProfile, setCurrentProfile] = useState<{ role?: string; pic_name?: string | null } | null>(null)
   // Signed in, but the account is inactive (waiting for approval, or deactivated).
   const [inactive, setInactive] = useState(false)
   const [flood, setFlood] = useState<Flood | null>(null)
@@ -128,6 +135,14 @@ export default function App() {
     api.post('/notifications/password-suggestion').catch(() => { passwordSuggestionAsked = false })
   }, [currentProfile, signedInUser])
 
+  // Until someone opens Account settings, each new sign-in brings a reminder to add a
+  // picture, their full name and their preferences (NotificationController.suggestAccountSetup).
+  useEffect(() => {
+    if (!currentProfile || !signedInUser || accountSetupAsked || signedInUser.user_metadata?.account_settings_seen_at) return
+    accountSetupAsked = true
+    api.post('/notifications/account-setup').catch(() => { accountSetupAsked = false })
+  }, [currentProfile, signedInUser])
+
   // The startup screen in index.html covers this.
   if (authChecking) return null
   if (isPasswordRecovery || needsInvitePassword) return (
@@ -149,7 +164,11 @@ export default function App() {
     <>
       {showLogin ? <><Login onLogin={() => {}} /><ToastHost /></>
         : inactive ? <PendingApproval email={session?.user?.email} />
-        : <AppShell session={session} currentProfile={currentProfile} />}
+        : (
+          <Suspense fallback={<div className="loading-row"><span className="spinner" />Loading…</div>}>
+            <AppShell session={session} currentProfile={currentProfile} />
+          </Suspense>
+        )}
       {overlay}
     </>
   )

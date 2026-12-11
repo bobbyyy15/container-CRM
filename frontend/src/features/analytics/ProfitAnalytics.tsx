@@ -11,6 +11,8 @@ import type { Screen, BadgeStatus } from '../../app/types'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import type { ProfitChartPoint } from '../../app/types'
 import { StatStripSkeleton, ChartSkeleton } from '../../components/ui/SkeletonLoader'
+import RateNote from '../../components/ui/RateNote';
+import { useMoney } from '../../lib/money';
 
 const ProfitAnalytics = () => {
   const analytics = useAnalytics('all');
@@ -21,7 +23,7 @@ const ProfitAnalytics = () => {
   // gross_profit is computed as revenue - buying_cost when a sale is recorded.
   const buyingCost = revenue - grossProfit;
   const margin = analytics?.metrics?.profit_margin ?? 0;
-  const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+  const money = useMoney();
   return (
   <div className="page-scroll">
     <div className="page-header">
@@ -40,14 +42,14 @@ const ProfitAnalytics = () => {
         ) : <>
       <div className="stat-strip" aria-label="All-time totals">
         {[
-          { label: 'Gross profit', val: money(grossProfit) },
-          { label: 'Revenue', val: money(revenue) },
-          { label: 'Buying cost', val: money(buyingCost) },
+          { label: 'Gross profit', val: money.primary(grossProfit, { round: true }), alt: money.secondary(grossProfit, { round: true }) },
+          { label: 'Revenue', val: money.primary(revenue, { round: true }), alt: money.secondary(revenue, { round: true }) },
+          { label: 'Buying cost', val: money.primary(buyingCost, { round: true }), alt: money.secondary(buyingCost, { round: true }) },
           { label: 'Profit margin', val: `${margin.toFixed(1)}%` },
         ].map(k => (
           <div key={k.label} className="stat-cell">
             <div className="stat-label">{k.label}</div>
-            <div className="stat-value"><RollingNumber value={k.val} /></div>
+            <div className="stat-value"><RollingNumber value={k.val} />{k.alt && <span className="stat-alt">{k.alt}</span>}</div>
           </div>
         ))}
       </div>
@@ -65,13 +67,14 @@ const ProfitAnalytics = () => {
           <AreaChart data={profitChartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="var(--border-s)" vertical={false} />
             <XAxis dataKey="m" tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `$${(v/1000).toFixed(0)}K`} width={44} />
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13 }} formatter={(v: any, name: any) => [`$${Math.round(Number(v)).toLocaleString()}`, name]} />
+            <YAxis tick={{ fontSize: 12, fill: 'var(--t4)' }} axisLine={false} tickLine={false} tickFormatter={(v: any) => money.axis(v)} width={44} />
+            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13 }} formatter={(v: any, name: any) => [money.text(Number(v), { round: true }), name]} />
             <Area type="monotone" dataKey="revenue" stroke="var(--t4)" fill="transparent" strokeWidth={1.5} name="Revenue" />
             <Area type="monotone" dataKey="profit" stroke="var(--brand)" fill="var(--brand-bg)" strokeWidth={2} name="Gross profit" />
           </AreaChart>
         </ResponsiveContainer>
       </section>
+      <RateNote />
         </>}
     </div>
   </div>

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { maskLookupMatch } from '../utils/lookupMask';
 import { LeadService } from '../services/lead.service';
 import {
   ConvertProspectSchema,
@@ -678,18 +679,13 @@ export class LeadController {
       const { data, error } = await supabaseAdmin.rpc('lookup_client_by_identity', { p_identity: identity });
       if (error) throw error;
 
-      const match = Array.isArray(data) ? data[0] : data;
+      let match = Array.isArray(data) ? data[0] : data;
       if (match) {
         const caller = req.auth?.profile;
         const isPrivileged = caller?.role === 'admin' || caller?.role === 'procurement';
-        const callerPicId = caller?.pic_id;
-        // If caller is a sales manager and doesn't own this record, and did not search with an exact email/phone
-        if (!isPrivileged && match.pic_id && match.pic_id !== callerPicId) {
-          const isEmailOrPhone = identity.includes('@') || digits(identity).length >= 7;
-          if (!isEmailOrPhone) {
-            match.email = match.email ? match.email.replace(/(?<=.).(?=.*@)/g, '*') : '';
-            match.phone = match.phone ? match.phone.replace(/\d(?=\d{3})/g, '*') : '';
-          }
+        // Someone else's client: show only the channel the caller already knew exactly.
+        if (!isPrivileged && match.pic_id && match.pic_id !== caller?.pic_id) {
+          match = maskLookupMatch(identity, match);
         }
       }
       res.json({ success: true, data: match ?? null });

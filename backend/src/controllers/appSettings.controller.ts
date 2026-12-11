@@ -9,6 +9,7 @@ import {
   type AppSettings,
 } from '../schemas/appSettings.schema';
 import { logAdminAction } from '../utils/audit';
+import { getExchangeRate } from '../services/exchangeRate.service';
 
 const SECTION_LABEL: Record<keyof AppSettings, string> = {
   documents: 'Quotes and documents',
@@ -35,14 +36,15 @@ export const readAppSettings = async (): Promise<AppSettings> => {
 
 export class AppSettingsController {
   // GET /api/v1/settings/app -- everyone; admin-only sections are left out for others.
+  // Also carries the USD to PHP rate (server-managed, read-only, null if never fetched).
   static async get(req: Request, res: Response) {
     try {
-      const settings = await readAppSettings();
+      const [settings, exchangeRate] = await Promise.all([readAppSettings(), getExchangeRate()]);
       const isAdmin = req.auth?.profile.role === 'admin';
       const visible = Object.fromEntries(
         APP_SETTING_KEYS.filter(key => isAdmin || !ADMIN_ONLY_SETTINGS.includes(key)).map(key => [key, settings[key]]),
       );
-      res.json({ success: true, data: visible });
+      res.json({ success: true, data: { ...visible, exchange_rate: exchangeRate } });
     } catch (error: any) {
       res.status(500).json({ success: false, error: { message: error.message } });
     }
