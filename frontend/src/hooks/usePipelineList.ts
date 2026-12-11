@@ -74,6 +74,8 @@ export const usePipelineList = ({
   const currentKey = useRef(key)
   currentKey.current = key
   const prevRevision = useRef({ revision, liveRevision })
+  // Whether this sheet has asked for its list yet (see `fresh` below).
+  const openedRef = useRef(false)
 
   useEffect(() => {
     if (!enabled) return
@@ -91,9 +93,12 @@ export const usePipelineList = ({
     }
 
     // fresh=1 makes the server rebuild its index of the list. Needed after a change
-    // (refresh, realtime) and for the plain list; a search or filter reuses the
-    // index the plain list just built, which is what keeps typing fast.
-    const fresh = bypass || unfiltered
+    // (refresh, realtime) and for the plain list when the sheet opens; a search or
+    // filter reuses the index the plain list just built, which is what keeps typing
+    // fast. Switching PIC later must not force a rebuild: reading one PIC's 17k rows
+    // takes ~10 s, and the server's own index is at most a minute old anyway.
+    const fresh = bypass || (unfiltered && !openedRef.current)
+    openedRef.current = true
     fetchCached<Page>(
       key,
       () => api.get(`${url}${fresh ? '&fresh=1' : ''}`).then(res => Object.assign(res.data.data || [], { meta: res.data.meta })),

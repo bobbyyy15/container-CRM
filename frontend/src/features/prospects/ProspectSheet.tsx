@@ -236,6 +236,45 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   }
   const rowHeight = density === 'Compact' ? 30 : density === 'Comfortable' ? 46 : 38
 
+  // Only the rows in view (plus a margin) are in the page. Every row is a few dozen
+  // elements with sticky cells, so drawing all loaded rows (300 per page, more as you
+  // scroll) froze the browser for seconds whenever the list changed, e.g. on a PIC switch.
+  const ROW_H = rowHeight + 1 // cell height + the row's bottom border
+  const OVERSCAN = 12
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const topSpacerRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState({ top: 0, height: 900, listTop: 37 })
+  const scrollFrame = useRef(0)
+  const onGridScroll = (el: HTMLDivElement) => {
+    if (scrollFrame.current) return
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = 0
+      const spacer = topSpacerRef.current
+      // Where the first row starts inside the scroll area (below the sticky header).
+      const listTop = spacer
+        ? spacer.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+        : viewport.listTop
+      setViewport({ top: el.scrollTop, height: el.clientHeight, listTop })
+    })
+  }
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), [])
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => onGridScroll(el))
+    observer.observe(el)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Measure again once rows replace the skeleton or empty state, which sit above them.
+  const hasRows = !isStale && filtered.length > 0
+  useEffect(() => {
+    if (hasRows && wrapRef.current) onGridScroll(wrapRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasRows, rowHeight])
+  const firstRow = Math.min(filtered.length, Math.max(0, Math.floor((viewport.top - viewport.listTop) / ROW_H) - OVERSCAN))
+  const lastRow = Math.min(filtered.length, Math.ceil((viewport.top - viewport.listTop + viewport.height) / ROW_H) + OVERSCAN)
+
   // Spreadsheet-style selection, keyboard navigation and Ctrl/Cmd+C (see useGridSelection).
   const { anchor, setAnchor, setFocusCell, draggingRef, bounds, inSelection, beginSelect, selectCell } =
     useGridSelection({
@@ -353,10 +392,12 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
       {/* Spreadsheet table */}
       <div
         className="table-wrap"
+        ref={wrapRef}
         onScroll={e => {
           // Fetch the next page while there is still a screenful of rows left.
           const el = e.currentTarget
           if (list.hasMore && el.scrollTop + el.clientHeight > el.scrollHeight - 800) list.loadMore()
+          onGridScroll(el)
         }}
       >
         {contextMenu && (
@@ -457,7 +498,9 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
               onAction={() => mode === 'warm' ? setShowNewWarmLead(true) : setShowNewProspect(true)}
             />
           ) : null}
-          {!isStale && filtered.map((row, ri) => {
+          {!isStale && <div ref={topSpacerRef} style={{ height: firstRow * ROW_H }} aria-hidden="true" />}
+          {!isStale && filtered.slice(firstRow, lastRow).map((row, i) => {
+            const ri = firstRow + i
             const isRemoved = row.cat === 'Removed'
             const isSel = selected.includes(row.id)
             return (
@@ -613,6 +656,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
               </div>
             )
           })}
+          {!isStale && lastRow < filtered.length && <div style={{ height: (filtered.length - lastRow) * ROW_H }} aria-hidden="true" />}
           {!isStale && list.loadingMore && (
             <div className="grid-more" role="status">Loading more…</div>
           )}
