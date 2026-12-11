@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { api } from '../../lib/api'
 import { supabase } from '../../config/supabase'
-import { useRealtimeStatus } from '../../lib/realtime'
 import { Ic, I } from '../ui/icons'
 import { useNotifications } from '../../hooks/useNotifications'
 import type { Screen } from '../../app/types'
@@ -14,11 +13,13 @@ const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_approved: { icon: I.check, color: 'var(--green)' },
   inquiry_rejected: { icon: I.x, color: 'var(--red)' },
   password_suggested: { icon: I.key, color: 'var(--brand)' },
+  account_setup: { icon: I.customer, color: 'var(--brand)' },
 }
 
 /** Notifications that open a screen when clicked, besides being marked read. */
 const NOTIFICATION_TARGET: Record<string, Screen> = {
   password_suggested: 'profile-settings',
+  account_setup: 'profile-settings',
 }
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' }
@@ -35,8 +36,6 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
   }, [])
   const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [showNotifs, setShowNotifs] = useState(false)
-  const realtimeStatus = useRealtimeStatus()
-  const syncText = realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'connecting' ? 'Connecting…' : 'Offline'
   const me = useMyProfile()
   const userName = me?.full_name || session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User'
   
@@ -136,11 +135,6 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
       </div>
 
       <div className="topbar-right">
-        <div className="sync-pill" data-status={realtimeStatus} title="Realtime connection status">
-          <span className="sync-dot" />
-          {syncText}
-        </div>
-
         <button className="tb-btn" onClick={onToggleDark} title={isDark ? 'Light mode' : 'Dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
           <Ic n={isDark ? I.sun : I.moon} size={16} />
         </button>
@@ -188,9 +182,9 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
               </div>
             </>
           )}
-          <button className="tb-btn" onClick={() => setShowNotifs(!showNotifs)} title="Notifications" aria-label="Notifications">
+          <button className="tb-btn" onClick={() => setShowNotifs(!showNotifs)} title="Notifications" aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
             <Ic n={I.bell} size={17} />
-            {unread > 0 && <span className="notif-dot" />}
+            {unread > 0 && <span className="notif-dot" aria-hidden="true" />}
           </button>
         </div>
 

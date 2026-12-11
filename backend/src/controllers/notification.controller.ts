@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { hasPasswordSignIn, signsInWithOtherProvider } from '../utils/invites';
+import { ACCOUNT_SETUP, SEEN_KEY, accountSetupMessage, sessionIdFromToken } from '../utils/accountSetup';
 
 export const PASSWORD_SUGGESTED = 'password_suggested';
 
@@ -81,6 +82,67 @@ export class NotificationController {
       });
       if (error) throw error;
       res.json({ success: true, data: { created: true } });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  }
+
+  /**
+   * "Finish setting up your account": for people who have never opened Account settings.
+   * Sent once per sign-in (keyed on the session id, so reloading the page doesn't repeat
+   * it), and never while an earlier one is still unread. Safe to call on every app load.
+   */
+  static async suggestAccountSetup(req: Request, res: Response) {
+    try {
+      const user = req.auth!.user;
+      if (user.user_metadata?.[SEEN_KEY]) return res.json({ success: true, data: { created: false } });
+
+      const sessionId = sessionIdFromToken(req.headers.authorization?.split(' ')[1]);
+      const { data: earlier, error: earlierError } = await supabaseAdmin
+        .from('notifications').select('id, read, entity_id')
+        .eq('profile_id', user.id).eq('type', ACCOUNT_SETUP);
+      if (earlierError) throw earlierError;
+      const stillUnread = (earlier ?? []).some(n => !n.read);
+      const thisSignIn = sessionId ? (earlier ?? []).some(n => n.entity_id === sessionId) : (earlier ?? []).length > 0;
+      if (stillUnread || thisSignIn) return res.json({ success: true, data: { created: false } });
+
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from('profiles').select('email, username, full_name, avatar_path, phone')
+        .eq('id', user.id).maybeSingle();
+      if (profileError) throw profileError;
+
+      const { error } = await supabaseAdmin.from('notifications').insert({
+        profile_id: user.id,
+        type: ACCOUNT_SETUP,
+        title: 'Finish setting up your account',
+        message: accountSetupMessage(profile ?? {}),
+        entity_type: sessionId ? 'auth_session' : null,
+        entity_id: sessionId,
+      });
+      if (error) throw error;
+      res.json({ success: true, data: { created: true } });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  }
+
+  /** Account settings was opened: stop the setup reminders and clear any that are unread. */
+  static async accountSettingsSeen(req: Request, res: Response) {
+    try {
+      const user = req.auth!.user;
+      if (!user.user_metadata?.[SEEN_KEY]) {
+        const { error } = await supabaseAdmin.auth.admin.updateUserById(user.id, {
+          // The auth server merges keys, so only this one is sent (resending the rest
+          // could undo a theme or currency change saved a moment ago).
+          user_metadata: { [SEEN_KEY]: new Date().toISOString() },
+        });
+        if (error) throw error;
+      }
+      const { error } = await supabaseAdmin
+        .from('notifications').update({ read: true })
+        .eq('profile_id', user.id).eq('type', ACCOUNT_SETUP).eq('read', false);
+      if (error) throw error;
+      res.json({ success: true, data: null });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });
     }

@@ -12,6 +12,7 @@ import { hasPassword, otherProviders } from './features/auth/accountPassword'
 // Ask for the one-time "set a password" reminder at most once per page load. The server
 // decides whether it's needed and never creates it twice.
 let passwordSuggestionAsked = false
+let accountSetupAsked = false
 
 const ResetPassword = lazy(() => import('./features/settings/ResetPassword'))
 
@@ -132,6 +133,14 @@ export default function App() {
     if (!currentProfile || !signedInUser || passwordSuggestionAsked || hasPassword(signedInUser) || !otherProviders(signedInUser).length) return
     passwordSuggestionAsked = true
     api.post('/notifications/password-suggestion').catch(() => { passwordSuggestionAsked = false })
+  }, [currentProfile, signedInUser])
+
+  // Until someone opens Account settings, each new sign-in brings a reminder to add a
+  // picture, their full name and their preferences (NotificationController.suggestAccountSetup).
+  useEffect(() => {
+    if (!currentProfile || !signedInUser || accountSetupAsked || signedInUser.user_metadata?.account_settings_seen_at) return
+    accountSetupAsked = true
+    api.post('/notifications/account-setup').catch(() => { accountSetupAsked = false })
   }, [currentProfile, signedInUser])
 
   // The startup screen in index.html covers this.

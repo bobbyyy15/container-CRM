@@ -321,6 +321,19 @@ a { color: var(--brand); text-underline-offset: 2px; }
 .tb-btn.menu-btn { display: none; }
 
 .search-wrap { position: relative; flex: 1; max-width: 380px; margin-left: auto; }
+/* Desktop: breadcrumb, search and buttons in three columns with search in the true
+   centre (the side columns share the leftover space equally). */
+@media (min-width: 761px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 420px) minmax(0, 1fr); padding: 0 24px; }
+  .topbar .search-wrap { max-width: none; width: 100%; margin: 0; }
+  .topbar .topbar-right { justify-self: end; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) minmax(200px, 300px) minmax(0, 1fr); }
+  /* Not enough room beside a centred search for the name: the avatar stands alone. */
+  .topbar .avatar-btn .avatar-name { display: none; }
+}
+.avatar-btn .avatar-name { white-space: nowrap; }
 .search-wrap input {
   width: 100%;
   height: 34px;
@@ -357,11 +370,16 @@ a { color: var(--brand); text-underline-offset: 2px; }
   position: relative;
 }
 .tb-btn:hover { background: var(--s3); color: var(--t1); }
+/* Unread marker on the bell: a solid red dot on the button's corner, ringed in the
+   top bar colour so it reads as sitting on top. Pops in once when it appears. */
 .notif-dot {
-  position: absolute; top: 6px; right: 6px;
-  width: 7px; height: 7px; border-radius: 50%;
+  position: absolute; top: -4px; right: -4px;
+  width: 12px; height: 12px; border-radius: 50%;
   background: var(--red-dot);
-  border: 2px solid var(--ws);
+  box-shadow: 0 0 0 2px var(--ws);
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style { transform: scale(0.5); opacity: 0; }
 }
 .avatar-btn {
   display: flex; align-items: center; gap: 8px;
@@ -381,17 +399,6 @@ a { color: var(--brand); text-underline-offset: 2px; }
   display: grid; place-items: center;
   flex-shrink: 0;
 }
-.sync-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 0 4px;
-  color: var(--t4);
-  font-size: 12px; font-weight: 500;
-  white-space: nowrap;
-}
-.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-dot); }
-.sync-pill[data-status="connecting"] .sync-dot { background: var(--amber-dot); }
-.sync-pill[data-status="disconnected"] { color: var(--red); }
-.sync-pill[data-status="disconnected"] .sync-dot { background: var(--red-dot); }
 
 /* ─── Page chrome ───────────────────────────────────────────────────── */
 .page-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
@@ -1052,7 +1059,7 @@ h1.page-title, h2.chart-title { margin: 0; }
   .topbar { padding: 0 12px; gap: 8px; }
   .crumbs > span:not(:last-child), .crumbs > .sep { display: none; }
   .search-wrap { max-width: none; }
-  .search-wrap kbd, .sync-pill, .avatar-btn .avatar-name { display: none; }
+  .search-wrap kbd, .avatar-btn .avatar-name { display: none; }
   .page-header, .greeting-bar { padding-left: 16px; padding-right: 16px; }
   .page-content { padding: 16px; }
   .toolbar { padding: 0 16px 12px; }

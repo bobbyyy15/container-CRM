@@ -11,6 +11,10 @@ import { SaveBar } from './AppSettingsSections';
 import PasswordSection from './PasswordSection';
 import AvatarCropper from './AvatarCropper';
 import type { Screen } from '../../app/types';
+import { saveAccountPref } from '../../lib/accountPrefs';
+
+// Sent once per page load; the server also remembers it on the account.
+let settingsSeenSent = false;
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SOURCE_MB = 15;
@@ -70,6 +74,13 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
     api.get('/auth/google/status').then(res => setGoogleStatus(res.data.data)).catch(() => {});
   }, [user?.id]);
 
+  // Opening this page ends the "finish setting up your account" reminders.
+  useEffect(() => {
+    if (!user?.id || settingsSeenSent) return;
+    settingsSeenSent = true;
+    api.post('/notifications/account-setup/seen').catch(() => { settingsSeenSent = false; });
+  }, [user?.id]);
+
   // Re-seed the draft when the saved profile arrives or changes elsewhere.
   useEffect(() => { setDraft(saved); setNameError(''); }, [profile?.full_name, profile?.phone]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -92,7 +103,7 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
     }
     patchMyProfile({ full_name, phone: phone || null });
     // The top bar falls back to the auth account's name, so keep it in step.
-    supabase.auth.updateUser({ data: { full_name } }).catch(() => {});
+    saveAccountPref({ full_name });
     toast('Profile saved.', 'success');
   };
 
@@ -144,12 +155,12 @@ export const UserProfileSettings = ({ session, onNav, role, picName }: {
 
   const chooseCurrency = (value: CurrencyPref) => {
     setCurrencyPref(value);
-    supabase.auth.updateUser({ data: { currency: value } }).catch(() => {});
+    saveAccountPref({ currency: value });
   };
 
   const chooseTheme = (value: ThemePref) => {
     setThemePref(value);
-    supabase.auth.updateUser({ data: { theme: value } }).catch(() => {});
+    saveAccountPref({ theme: value });
   };
 
   const signOutOthers = async () => {

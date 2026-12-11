@@ -9,6 +9,7 @@ import { supabase } from '../config/supabase'
 import { adoptAccountTheme, setThemePref, useIsDark } from '../lib/theme'
 import { adoptAccountCurrency } from '../lib/money'
 import { loadMyProfile } from '../lib/myProfile'
+import { saveAccountPref } from '../lib/accountPrefs'
 
 // Every screen is its own file, downloaded the first time it's opened (the Suspense
 // skeleton below covers the wait). Shortly after the workspace loads, the rest are
@@ -106,7 +107,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
   const toggleDark = () => {
     const next = isDark ? 'light' : 'dark'
     setThemePref(next)
-    supabase.auth.updateUser({ data: { theme: next } }).catch(() => {})
+    saveAccountPref({ theme: next })
   }
   // Adopt the theme saved on the account (e.g. first sign-in on this device), and load
   // the profile fields the top bar shows.
