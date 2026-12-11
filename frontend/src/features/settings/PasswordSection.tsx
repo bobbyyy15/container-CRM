@@ -77,21 +77,21 @@ export default function PasswordSection({ user }: { user: AccountUser | undefine
     : <>You sign in with {viaOthers ?? 'a sign-in link'}. Adding a password is encouraged as a backup way to sign in, using your email or username.</>;
 
   return (
-    <div className="card pw-section">
-      <div className="pw-section-head">
-        <div>
-          <div className="pw-section-title">Password</div>
-          <p className="pw-section-sub">{summary}</p>
-        </div>
-        {!open && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>
-            {hasPw ? 'Change password' : 'Set a password'}
-          </button>
-        )}
+    <div className="acct-pw">
+      <div className="acct-row">
+        <span className="acct-k">Password</span>
+        <span className="acct-v acct-quiet">{summary}</span>
+        <span className="acct-a">
+          {!open && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>
+              {hasPw ? 'Change' : 'Set a password'}
+            </button>
+          )}
+        </span>
       </div>
 
       {open && (
-        <form className="pw-section-form" onSubmit={submit} noValidate>
+        <form className="pw-section-form acct-pw-form" onSubmit={submit} noValidate>
           {/* Lets password managers file the new password under this account. */}
           {user?.email && <input type="email" name="username" autoComplete="username" value={user.email} readOnly hidden />}
 

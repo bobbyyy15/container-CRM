@@ -1,11 +1,13 @@
 import { useState, useCallback, useEffect, Suspense, lazy } from 'react'
-import { flushSync } from 'react-dom'
 import { api } from '../lib/api'
 import { ToastHost, ConfirmHost } from '../lib/notify'
 import Sidebar from '../components/layout/Sidebar'
 import TopBar from '../components/layout/TopBar'
 import { PageSkeleton } from '../components/ui/SkeletonLoader'
 import type { Screen } from './types'
+import { supabase } from '../config/supabase'
+import { adoptAccountTheme, setThemePref, useIsDark } from '../lib/theme'
+import { loadMyProfile } from '../lib/myProfile'
 
 // Every screen is its own file, downloaded the first time it's opened (the Suspense
 // skeleton below covers the wait). Shortly after the workspace loads, the rest are
@@ -79,7 +81,7 @@ const UserManagement = lazy(() => import('../features/settings/UserManagement').
 
 type AppShellProps = {
   session: any
-  currentProfile: { role?: string } | null
+  currentProfile: { role?: string; pic_name?: string | null } | null
 }
 
 // Owns screen selection and the surrounding chrome. Session and profile are
@@ -98,23 +100,19 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
     setSidebarPinnedState(pinned)
   }
   const [isHoveringSidebar, setIsHoveringSidebar] = useState(false)
-  // Remembered between visits; first visit follows the OS setting.
-  const [isDark, setIsDarkState] = useState<boolean>(() => {
-    const stored = localStorage.getItem('theme')
-    return stored ? stored === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-  })
-  const setIsDark = (update: (d: boolean) => boolean) => {
-    const apply = () => flushSync(() => setIsDarkState(d => {
-      const next = update(d)
-      localStorage.setItem('theme', next ? 'dark' : 'light')
-      return next
-    }))
-    // Crossfade the whole frame instead of an abrupt brightness jump.
-    // The view-transition styles in index.css skip it under reduced motion.
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-    if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(apply)
-    else apply()
+  // Light / dark / match device: lib/theme.ts, shared with Account settings.
+  const isDark = useIsDark()
+  const toggleDark = () => {
+    const next = isDark ? 'light' : 'dark'
+    setThemePref(next)
+    supabase.auth.updateUser({ data: { theme: next } }).catch(() => {})
   }
+  // Adopt the theme saved on the account (e.g. first sign-in on this device), and load
+  // the profile fields the top bar shows.
+  useEffect(() => {
+    adoptAccountTheme(session?.user?.user_metadata?.theme)
+    if (session?.user?.id) loadMyProfile(session.user.id).catch(() => {})
+  }, [session?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Phone: the sidebar is an off-canvas drawer opened from the top bar.
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
@@ -150,7 +148,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
       case 'daily-targets':       return <DailyTargets />
       case 'service-territories': return <ServiceTerritories />
       case 'system-settings':     return <SystemSettings onNav={handleNav} />
-      case 'profile-settings':    return <UserProfileSettings session={session} />
+      case 'profile-settings':    return <UserProfileSettings session={session} onNav={handleNav} role={currentProfile?.role} picName={currentProfile?.pic_name} />
       case 'user-management':     return currentProfile?.role === 'admin' ? <UserManagement /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'inquiry-validation':  return ['admin', 'procurement'].includes(currentProfile?.role ?? '') ? <InquiryValidation onNav={handleNav} /> : <Dashboard onNav={handleNav} session={session} role={currentProfile?.role} />
       case 'inventory-management': return <InventoryManagement role={currentProfile?.role} />
@@ -198,7 +196,7 @@ export default function AppShell({ session, currentProfile }: AppShellProps) {
 
       <div className="workspace" style={{ flex: 1, minWidth: 0 }}>
         <div className="ws-card">
-          <TopBar isDark={isDark} onToggleDark={() => setIsDark(d => !d)} session={session} onNav={handleNav} role={currentProfile?.role} screen={screen} onMenu={() => setMobileNavOpen(true)} />
+          <TopBar isDark={isDark} onToggleDark={toggleDark} session={session} onNav={handleNav} role={currentProfile?.role} screen={screen} onMenu={() => setMobileNavOpen(true)} />
           <div key={screen} className="screen-transition">
             <Suspense fallback={<PageSkeleton />}>
               {renderScreen()}

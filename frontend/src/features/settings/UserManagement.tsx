@@ -7,12 +7,15 @@ import TransferPicDialog, { activePicOf } from './TransferPicDialog';
 import PicAccessDialog, { grantSummary, type PicGrantRow } from './PicAccessDialog';
 import InviteUserDialog, { InviteLinkPanel, copyText } from './InviteUserDialog';
 import { Ic, I } from '../../components/ui/icons';
+import Avatar from '../../components/ui/Avatar';
 
 type Profile = {
   id: string;
   email: string;
   username: string | null;
   full_name: string | null;
+  /** Migration 085; missing on databases that haven't applied it. */
+  avatar_path?: string | null;
   role: 'admin' | 'sales_manager' | 'procurement' | 'operations';
   status: 'active' | 'inactive';
   created_at: string;
@@ -206,6 +209,30 @@ export const UserManagement = () => {
     }
   };
 
+  // Usernames are a sign-in shortcut; the server checks the rules and that it's free.
+  const changeUsername = async (u: Profile) => {
+    const { confirmed, reason } = await askReason({
+      title: u.username ? 'Change username' : 'Set a username',
+      message: `${u.full_name || u.email} can type this instead of their email when signing in. 3 to 32 characters: letters, numbers, dots, dashes or underscores.`,
+      confirmLabel: 'Save username',
+      defaultValue: u.username ?? '',
+      singleLine: true,
+      placeholder: 'e.g. carl.gaa',
+    });
+    const next = reason?.trim().toLowerCase();
+    if (!confirmed || !next || next === u.username) return;
+    setSavingId(u.id);
+    try {
+      const res = await api.put(`/admin/users/${u.id}/username`, { username: next });
+      setUsers(list => list.map(x => (x.id === u.id ? { ...x, username: res.data.data.username } : x)));
+      toast(`Username set to ${res.data.data.username}.`, 'success');
+    } catch (err: any) {
+      toast(err.response?.data?.error?.message ?? err.message, 'error');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const resendInvite = async (u: Profile) => {
     setSavingId(u.id);
     try {
@@ -298,8 +325,23 @@ export const UserManagement = () => {
                 return (
                   <tr key={u.id}>
                     <td>
-                      <div className="cell-main">{name}{isSelf && <span className="muted" style={{ fontWeight: 400 }}> (you)</span>}</div>
-                      <div className="cell-sub">{u.email}</div>
+                      <div className="user-cell">
+                        <Avatar path={u.avatar_path} name={u.full_name || u.username} fallback={u.email} size={30} />
+                        <div style={{ minWidth: 0 }}>
+                          <div className="cell-main">{name}{isSelf && <span className="muted" style={{ fontWeight: 400 }}> (you)</span>}</div>
+                          <div className="cell-sub">
+                            <button
+                              type="button" className="uname-btn" disabled={isSaving}
+                              onClick={() => changeUsername(u)}
+                              aria-label={u.username ? `Change username for ${name} (now ${u.username})` : `Set a username for ${name}`}
+                            >
+                              {u.username ? `@${u.username}` : 'Add username'}
+                              <Ic n={I.edit} size={11} />
+                            </button>
+                            <span aria-hidden="true"> · </span>{u.email}
+                          </div>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       {activePic ? (

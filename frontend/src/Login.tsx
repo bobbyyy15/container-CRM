@@ -5,6 +5,9 @@ import { api } from './lib/api';
 import { readUrlAuthError, friendlyAuthError } from './features/auth/authErrors';
 import AuthShell, { IconMail, IconLock, IconEye, IconArrow, IconCheck, IconAlert } from './features/auth/AuthShell';
 
+/** Same words for a wrong email, username or password, so none of them is revealed. */
+const NO_MATCH = 'That email or username and password don’t match.';
+
 export default function Login({ onLogin }: { onLogin: () => void }) {
   const [showForgot, setShowForgot] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -21,29 +24,26 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
   });
   const [showPassword, setShowPassword] = useState(false);
 
-  // resetPasswordForEmail() needs a real email -- reuse the same username-or-email
-  // resolution as sign-in, since the "Forgot password?" field also accepts either.
-  const resolveEmail = async (value: string) => {
-    const trimmed = value.trim();
-    if (trimmed.includes('@')) return trimmed;
-    const response = await api.post('/auth/resolve-login', { identifier: trimmed });
-    return response.data.data.email as string;
-  };
-
+  // The field takes an email or a username. A username goes to the server, which sends
+  // the link without ever telling the browser which email it belongs to.
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
-      const targetEmail = await resolveEmail(identifier);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: window.location.origin,
-      });
-      if (resetError) throw resetError;
+      const value = identifier.trim();
+      if (!value) throw new Error('Enter your email or username.');
+      if (value.includes('@')) {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(value, {
+          redirectTo: window.location.origin,
+        });
+        if (resetError) throw resetError;
+      } else {
+        await api.post('/auth/username-reset', { username: value, redirectTo: window.location.origin });
+      }
+      // Same confirmation either way, so it never reveals whether the account exists.
       setResetSent(true);
     } catch (err: any) {
-      // Don't reveal whether the account exists via a different error for "not found" --
-      // resolveEmail's 404 and Supabase's own errors both just show a generic message.
       setError(err.response?.data?.error?.message ?? err.message ?? 'Could not send the reset email.');
     } finally {
       setLoading(false);
@@ -60,20 +60,18 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
         throw new Error("Please enter your email or username and password.");
       }
 
-      // Supabase Auth only signs in by email, but this CRM allows logging in with either
-      // email or username -- resolve a username to its email first.
-      let loginEmail = identifier.trim();
-      if (!loginEmail.includes('@')) {
-        const response = await api.post('/auth/resolve-login', { identifier: loginEmail });
-        loginEmail = response.data.data.email;
+      const value = identifier.trim();
+      if (value.includes('@')) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: value, password });
+        if (signInError) {
+          throw new Error(/invalid login credentials/i.test(signInError.message) ? NO_MATCH : signInError.message);
+        }
+      } else {
+        // Usernames sign in on the server (it knows the email; the browser never does).
+        const response = await api.post('/auth/username-login', { username: value, password });
+        const { error: sessionError } = await supabase.auth.setSession(response.data.data);
+        if (sessionError) throw sessionError;
       }
-
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
-        password
-      });
-
-      if (signInError) throw signInError;
       onLogin();
     } catch (err: any) {
       setError(err.response?.data?.error?.message ?? err.message ?? 'An unexpected error occurred.');

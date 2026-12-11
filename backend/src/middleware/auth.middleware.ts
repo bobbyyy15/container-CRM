@@ -48,7 +48,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
 
     const { data: picData } = await supabaseAdmin
       .from('pics')
-      .select('id')
+      .select('id, name')
       .eq('profile_id', user.id)
       .eq('status', 'active')
       .maybeSingle();
@@ -60,6 +60,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         role: role as OperationalRole,
         status: 'active',
         pic_id: picData?.id || null,
+        pic_name: picData?.name ?? null,
       },
     };
 

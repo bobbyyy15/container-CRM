@@ -5,6 +5,7 @@ import { UpdateUserSchema, TransferPicSchema, PicGrantSchema } from '../schemas/
 import { invalidateLeadIndexCache } from './lead.controller';
 import { logAdminAction } from '../utils/audit';
 import { isPendingInvite } from '../utils/invites';
+import { escapeLike, normalizeUsername, usernameProblem } from '../utils/usernames';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', sales_manager: 'Sales manager', procurement: 'Procurement', operations: 'Operations' };
 const who = (p: { full_name?: string | null; username?: string | null; email?: string | null } | null | undefined) =>
@@ -26,8 +27,10 @@ export class AdminController {
     try {
       const { data, error } = await supabaseAdmin
         .from('profiles')
+        // '*' so avatar_path and phone (migration 085) come through once they exist,
+        // without breaking this list on a database that hasn't applied it yet.
         .select(`
-          id, email, username, full_name, role, status, created_at,
+          *,
           pics ( id, name, status )
         `)
         .order('created_at', { ascending: false });
@@ -79,6 +82,44 @@ export class AdminController {
       await logAdminAction(req, {
         action: 'user.update', targetType: 'profile', targetId: targetId,
         summary: `Changed ${who(data)}: ${changes}`, details: payload,
+      });
+      res.json({ success: true, data });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  }
+
+  // Usernames are a sign-in shortcut (see utils/usernames.ts). Only admins set them; an
+  // admin may change their own, unlike role and status.
+  static async setUsername(req: Request, res: Response) {
+    try {
+      const targetId = req.params.id as string;
+      const username = normalizeUsername(String(req.body?.username ?? ''));
+      const problem = usernameProblem(username);
+      if (problem) return res.status(400).json({ success: false, error: { message: problem } });
+
+      const { data: before } = await supabaseAdmin.from('profiles').select('username').eq('id', targetId).maybeSingle();
+      if (!before) return res.status(404).json({ success: false, error: { message: 'User not found.' } });
+
+      const { data: clash } = await supabaseAdmin
+        .from('profiles').select('id').ilike('username', escapeLike(username)).neq('id', targetId).limit(1);
+      if (clash?.length) return res.status(409).json({ success: false, error: { message: 'Someone else already has that username.' } });
+
+      const { data, error } = await supabaseAdmin
+        .from('profiles')
+        .update({ username })
+        .eq('id', targetId)
+        .select('id, email, username, full_name, role, status, created_at')
+        .maybeSingle();
+      if (error) {
+        if (error.code === '23505') return res.status(409).json({ success: false, error: { message: 'Someone else already has that username.' } });
+        throw error;
+      }
+
+      await logAdminAction(req, {
+        action: 'user.username', targetType: 'profile', targetId,
+        summary: `Changed ${who(data)}'s username from ${before.username ?? 'none'} to ${username}`,
+        details: { from: before.username, to: username },
       });
       res.json({ success: true, data });
     } catch (error: any) {

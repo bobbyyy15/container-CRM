@@ -30,7 +30,7 @@ export default function App() {
   const [session, setSession] = useState<any>(null)
   const [authChecking, setAuthChecking] = useState(true)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
-  const [currentProfile, setCurrentProfile] = useState<{ role?: string } | null>(null)
+  const [currentProfile, setCurrentProfile] = useState<{ role?: string; pic_name?: string | null } | null>(null)
   // Signed in, but the account is inactive (waiting for approval, or deactivated).
   const [inactive, setInactive] = useState(false)
   const [flood, setFlood] = useState<Flood | null>(null)

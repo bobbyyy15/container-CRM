@@ -6,6 +6,8 @@ import { Ic, I } from '../ui/icons'
 import { useNotifications } from '../../hooks/useNotifications'
 import type { Screen } from '../../app/types'
 import { SCREEN_LABELS, groupOf } from '../../app/navigation'
+import Avatar from '../ui/Avatar'
+import { useMyProfile } from '../../lib/myProfile'
 
 const NOTIFICATION_STYLE: Record<string, { icon: string; color: string }> = {
   inquiry_pending_validation: { icon: I.inquiry, color: 'var(--amber)' },
@@ -35,8 +37,8 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
   const [showNotifs, setShowNotifs] = useState(false)
   const realtimeStatus = useRealtimeStatus()
   const syncText = realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'connecting' ? 'Connecting…' : 'Offline'
-  const userName = session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User'
-  const initials = userName.substring(0, 2).toUpperCase()
+  const me = useMyProfile()
+  const userName = me?.full_name || session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'User'
   
   const { notifications, unread, refresh } = useNotifications()
   const timeAgo = (iso: string) => {
@@ -205,7 +207,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
                 <div style={{ padding: 4 }}>
                   <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('profile-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.customer} size={14} style={{ color: 'var(--t3)' }} />
-                    My profile
+                    Account settings
                   </button>
                   <button type="button" role="menuitem" className="menu-row" onClick={() => { onNav('system-settings'); setShowAccountMenu(false) }}>
                     <Ic n={I.config} size={14} style={{ color: 'var(--t3)' }} />
@@ -220,7 +222,7 @@ const TopBar = ({ isDark, onToggleDark, session, onNav, role, screen, onMenu }: 
             </>
           )}
           <button type="button" className="avatar-btn" onClick={() => setShowAccountMenu(!showAccountMenu)} aria-haspopup="menu" aria-expanded={showAccountMenu} aria-label={`Account: ${userName}`}>
-            <span className="avatar">{initials}</span>
+            <Avatar path={me?.avatar_path} name={userName} fallback={session?.user?.email} />
             <span className="avatar-name">
               <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--t1)', lineHeight: 1.2 }}>{userName}</span>
               <span style={{ fontSize: 12, color: 'var(--t4)', lineHeight: 1.3 }}>{role ? ROLE_LABEL[role] ?? role : '\u00a0'}</span>

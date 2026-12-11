@@ -57,7 +57,7 @@ export const SectionShell = ({ id, title, sub, children, footer, action }: {
 )
 
 /** Appears only while the section has unsaved edits, and stays in view while scrolling it. */
-const SaveBar = ({ dirty, saving, onSave, onReset }: { dirty: boolean; saving: boolean; onSave: () => void; onReset: () => void }) => {
+export const SaveBar = ({ dirty, saving, onSave, onReset }: { dirty: boolean; saving: boolean; onSave: () => void; onReset: () => void }) => {
   if (!dirty && !saving) return null
   return (
     <div className="sys-savebar" role="region" aria-label="Unsaved changes">
@@ -68,7 +68,7 @@ const SaveBar = ({ dirty, saving, onSave, onReset }: { dirty: boolean; saving: b
   )
 }
 
-const Field = ({ label, hint, htmlFor, children }: { label: string; hint?: ReactNode; htmlFor?: string; children: ReactNode }) => (
+export const Field = ({ label, hint, htmlFor, children }: { label: string; hint?: ReactNode; htmlFor?: string; children: ReactNode }) => (
   <div className="sys-field">
     <label className="form-label" htmlFor={htmlFor}>{label}</label>
     {children}

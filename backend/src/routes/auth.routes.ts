@@ -5,9 +5,10 @@ import { requireAuth } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// No auth required: this runs before the user has a session, to resolve a username login
-// into the email Supabase Auth actually signs in with.
-router.post('/resolve-login', AuthController.resolveLogin);
+// No auth required: these run before the user has a session. Username sign-in and
+// password reset happen server-side so a username never reveals its email.
+router.post('/username-login', AuthController.usernameLogin);
+router.post('/username-reset', AuthController.usernameReset);
 
 router.get('/me', requireAuth, AuthController.me);
 

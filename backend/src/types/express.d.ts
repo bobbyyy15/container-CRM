@@ -11,6 +11,8 @@ declare global {
           role: 'admin' | 'sales_manager' | 'procurement' | 'operations';
           status: 'active' | 'inactive';
           pic_id: string | null;
+          /** Display name of that PIC, for the user's own Account settings header. */
+          pic_name?: string | null;
         };
       };
     }
