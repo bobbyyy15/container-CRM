@@ -6,6 +6,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, ChipPIC } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
@@ -187,7 +188,12 @@ const InquiryList = ({ role, intent, onIntentApplied }: { role?: string; intent?
         </div>
         <div className="page-actions">
           <RefreshButton cacheKey="leads:inquiries" label="Inquiries" onRefresh={() => setRevision(v => v + 1)} />
-          <ExportMenu data={filtered} filename="inquiries" />
+          <ExportMenu filename="inquiries" data={exportColumns(filtered, [
+            ['Inquiry', r => r.ref], ['Received', r => [r.date, r.time].filter(Boolean).join(' ')], ['Channel', r => r.channel],
+            ['Company', r => r.company], ['Contact', r => r.contact], ['Category', r => r.category], ['Size', r => r.size],
+            ['Qty', r => r.qty], ['Needed by', r => r.neededBy],
+            ['Entry path', r => (r.entryOrigin === 'direct' ? 'Direct inquiry' : 'From warm lead')], ['Status', r => r.status], ['PIC', r => r.pic],
+          ])} />
           <Btn variant="primary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.plus} size={13} /> New inquiry</Btn>
         </div>
       </div>

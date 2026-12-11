@@ -143,9 +143,10 @@ export const downloadPdfDocument = async (opts: {
       // so headers never break mid-word ("Co / mp / any"). Free text past a cap wraps. If
       // the columns still don't fit the page, the table continues on further pages, with
       // the first column repeated so every row can still be identified.
+      // The PDF's built-in font has no peso sign, so it is spelled out.
       const body = section.rows.map(row => headers.map(h => {
         const v = row[h]
-        return v === null || v === undefined || v === '' ? '—' : String(v)
+        return v === null || v === undefined || v === '' ? '—' : String(v).replace(/₱\s?/g, 'PHP ')
       }))
       const labels = headers.map(humanizeKey)
       const textW = (text: string, bold = false) => {
@@ -207,6 +208,20 @@ export const downloadPdfDocument = async (opts: {
     toast(`Could not build the PDF: ${err?.message ?? 'unknown error'}`, 'error')
   }
 }
+
+/** One column of an export: the header a person reads, and how to read it off a row. */
+export type ExportColumn<T> = [label: string, value: (row: T) => unknown]
+
+/**
+ * Shapes rows for export as the screen shows them: its columns, in its order, under its
+ * headers -- not the raw records with internal ids, timestamps and status codes.
+ * Returns a function so a long list is only shaped when an export is picked.
+ */
+export const exportColumns = <T,>(rows: T[], columns: ExportColumn<T>[]) => () =>
+  rows.map(row => Object.fromEntries(columns.map(([label, value]) => {
+    const v = value(row)
+    return [label, v === null || v === undefined || v === '-' ? '' : v]
+  })))
 
 export const titleCase = (s: string) => s.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 

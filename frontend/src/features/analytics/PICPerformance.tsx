@@ -5,6 +5,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useAnalytics } from '../../hooks/useAnalytics'
 import type { PicPerformanceRow } from '../../app/types'
@@ -24,7 +25,11 @@ const PICPerformance = () => {
         <div className="page-desc">Each PIC's activity and results for this calendar month, ranked by gross profit.</div>
       </div>
       <div className="page-actions">
-        <ExportMenu data={PIC_DATA} filename="pic_performance" />
+        <ExportMenu filename="pic_performance" data={exportColumns(PIC_DATA, [
+          ['Rank', (p: any) => PIC_DATA.indexOf(p) + 1], ['PIC', p => p.name], ['Calls', p => p.calls], ['Emails', p => p.emails],
+          ['Texts', p => p.texts], ['Warm leads', p => p.leads], ['Inquiries', p => p.inquiries], ['Quotes', p => p.quotes],
+          ['Sales', p => p.sales], ['Units', p => p.units], ['Revenue (USD)', p => p.revenue], ['Gross profit (USD)', p => p.profit],
+        ])} />
       </div>
     </div>
     <div className="page-content dash" style={{ paddingTop: 0 }}>

@@ -4,6 +4,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
 import RefreshButton from '../../components/ui/RefreshButton'
@@ -94,7 +95,11 @@ const ActiveClientsDashboard = ({ role, onNav }: { role?: string; onNav?: (s: Sc
         </div>
         <div className="page-actions">
           <RefreshButton cacheKey="customers" label="Active clients" onRefresh={() => setRevision(r => r + 1)} />
-          <ExportMenu data={filtered} filename="active-clients" />
+          <ExportMenu filename="active-clients" data={exportColumns(filtered, [
+            ['Company', c => c.co], ['Contact', c => c.contact], ['Phone', c => c.phone], ['Email', c => c.email],
+            ['State', c => c.state], ['First transaction', c => c.firstTransaction], ['Sales', c => c.sales], ['Units', c => c.units],
+            ['Revenue (USD)', c => c.revenue], ['Gross profit (USD)', c => c.profit], ['Last purchase', c => c.last], ['Status', c => c.status],
+          ])} />
           <Btn variant="secondary" sm onClick={() => setShowNewInquiry(true)}><Ic n={I.inquiry} size={13} /> New inquiry</Btn>
           <Btn variant="primary" sm onClick={() => setShowManualSale(true)}><Ic n={I.plus} size={13} /> Record sale</Btn>
         </div>

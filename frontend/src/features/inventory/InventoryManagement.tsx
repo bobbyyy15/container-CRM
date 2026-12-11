@@ -9,6 +9,7 @@ import { TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import { Badge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useInventory, useInventorySummary } from '../../hooks/useInventory'
 import { useCatalogList } from '../../hooks/useCatalogList'
@@ -266,7 +267,12 @@ const InventoryManagement = ({ role }: { role?: string }) => {
         </div>
         <div className="page-actions">
           <RefreshButton cacheKey="inventory" label="Inventory" onRefresh={refresh} />
-          <ExportMenu data={inventory} filename="inventory" />
+          <ExportMenu filename="inventory" data={exportColumns(inventory, [
+            ['Size', r => r.container_size], ['Category', r => r.container_category], ['Condition', r => r.container_condition],
+            ['Depot', r => r.depot_name], ['Location', r => [r.city, r.state_province, r.country].filter(Boolean).join(', ')],
+            ['Vendor', r => r.vendor_supplier], ['Available', r => r.quantity_available], ['Reserved', r => r.quantity_reserved],
+            ['Unit cost (USD)', r => Number(r.unit_cost)], ['Target price (USD)', r => Number(r.target_sell_price || 0)], ['Status', r => r.status],
+          ])} />
           {canWrite && (
             <>
               <Btn variant="secondary" sm onClick={() => setShowPaste(true)}><Ic n={I.copy} size={13} /> Paste bulk</Btn>

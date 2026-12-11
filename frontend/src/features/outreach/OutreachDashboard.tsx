@@ -90,15 +90,15 @@ const OutreachDashboard = ({ role }: { role?: string }) => {
         </div>
         <div className="page-actions">
           <Btn variant="secondary" sm onClick={() => void downloadPdfDocument({
-            title: isAdmin ? 'OUTREACH PERFORMANCE REPORT' : 'MY OUTREACH PERFORMANCE REPORT',
-            scope: `Container CRM | ${dateRange}`,
+            title: isAdmin ? 'Outreach Performance' : 'My Outreach Performance',
+            scope: dateRange,
             filename: 'outreach-performance',
             sections: [
               { title: 'Profit Progress', rows: [
-                { Metric: 'Gross Profit Achieved', Value: `$${profitDone.toLocaleString()}` },
-                { Metric: 'Profit Target', Value: profitTarget > 0 ? `$${profitTarget.toLocaleString()}` : 'Not configured' },
+                { Metric: 'Gross Profit Achieved', Value: `${money.text(profitDone)}` },
+                { Metric: 'Profit Target', Value: profitTarget > 0 ? `${money.text(profitTarget)}` : 'Not configured' },
                 { Metric: 'Completion', Value: `${safePct(profitDone, profitTarget)}%` },
-                { Metric: 'Projected (run rate)', Value: `$${projectedProfit.toLocaleString()}` },
+                { Metric: 'Projected (run rate)', Value: `${money.text(projectedProfit)}` },
               ]},
               { title: 'Outreach vs Target (This Month)', rows: [
                 { Channel: 'Emails', Completed: emailDone, Target: emailTarget || '—', Completion: `${safePct(emailDone, emailTarget)}%`, Replies: outreach.email_replies || 0 },

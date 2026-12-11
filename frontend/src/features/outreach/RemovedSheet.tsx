@@ -9,7 +9,7 @@ import EmptyTableState from '../../components/ui/EmptyTableState'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
 import RefreshButton from '../../components/ui/RefreshButton'
 import type { Screen, BadgeStatus } from '../../app/types'
-import { exportToCSV } from '../../lib/exporters'
+import { exportToCSV, exportColumns } from '../../lib/exporters'
 import { confirmBulkDelete, confirmDelete } from '../../lib/deleteRecord'
 import { formatPhoneNumber } from '../../lib/formatters'
 
@@ -172,7 +172,12 @@ const RemovedSheet = () => {
         </div>
         <div className="page-actions">
           <RefreshButton label="Removed records" onRefresh={() => setRevision(r => r + 1)} />
-          <ExportMenu data={data} filename="removed" />
+          <ExportMenu filename="removed" data={exportColumns(data, [
+            ['Date', r => r.date],
+            ['Type', r => (r.type === 'company' ? 'Company block' : r.type === 'contact' ? 'Contact' : r.type === 'phone' ? 'Phone only' : r.type === 'email' ? 'Email only' : r.type)],
+            ['Phone', r => r.phone], ['Email', r => r.email], ['Company', r => r.co], ['Contact', r => r.contact],
+            ['Reason', r => r.reason], ['Channel', r => r.channel], ['Was', r => r.prevStatus], ['Now', r => r.currStatus], ['Added by', r => r.by],
+          ])} />
           <Btn variant="primary" sm onClick={() => setShowPaste(true)}><Ic n={I.plus} size={13} /> Paste opt-outs</Btn>
         </div>
       </div>

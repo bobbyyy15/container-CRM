@@ -5,6 +5,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, ChipPIC, RankBadge } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import type { Screen, BadgeStatus } from '../../app/types'
 import { useCustomers } from '../../hooks/useCustomers'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
@@ -23,7 +24,11 @@ const BestClients = () => {
           <div className="page-desc">Every customer, ranked by the gross profit they've brought in.</div>
         </div>
         <div className="page-actions">
-          <ExportMenu data={ranked} filename="best-clients" />
+          <ExportMenu filename="best-clients" data={exportColumns(ranked, [
+            ['Rank', (_c: any) => ranked.indexOf(_c) + 1], ['Company', c => c.co], ['Contact', c => c.contact], ['PIC', c => c.pic],
+            ['Sales', c => c.sales], ['Units', c => c.units], ['Revenue (USD)', c => c.revenue],
+            ['Gross profit (USD)', c => c.profit], ['Last purchase', c => c.last], ['Status', c => c.status],
+          ])} />
         </div>
       </div>
       <div className="toolbar">

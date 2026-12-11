@@ -96,17 +96,17 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
   const [chartMetric, setChartMetric] = useState<'profit' | 'revenue' | 'cost'>('profit')
 
   const exportPdf = () => void downloadPdfDocument({
-            title: isAdmin ? 'EXECUTIVE OVERVIEW REPORT' : 'PERSONAL PERFORMANCE REPORT',
-            scope: `Container CRM | ${dateRange}`,
+            title: isAdmin ? 'Executive Overview' : 'Personal Performance',
+            scope: dateRange,
             filename: isAdmin ? 'executive-overview' : 'personal-performance',
             sections: [
               { title: 'Performance Summary', rows: [
-                { Metric: `${isAdmin ? '' : 'Your '}Gross Profit`,   Value: `$${(m.total_gross_profit || 0).toLocaleString()}` },
-                { Metric: `${isAdmin ? '' : 'Your '}Revenue`,        Value: `$${(m.total_revenue || 0).toLocaleString()}` },
+                { Metric: `${isAdmin ? '' : 'Your '}Gross Profit`,   Value: `${money.text(m.total_gross_profit || 0)}` },
+                { Metric: `${isAdmin ? '' : 'Your '}Revenue`,        Value: `${money.text(m.total_revenue || 0)}` },
                 { Metric: `${isAdmin ? '' : 'Your '}Units Sold`,     Value: m.total_units || 0 },
                 { Metric: `${isAdmin ? '' : 'Your '}Active Clients (bought in the last 3 months)`, Value: m.active_clients || 0 },
                 { Metric: `${isAdmin ? '' : 'Your '}Profit Margin`,  Value: `${(m.profit_margin || 0).toFixed(1)}%` },
-                { Metric: 'Profit Target', Value: monthlyProfitTarget > 0 ? `$${monthlyProfitTarget.toLocaleString()} (${profitTargetPct}% reached)` : 'No target applies to this period' },
+                { Metric: 'Profit Target', Value: monthlyProfitTarget > 0 ? `${money.text(monthlyProfitTarget)} (${profitTargetPct}% reached)` : 'No target applies to this period' },
               ]},
               { title: 'Sales Pipeline', rows: [
                 { Stage: 'Prospects',  Count: funnel.prospects || 0 },
@@ -124,8 +124,8 @@ const Dashboard = ({ onNav, session, role }: { onNav: (s: Screen) => void; sessi
                 title: 'Performance by PIC',
                 rows: (PIC_DATA || []).map(p => ({
                   PIC: p.name, Sales: p.sales, Units: p.units,
-                  Revenue: `$${(p.revenue || 0).toLocaleString()}`,
-                  'Gross Profit': `$${(p.profit || 0).toLocaleString()}`,
+                  Revenue: `${money.text(p.revenue || 0)}`,
+                  'Gross Profit': `${money.text(p.profit || 0)}`,
                   Emails: p.emails, Calls: p.calls, Texts: p.texts,
                 }))
               }] : []),

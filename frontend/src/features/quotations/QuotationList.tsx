@@ -6,6 +6,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, ChipPIC } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
@@ -147,7 +148,12 @@ const QuotationList = () => {
         </div>
         <div className="page-actions">
           <RefreshButton cacheKey="deals:quotations" label="Quotations" onRefresh={() => setRevision(value => value + 1)} />
-          <ExportMenu data={filteredQuotes} filename="quotations" />
+          <ExportMenu filename="quotations" data={exportColumns(filteredQuotes, [
+            ['Quote', q => q.ref], ['Date', q => q.date], ['Company', q => q.co], ['Contact', q => q.contact],
+            ['Category', q => q.category], ['Size', q => q.size], ['Condition', q => q.condition], ['Qty', q => q.qty],
+            ['Total sell (USD)', q => q.sellTotal], ['Est. profit (USD)', q => q.profit], ['Margin', q => `${Number(q.margin).toFixed(1)}%`],
+            ['Sent', q => (q.sent ? 'Sent' : 'Unsent')], ['Status', q => q.status], ['Source', q => q.source], ['PIC', q => q.pic],
+          ])} />
           <Btn variant="primary" sm onClick={() => setShowQuotation(true)}><Ic n={I.plus} size={13} /> New quotation</Btn>
         </div>
       </div>

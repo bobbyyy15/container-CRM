@@ -4,6 +4,7 @@ import { Ic, I } from '../../components/ui/icons'
 import Btn from '../../components/ui/Button'
 import { Badge, ChipPIC } from '../../components/ui/primitives'
 import ExportMenu from '../../components/ui/ExportMenu'
+import { exportColumns } from '../../lib/exporters'
 import RecordDetailModal from '../../components/ui/RecordDetailModal'
 import EmptyTableState from '../../components/ui/EmptyTableState'
 import { TableSkeleton } from '../../components/ui/SkeletonLoader'
@@ -55,7 +56,11 @@ const CustomerAccounts = ({ role, onNav }: { role?: string; onNav?: (s: Screen, 
         </div>
         <div className="page-actions">
           <RefreshButton cacheKey="customers" label="Customer accounts" onRefresh={() => setRevision(r => r + 1)} />
-          <ExportMenu data={filtered} filename="customer-accounts-master" />
+          <ExportMenu filename="customer-accounts" data={exportColumns(filtered, [
+            ['Company', c => c.co], ['Contact', c => c.contact], ['Phone', c => c.phone], ['State', c => c.state], ['PIC', c => c.pic],
+            ['First transaction', c => c.firstTransaction], ['Sales', c => c.sales], ['Units', c => c.units],
+            ['Revenue (USD)', c => c.revenue], ['Gross profit (USD)', c => c.profit], ['Last purchase', c => c.last], ['Status', c => c.status],
+          ])} />
           {/* Customers are derived from purchase history, so there's no standalone
               customer record to create: this records a sale, which adds the company. */}
           <Btn variant="primary" sm onClick={() => setShowNewCustomer(true)} title="Customers are created by recording a sale">

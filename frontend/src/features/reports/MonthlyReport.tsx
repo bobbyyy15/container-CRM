@@ -146,9 +146,9 @@ const MonthlyReport = () => {
   // Same tabular document as every other PDF export, driven by the exact sections
   // the Excel and Google Sheets exports use -- so all three stay identical.
   const exportPDF = () => void downloadPdfDocument({
-    title: 'MONTHLY PERFORMANCE REPORT',
+    title: 'Monthly Performance Report',
     filename,
-    scope: `Container CRM | ${report.month_label} | ${report.scope === 'personal' ? 'Personal' : 'Organization-wide'}`,
+    scope: `${report.month_label} · ${report.scope === 'personal' ? 'Personal' : 'Organization-wide'}`,
     sections: reportTabs(report).map(t => ({ title: t.name, rows: t.rows })),
   })
 
