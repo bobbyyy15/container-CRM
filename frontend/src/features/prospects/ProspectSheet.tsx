@@ -63,6 +63,12 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const [tab, setTab] = useState('Standard View')
 
   const [revision, setRevision] = useState(0)
+  // Rows the user just converted, removed or deleted. They leave the grid at once, instead
+  // of staying on screen until the reload that follows (seconds on a large list) lands.
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set())
+  const hideRows = (ids: string[]) => {
+    if (ids.length) setHiddenIds(prev => new Set([...prev, ...ids]))
+  }
   const [importMode, setImportMode] = useState<'file' | 'paste' | null>(null)
   const [showSheetSync, setShowSheetSync] = useState(false)
   const [showNewWarmLead, setShowNewWarmLead] = useState(false)
@@ -79,7 +85,11 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
     name: row.company || row.contact || 'This record',
     endpoint: `/leads/${mode === 'warm' ? 'warm-leads' : 'prospects'}/${row.id}`,
     cacheKey: mode === 'warm' ? 'leads:warm-leads' : 'leads:prospects',
-    onDeleted: () => setRevision(v => v + 1),
+    onDeleted: () => {
+      hideRows([row.id])
+      setSelected(current => current.filter(value => value !== row.id))
+      setRevision(v => v + 1)
+    },
   })
   const pics = usePics()
 
@@ -135,6 +145,8 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const handleConvert = async (id: string) => {
     try {
       await api.post(`/leads/prospects/${id}/convert-to-warm-lead`);
+      // The Converted and All filters still list it.
+      if (status === 'active' || status === 'removed') hideRows([id])
       setSelected(current => current.filter(value => value !== id))
       setRevision(value => value + 1)
     } catch (e: any) {
@@ -163,6 +175,14 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
         blockCompany: checked ?? false,
       })
       toast(checked ? `Entire company ${companyName ? `"${companyName}" ` : ''}blocked. Open inquiries and quotations elsewhere were kept and their owners notified.` : 'Contact removed from active lists', 'success')
+      // The Removed and All filters still list it. A company block takes the company's
+      // other rows with it.
+      if (mode === 'warm' || status === 'active' || status === 'converted') {
+        const companyId = rowObj?.companyId
+        hideRows(checked && companyId
+          ? prospectsData.filter(r => r.companyId === companyId).map(r => r.id)
+          : [id])
+      }
       setSelected(current => current.filter(value => value !== id))
       setRevision(value => value + 1)
     } catch (e: any) {
@@ -200,9 +220,15 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   useEffect(() => { if (facetCountries) setCountryGroups(nextGroups) }, [nextGroups, facetCountries])
   const countries = [...countryGroups.keys()].sort()
   const industries = listMeta?.facets?.industries ?? []
-  // The server already applied search and filters; these are the rows loaded so far.
-  const filtered = prospectsData
-  const matchingTotal = listMeta?.total ?? filtered.length
+  // Another list is a fresh start: nothing on it was hidden by hand.
+  useEffect(() => { setHiddenIds(new Set()) }, [mode, status, picScope, viewPic])
+  // The server already applied search and filters; these are the rows loaded so far,
+  // less the ones just converted, removed or deleted that a reload hasn't dropped yet.
+  const filtered = useMemo(
+    () => (hiddenIds.size ? prospectsData.filter(r => !hiddenIds.has(r.id)) : prospectsData),
+    [prospectsData, hiddenIds],
+  )
+  const matchingTotal = Math.max(0, (listMeta?.total ?? prospectsData.length) - (prospectsData.length - filtered.length))
 
   const stats = listMeta?.stats
   const proceed = stats?.proceed ?? 0
