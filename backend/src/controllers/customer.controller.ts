@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { customerListPic } from '../utils/scopePic';
 
 export class CustomerController {
   
@@ -19,7 +20,8 @@ export class CustomerController {
       const scope = req.query.scope as string; // 'personal' | 'master' | undefined
       const targetPicId = req.query.pic_id as string;
       const isSalesManager = actorRole === 'sales_manager';
-      const effectivePicId = targetPicId || (isSalesManager ? picId : (scope === 'personal' ? picId : undefined));
+      // Sales managers always see only their own PIC's customers (see customerListPic).
+      const effectivePicId = customerListPic(actorRole, picId ?? null, targetPicId, scope);
 
       let dbQuery = supabaseAdmin
         .from('customer_accounts_view')

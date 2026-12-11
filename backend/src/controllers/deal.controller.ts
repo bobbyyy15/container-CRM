@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { resolveCreatePic } from '../utils/createPic';
 import { supabaseAdmin } from '../config/supabase';
 import { DealService } from '../services/deal.service';
+import { AccessError, assertCanEditRecord } from '../utils/picAccess';
 import { CreateQuotationSchema, UpdateQuotationStatusSchema, ConvertToSaleSchema, CreateManualSaleSchema, UpdateSaleStatusSchema } from '../schemas/deal.schema';
 
 // A record created with no PIC stamped on it is invisible under the pic_id-based data
@@ -18,6 +19,8 @@ const requirePicId = (req: Request, res: Response): string | null => {
   }
   return picId;
 };
+
+const statusOf = (error: unknown, fallback: number) => (error instanceof AccessError ? error.status : fallback);
 
 export class DealController {
 
@@ -68,11 +71,13 @@ export class DealController {
   static async createQuotation(req: Request, res: Response) {
     try {
       const payload = CreateQuotationSchema.parse(req.body);
+      // Only the inquiry's own PIC (or an admin) may quote it.
+      await assertCanEditRecord(req, 'inquiry', payload.inquiry_id);
       const userId = req.auth!.user.id;
       const quote = await DealService.createQuotation(payload, userId);
       res.status(201).json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 400)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -80,11 +85,12 @@ export class DealController {
     try {
       const id = req.params.id as string;
       const payload = UpdateQuotationStatusSchema.parse(req.body);
+      await assertCanEditRecord(req, 'quotation', id);
       const userId = req.auth!.user.id;
       const quote = await DealService.updateQuotationStatus(id, payload, userId);
       res.json({ success: true, data: quote });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 400)).json({ success: false, error: { message: error.message } });
     }
   }
 
@@ -109,11 +115,12 @@ export class DealController {
     try {
       const id = req.params.id as string;
       const payload = ConvertToSaleSchema.parse(req.body);
+      await assertCanEditRecord(req, 'quotation', id);
       const userId = req.auth!.user.id;
       const sale = await DealService.convertToSale(id, payload, userId);
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: error.message } });
+      res.status(statusOf(error, 400)).json({ success: false, error: { message: error.message } });
     }
   }
 

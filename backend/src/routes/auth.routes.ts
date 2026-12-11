@@ -15,8 +15,10 @@ router.get('/me', requireAuth, AuthController.me);
 router.get('/google/status', requireAuth, GoogleAuthController.status);
 router.post('/google/sync-provider', requireAuth, GoogleAuthController.syncProvider);
 router.get('/google', requireAuth, GoogleAuthController.getAuthUrl);
-// Callback cannot requireAuth because Google redirects here directly without JWT header
+// Callback cannot requireAuth because Google redirects here directly without JWT header.
+// It only hands the code to the signed-in CRM page, which finishes with /google/complete.
 router.get('/google/callback', GoogleAuthController.callback);
+router.post('/google/complete', requireAuth, GoogleAuthController.complete);
 router.delete('/google', requireAuth, GoogleAuthController.disconnect);
 
 export default router;

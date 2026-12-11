@@ -5,6 +5,9 @@ import type { Screen } from '../../app/types'
 import type { GoogleConnectionStatus } from '../../app/types'
 import { SectionShell, DocumentsSection, ReasonsSection, OutreachSection, NotificationsSection, ActivitySection } from './AppSettingsSections'
 
+// A code can be used once; StrictMode's double effect must not send it twice.
+let googleCompleteSent = false
+
 const SECTIONS = [
   { id: 'set-int', label: 'Integrations' },
   { id: 'set-docs', label: 'Quotes and documents' },
@@ -51,7 +54,7 @@ const SystemSettings = (_props: { onNav?: (s: Screen) => void }) => {
   const [googleStatus, setGoogleStatus] = useState<GoogleConnectionStatus | null>(null)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [googleError, setGoogleError] = useState('')
-  const [callbackStatus] = useState(() => new URLSearchParams(window.location.search).get('google_sync'))
+  const [callbackStatus, setCallbackStatus] = useState(() => new URLSearchParams(window.location.search).get('google_sync'))
 
   const loadGoogleStatus = useCallback(async () => {
     try {
@@ -64,10 +67,27 @@ const SystemSettings = (_props: { onNav?: (s: Screen) => void }) => {
   }, [])
 
   useEffect(() => {
-    loadGoogleStatus()
-    if (callbackStatus) {
-      window.history.replaceState({}, document.title, window.location.pathname)
+    // Back from Google: the callback hands over a one-time code in the URL fragment, and
+    // this signed-in page finishes the connection, so it lands on whoever is actually
+    // signed in here (and only if they started it). Clear the URL first so the code
+    // doesn't linger in history.
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    const code = fragment.get('google_code')
+    const state = fragment.get('google_state')
+    if (callbackStatus) window.history.replaceState({}, document.title, window.location.pathname)
+    if (callbackStatus === 'pending' && code && state && !googleCompleteSent) {
+      googleCompleteSent = true
+      setGoogleBusy(true)
+      api.post('/auth/google/complete', { code, state })
+        .then(() => setCallbackStatus('success'))
+        .catch(error => {
+          setCallbackStatus(null)
+          setGoogleError(error.response?.data?.error?.message || 'Unable to finish connecting Google.')
+        })
+        .finally(() => { setGoogleBusy(false); loadGoogleStatus() })
+      return
     }
+    loadGoogleStatus()
   }, [callbackStatus, loadGoogleStatus])
 
   const connectGoogle = async () => {

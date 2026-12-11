@@ -58,6 +58,14 @@ export class GoogleAuthController {
     }
   }
 
+  /**
+   * Google redirects here after consent. This request carries no CRM session, so it
+   * can't know whose browser it is. Instead of saving the connection here, it passes
+   * the one-time code back to the CRM page (in the URL fragment, which browsers don't
+   * send to servers or log), and the signed-in page finishes with POST /google/complete.
+   * That way a consent link someone else started can't attach your Google account to
+   * theirs.
+   */
   static async callback(req: Request, res: Response) {
     const code = queryValue(req.query.code);
     const state = queryValue(req.query.state);
@@ -76,8 +84,8 @@ export class GoogleAuthController {
         return res.status(400).send('Missing Google authorization code or state.');
       }
 
-      await GoogleOAuthService.completeAuthorization(code, state);
-      redirect.searchParams.set('google_sync', 'success');
+      redirect.searchParams.set('google_sync', 'pending');
+      redirect.hash = new URLSearchParams({ google_code: code, google_state: state }).toString();
       return res.redirect(redirect.toString());
     } catch (error: any) {
       console.error(JSON.stringify({
@@ -87,6 +95,31 @@ export class GoogleAuthController {
         message: error.message,
       }));
       return res.status(400).send(`Google connection failed. Request ID: ${req.requestId}`);
+    }
+  }
+
+  // POST /api/v1/auth/google/complete -- the signed-in page finishing the connection it started.
+  static async complete(req: Request, res: Response) {
+    const code = typeof req.body?.code === 'string' ? req.body.code : '';
+    const state = typeof req.body?.state === 'string' ? req.body.state : '';
+    if (!code || !state || code.length > 2048 || state.length > 256) {
+      return res.status(400).json({ success: false, error: { message: 'Missing Google authorization code or state.' } });
+    }
+    try {
+      const result = await GoogleOAuthService.completeAuthorization(code, state, req.auth!.user.id);
+      res.json({ success: true, data: { connected: true, email: result.email }, requestId: req.requestId });
+    } catch (error: any) {
+      console.error(JSON.stringify({
+        level: 'error',
+        event: 'google_oauth_complete_failed',
+        requestId: req.requestId,
+        message: error.message,
+      }));
+      res.status(400).json({
+        success: false,
+        error: { code: 'GOOGLE_CONNECT_FAILED', message: error.message },
+        requestId: req.requestId,
+      });
     }
   }
 
