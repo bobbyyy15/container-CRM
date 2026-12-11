@@ -13,15 +13,12 @@ import { useProspects } from '../../hooks/useProspects'
 import SuggestInput from '../../components/ui/SuggestInput'
 import { usePics } from '../pipeline/PipelineDialogs'
 import { buildCopy, describeExclusions, COPY_SEPARATORS, type CopyKind, type CopySeparator } from './copyContacts'
+import { BUILTIN_TEMPLATES, renderTemplate } from './emailTemplates'
+import { useAppSettings } from '../../hooks/useAppSettings'
 
-type TemplateKey = 'cold_intro' | 'inventory_promo' | 'followup' | 'custom'
-
-const TEMPLATES: { id: TemplateKey; label: string; desc: string }[] = [
-  { id: 'cold_intro', label: 'Cold Introduction', desc: 'Standard supply inquiry & introductory outreach' },
-  { id: 'inventory_promo', label: 'Inventory & Pricing', desc: 'Promote available container stock and quick dispatch' },
-  { id: 'followup', label: 'Follow-Up / Check-In', desc: 'Follow up on previous container inquiry or pricing' },
-  { id: 'custom', label: 'Custom Message (Blank)', desc: 'Write your own custom subject & body from scratch' },
-]
+// A template id from System settings (or a built-in one), or 'custom' for a blank message.
+type TemplateKey = string
+const CUSTOM_TEMPLATE = { id: 'custom', name: 'Custom Message (Blank)', desc: 'Write your own custom subject & body from scratch' }
 
 const OFFERING_SUGGESTIONS = [
   '20ft & 40ft shipping containers',
@@ -70,73 +67,6 @@ const TITLE_SUGGESTIONS = [
   'Commercial Sales Representative',
   'Regional Supply Representative',
 ]
-
-const generateEmail = (
-  tmpl: TemplateKey,
-  params: {
-    contact: string
-    company: string
-    location: string
-    offering: string
-    details: string
-    sender: string
-    title?: string
-  }
-) => {
-  const greeting = params.contact ? `Hi ${params.contact},` : 'Hello,'
-  const company = params.company || 'your team'
-  const location = params.location || 'your area'
-  const offering = params.offering || '20ft & 40ft shipping containers'
-  const details = params.details ? `\n\n${params.details}` : ''
-  const signoffName = params.sender || 'Sales Team'
-  const signoffTitle = params.title?.trim() ? `\n${params.title.trim()}` : ''
-  const signoff = `Best regards,\n${signoffName}${signoffTitle}`
-
-  if (tmpl === 'cold_intro') {
-    return {
-      subject: `Container supply & availability for ${params.company || 'your projects'}`,
-      body: `${greeting}
-
-I hope this email finds you well.
-
-I'm reaching out from our sales team regarding shipping container equipment and availability in ${location}. We currently have certified ${offering} ready for immediate dispatch and release.${details}
-
-Would ${company} be open to a quick quote or having our current equipment and price sheet on hand for your upcoming container needs?
-
-${signoff}`,
-    }
-  }
-
-  if (tmpl === 'inventory_promo') {
-    return {
-      subject: `Available container inventory & depot rates — ${params.company || 'Direct Supply'}`,
-      body: `${greeting}
-
-We currently have available surplus inventory of ${offering} positioned near ${location}, ready for prompt pickup or direct delivery.${details}
-
-All units are thoroughly inspected, wind & water tight (WWT) or cargo worthy (CW). Please let me know if you would like current depot pricing, photos, or a quick quote today.
-
-${signoff}`,
-    }
-  }
-
-  if (tmpl === 'followup') {
-    return {
-      subject: `Following up — Container equipment for ${params.company || 'your team'}`,
-      body: `${greeting}
-
-Just following up on my previous note regarding container equipment supply for ${company}.
-
-We have newly released units of ${offering} available in ${location}.${details}
-
-Please feel free to reply directly here if there is anything we can price out for you this week.
-
-${signoff}`,
-    }
-  }
-
-  return { subject: '', body: '' }
-}
 
 // A batch shares one message, so a template for several recipients writes placeholders
 // and each email fills them from its own prospect. Anything a prospect lacks falls back to
@@ -223,7 +153,16 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
 
   // Template picker. Changing a detail regenerates the message from the chosen template;
   // 'custom' leaves the subject and body entirely to the sender.
-  const [templateKey, setTemplateKey] = useState<TemplateKey>('cold_intro')
+  // The templates and signature an admin set on System settings; the built-in three until then.
+  const appSettings = useAppSettings()
+  const signature = appSettings?.outreach?.signature ?? ''
+  const templates = React.useMemo(() => {
+    const own = appSettings?.outreach?.templates ?? []
+    return (own.length ? own : BUILTIN_TEMPLATES) as { id: string; name: string; subject: string; body: string; desc?: string }[]
+  }, [appSettings])
+  const templateOptions = [...templates, CUSTOM_TEMPLATE]
+  const firstTemplateKey = templates[0]?.id ?? CUSTOM_TEMPLATE.id
+  const [templateKey, setTemplateKey] = useState<TemplateKey>(firstTemplateKey)
   const [templateFields, setTemplateFields] = useState<TemplateFields>(DEFAULT_TEMPLATE_FIELDS)
   const composeLocked = sendingEmail || sendResults.length > 0
 
@@ -238,11 +177,12 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
   )
 
   const applyTemplate = (key: TemplateKey, fields: TemplateFields, rows: any[]) => {
-    if (key === 'custom') return
+    const template = templates.find(t => t.id === key)
+    if (!template) return
     const recipient = rows.length === 1
       ? { contact: rows[0].contact || '', company: rows[0].company || '' }
       : { contact: '{contact}', company: '{company}' }
-    const generated = generateEmail(key, { ...recipient, ...fields })
+    const generated = renderTemplate(template, { ...recipient, ...fields }, signature)
     setEmailSubject(generated.subject)
     setEmailBody(generated.body)
   }
@@ -349,9 +289,10 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
       location: single ? locationOf(single) || 'your area' : '{location}',
       sender: single?.pic && single.pic !== 'Unassigned' ? single.pic : DEFAULT_TEMPLATE_FIELDS.sender,
     }
-    setTemplateKey('cold_intro')
+    setTemplateKey(firstTemplateKey)
     setTemplateFields(fields)
-    applyTemplate('cold_intro', fields, rows)
+    if (firstTemplateKey === CUSTOM_TEMPLATE.id) { setEmailSubject(''); setEmailBody('') }
+    else applyTemplate(firstTemplateKey, fields, rows)
   }
 
   const closeEmailComposer = () => {
@@ -463,10 +404,10 @@ const ContactOutreach = ({ intent, onIntentApplied }: { intent?: NavIntent | nul
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 6 }}>
                     <span className="form-label" style={{ marginBottom: 0 }}>Template</span>
-                    <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>{TEMPLATES.find(t => t.id === templateKey)?.desc}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--t4)' }}>{templateOptions.find(t => t.id === templateKey)?.desc}</span>
                   </div>
                   <select className="sel" style={{ width: '100%' }} value={templateKey} onChange={e => handleTemplateChange(e.target.value as TemplateKey)}>
-                    {TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    {templateOptions.map(t => <option key={t.id} value={t.id}>{t.name.trim() || 'Untitled template'}</option>)}
                   </select>
                 </div>
               )}
