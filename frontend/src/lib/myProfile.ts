@@ -44,6 +44,9 @@ export const patchMyProfile = (patch: Partial<MyProfile>) => {
 
 export const clearMyProfile = () => { current = null; emit() }
 
+/** The signed-in user's profile outside React (e.g. "Prepared by" on exports). */
+export const getMyProfile = () => current
+
 export const useMyProfile = () =>
   useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb) } }, () => current)
 

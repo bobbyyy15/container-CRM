@@ -1,5 +1,6 @@
 import { api } from './api'
 import { toast } from './notify'
+import { getMyProfile } from './myProfile'
 import type { DensityOption, PdfSection } from '../app/types'
 
 export const exportToExcel = async (data: any[], filename: string) => {
@@ -40,16 +41,15 @@ export const setExportCompany = (company: typeof exportCompany) => {
 }
 
 
-// Corporate report palette, from the brand guidelines: Yard Navy for structure,
-// Container Blue as the single accent, greys for secondary text and hairlines.
+// Printed business-report palette: navy ink for structure, greys for secondary text
+// and rules. No decorative colour; the document reads like a statement or a filed report.
 type Rgb = [number, number, number]
 const PDF_NAVY: Rgb = [11, 13, 26]
-const PDF_BLUE: Rgb = [49, 94, 246]
-const PDF_INK: Rgb = [24, 24, 27]
-const PDF_MUTED: Rgb = [100, 106, 120]
-const PDF_FAINT: Rgb = [160, 165, 176]
-const PDF_RULE: Rgb = [222, 225, 231]
-const PDF_STRIPE: Rgb = [247, 248, 251]
+const PDF_INK: Rgb = [28, 28, 32]
+const PDF_MUTED: Rgb = [96, 100, 112]
+const PDF_FAINT: Rgb = [150, 154, 164]
+const PDF_HAIR: Rgb = [214, 217, 223]
+const PDF_STRIPE: Rgb = [246, 247, 249]
 
 const PDF_FONT_SIZE = 7.5
 const PDF_CELL_PAD = 4.5
@@ -105,61 +105,61 @@ export const downloadPdfDocument = async (opts: {
 
     const pageW = doc.internal.pageSize.getWidth()
     const pageH = doc.internal.pageSize.getHeight()
-    const margin = 40
+    const margin = 48
     const right = pageW - margin
-    const contTop = 70          // where content starts on pages after the first
-    const footerSpace = 46
+    const contTop = 72          // where content resumes on pages after the first
+    const footerSpace = 50
+
+    const font = (style: 'normal' | 'bold', size: number, color: Rgb) => {
+      doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color)
+    }
+    const textRight = (text: string, x: number, y: number) => doc.text(text, x - doc.getTextWidth(text), y)
+    const rule = (y: number, weight: number, color: Rgb, x1 = margin, x2 = right) => {
+      doc.setDrawColor(...color); doc.setLineWidth(weight); doc.line(x1, y, x2, y)
+    }
 
     const totalRecords = sections.reduce((n, s) => n + s.rows.length, 0)
     const generated = new Date().toLocaleString(undefined, {
       year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
     })
-    const font = (style: 'normal' | 'bold', size: number, color: Rgb) => {
-      doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color)
-    }
-    const textRight = (text: string, y: number) => doc.text(text, right - doc.getTextWidth(text), y)
-    // Small tracked capitals for labels. Real character spacing, so the text still copies
-    // and searches as words.
-    const LABEL_TRACK = 1.1
-    const label = (text: string, x: number, y: number) => {
-      doc.text(text.toUpperCase(), x, y, { charSpace: LABEL_TRACK })
-      return doc.getTextWidth(text.toUpperCase()) + LABEL_TRACK * (text.length - 1)
-    }
+    const me = getMyProfile()
+    const preparedBy = me?.full_name?.trim() || me?.email || ''
 
-    // ---- Page 1: letterhead, title and document details --------------------------------
-    font('bold', 12, PDF_NAVY)
-    doc.text(exportCompany.name, margin, 46)
+    // ---- Document head (page 1) --------------------------------------------------------
+    // Company on the left, its contact details on the right, closed by a double rule:
+    // the stationery line of a printed statement.
+    font('bold', 11.5, PDF_NAVY)
+    doc.text(exportCompany.name, margin, 52)
+    const contactLines = [
+      exportCompany.address,
+      [exportCompany.phone, exportCompany.email].map(v => v.trim()).filter(Boolean).join('  ·  '),
+      exportCompany.website,
+    ].map(v => v.trim()).filter(Boolean)
     font('normal', 7.5, PDF_MUTED)
-    const contactLines = [exportCompany.address, [exportCompany.phone, exportCompany.email].map(v => v.trim()).filter(Boolean).join('   ·   '), exportCompany.website]
-      .map(v => v.trim()).filter(Boolean)
-    if (contactLines.length) contactLines.forEach((line, i) => textRight(line, 38 + i * 10))
-    else textRight('Container CRM', 46)
-    const letterRule = Math.max(58, 38 + contactLines.length * 10 + 2)
-    doc.setDrawColor(...PDF_BLUE); doc.setLineWidth(1.6)
-    doc.line(margin, letterRule, right, letterRule)
+    contactLines.forEach((line, i) => textRight(line, right, 44 + i * 10))
+    const headRule = Math.max(64, 44 + contactLines.length * 10 + 4)
+    rule(headRule, 1.1, PDF_NAVY)
+    rule(headRule + 2.6, 0.4, PDF_NAVY)
 
-    font('bold', 7, PDF_BLUE)
-    label('Report', margin, letterRule + 26)
-    font('bold', 20, PDF_NAVY)
-    doc.text(opts.title, margin, letterRule + 48)
+    font('bold', 19, PDF_NAVY)
+    doc.text(opts.title, margin, headRule + 40)
 
-    const facts: [string, string][] = [
+    // Particulars: a label column and a value column, like the head of a formal report.
+    const particulars: [string, string][] = [
       ...(opts.scope ? [['Period', opts.scope] as [string, string]] : []),
+      ...(preparedBy ? [['Prepared by', preparedBy] as [string, string]] : []),
       ['Generated', generated],
-      ['Records', totalRecords.toLocaleString()],
+      ...(sections.length === 1 ? [['Records', totalRecords.toLocaleString()] as [string, string]] : []),
     ]
-    const factsTop = letterRule + 64
-    doc.setDrawColor(...PDF_RULE); doc.setLineWidth(0.6)
-    doc.line(margin, factsTop, right, factsTop)
-    doc.line(margin, factsTop + 34, right, factsTop + 34)
-    const factW = Math.min(190, (right - margin) / facts.length)
-    facts.forEach(([name, value], i) => {
-      const x = margin + i * factW
-      font('bold', 6.5, PDF_MUTED); label(name, x, factsTop + 13)
-      font('normal', 9, PDF_INK); doc.text(value, x, factsTop + 26)
+    let y = headRule + 62
+    particulars.forEach(([label, value]) => {
+      font('normal', 8.5, PDF_MUTED); doc.text(label, margin, y)
+      font('normal', 8.5, PDF_INK); doc.text(value, margin + 78, y)
+      y += 13
     })
+    rule(y - 2, 0.5, PDF_HAIR)
 
-    let cursorY = factsTop + 60
+    let cursorY = y + 24
 
     // ---- Sections ----------------------------------------------------------------------
     sections.forEach((section, index) => {
@@ -192,17 +192,18 @@ export const downloadPdfDocument = async (opts: {
         const values = body.map(r => r[c]).filter(v => v !== PDF_EMPTY)
         return values.length > 0 && values.every(v => PDF_NUMERIC.test(v.trim()))
       })
-      const columnStyles = Object.fromEntries(widths.map((w, i) => [i, { minCellWidth: w, halign: numeric[i] ? 'right' : 'left' }]))
-      // A short label/value table reads better compact than stretched across the page.
-      const compact = headers.length <= 2 && !overflow && body.every(r => r.every(v => v.length <= 60))
+      // A short label/value list ("Gross profit ..... $12,400") is set as a statement with
+      // dotted leaders; its column headings add nothing over the section title.
+      const statement = headers.length === 2 && !overflow && body.length <= 16 &&
+        body.every(r => r[0].length <= 60 && r[1].length <= 40)
+      const longList = body.length > 8 && headers.length > 3
+      const leaderEnds: number[] = []
 
       if (section.title) {
         // Keep a heading with its table rather than stranded at a page foot.
-        if (cursorY > pageH - footerSpace - 90) { doc.addPage(); cursorY = contTop + 6 }
-        const number = String(index + 1).padStart(2, '0')
-        font('bold', 10.5, PDF_BLUE); doc.text(number, margin, cursorY)
-        font('bold', 10.5, PDF_NAVY); doc.text(section.title, margin + 20, cursorY)
-        cursorY += 10
+        if (cursorY > pageH - footerSpace - 90) { doc.addPage(); cursorY = contTop + 10 }
+        font('bold', 10.5, PDF_NAVY); doc.text(section.title, margin, cursorY)
+        cursorY += statement ? 8 : 9
       } else if (index > 0) {
         cursorY += 8
       }
@@ -210,52 +211,75 @@ export const downloadPdfDocument = async (opts: {
       autoTable(doc, {
         startY: cursorY,
         margin: { left: margin, right: margin, top: contTop, bottom: footerSpace },
-        tableWidth: compact ? Math.min(380, usable) : 'auto',
-        head: [labels],
+        tableWidth: statement ? Math.min(340, usable) : 'auto',
+        head: statement ? undefined : [labels],
         body,
         theme: 'plain',
-        showHead: 'everyPage',
-        columnStyles,
+        showHead: statement ? 'never' : 'everyPage',
+        columnStyles: statement
+          ? { 0: { cellWidth: 'auto' }, 1: { halign: 'right', cellWidth: 'wrap' } }
+          : Object.fromEntries(widths.map((w, i) => [i, { minCellWidth: w, halign: numeric[i] ? 'right' : 'left' }])),
         horizontalPageBreak: overflow,
         horizontalPageBreakRepeat: overflow ? 0 : undefined,
         styles: {
-          font: 'helvetica', fontSize: PDF_FONT_SIZE, cellPadding: PDF_CELL_PAD,
-          textColor: PDF_INK, overflow: 'linebreak', valign: 'middle', lineColor: PDF_RULE,
+          font: 'helvetica', fontSize: statement ? 8.5 : PDF_FONT_SIZE, textColor: PDF_INK,
+          cellPadding: statement ? { top: 3.5, bottom: 3.5, left: 0, right: 0 } : PDF_CELL_PAD,
+          overflow: 'linebreak', valign: 'middle',
         },
-        headStyles: {
-          fillColor: PDF_NAVY, textColor: [255, 255, 255], fontStyle: 'bold',
-          fontSize: 7, valign: 'middle', cellPadding: { top: 6, bottom: 6, left: PDF_CELL_PAD, right: PDF_CELL_PAD },
-        },
-        alternateRowStyles: { fillColor: PDF_STRIPE },
+        headStyles: { textColor: PDF_INK, fontStyle: 'bold', valign: 'bottom', fontSize: PDF_FONT_SIZE },
+        alternateRowStyles: longList ? { fillColor: PDF_STRIPE } : {},
         didParseCell: (data: any) => {
-          if (data.section === 'head') {
-            if (numeric[data.column.index]) data.cell.styles.halign = 'right'
+          if (data.section === 'head' && numeric[data.column.index]) data.cell.styles.halign = 'right'
+          if (data.section === 'body' && data.cell.raw === PDF_EMPTY) data.cell.styles.textColor = PDF_FAINT
+          if (statement && data.column.index === 0) data.cell.styles.textColor = PDF_MUTED
+        },
+        didDrawCell: (data: any) => {
+          const { cell, section: part, row, column } = data
+          if (statement) {
+            if (part !== 'body') return
+            const baseline = cell.y + cell.height / 2 + 2
+            if (column.index === 0) {
+              leaderEnds[row.index] = cell.x + textW(String(cell.raw)) * (8.5 / PDF_FONT_SIZE) + 5
+            } else {
+              const valueStart = cell.x + cell.width - doc.getTextWidth(String(cell.raw)) - 5
+              const from = leaderEnds[row.index] ?? cell.x
+              doc.setDrawColor(...PDF_FAINT); doc.setLineWidth(0.6)
+              doc.setLineDashPattern([0.6, 2.4], 0)
+              if (valueStart > from) doc.line(from, baseline, valueStart, baseline)
+              doc.setLineDashPattern([], 0)
+            }
             return
           }
-          // Hairline under each row rather than a full grid.
-          data.cell.styles.lineWidth = { bottom: 0.5, top: 0, left: 0, right: 0 }
-          if (data.cell.raw === PDF_EMPTY) data.cell.styles.textColor = PDF_FAINT
+          // Statement-style rules: a strong line over the column headings, a hairline
+          // under them and between rows.
+          if (part === 'head') {
+            rule(cell.y, 0.9, PDF_NAVY, cell.x, cell.x + cell.width)
+            rule(cell.y + cell.height, 0.5, PDF_NAVY, cell.x, cell.x + cell.width)
+          } else if (!longList) {
+            rule(cell.y + cell.height, 0.4, PDF_HAIR, cell.x, cell.x + cell.width)
+          }
         },
       })
 
-      cursorY = (doc as any).lastAutoTable.finalY + 26
+      const table = (doc as any).lastAutoTable
+      // Close the table with a strong rule, as a printed statement does.
+      if (!statement) rule(table.finalY, 0.9, PDF_NAVY)
+      cursorY = table.finalY + 28
     })
 
-    // ---- Running header (pages 2+) and footer (all pages), drawn once per page ---------
+    // ---- Running head (pages 2+) and folio (all pages), drawn once per page -----------
     const pages = doc.getNumberOfPages()
     for (let page = 1; page <= pages; page++) {
       doc.setPage(page)
       if (page > 1) {
-        font('bold', 8.5, PDF_NAVY); doc.text(exportCompany.name, margin, 38)
-        font('normal', 8, PDF_MUTED); textRight(opts.title, 38)
-        doc.setDrawColor(...PDF_BLUE); doc.setLineWidth(0.8)
-        doc.line(margin, 48, right, 48)
+        font('bold', 8.5, PDF_NAVY); doc.text(exportCompany.name, margin, 40)
+        font('normal', 8, PDF_MUTED); textRight(opts.title, right, 40)
+        rule(48, 0.5, PDF_NAVY)
       }
-      doc.setDrawColor(...PDF_RULE); doc.setLineWidth(0.6)
-      doc.line(margin, pageH - 34, right, pageH - 34)
-      font('bold', 6.5, PDF_MUTED); const confW = label('Confidential', margin, pageH - 21)
-      font('normal', 7, PDF_FAINT); doc.text(`·  Internal use only  ·  ${exportCompany.name}`, margin + confW + 6, pageH - 21)
-      font('normal', 7, PDF_MUTED); textRight(`Page ${page} of ${pages}`, pageH - 21)
+      rule(pageH - 36, 0.4, PDF_HAIR)
+      font('normal', 7, PDF_MUTED)
+      doc.text(`${exportCompany.name}  ·  Confidential, for internal use`, margin, pageH - 24)
+      textRight(`Page ${page} of ${pages}`, right, pageH - 24)
     }
 
     doc.save(`${opts.filename}.pdf`)
