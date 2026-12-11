@@ -3,16 +3,18 @@ import Btn from './Button'
 import { Ic, I } from './icons'
 import { exportToCSV, exportToExcel, exportToGoogleSheet, exportToPDF } from '../../lib/exporters'
 
-const ExportMenu = ({ data, filename, sm = true }: { data: any[]; filename: string; sm?: boolean }) => {
+// `data` may be a function, so a large list is only shaped for export when one is picked.
+const ExportMenu = ({ data, filename, sm = true }: { data: any[] | (() => any[]); filename: string; sm?: boolean }) => {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const btnRef = useRef<HTMLDivElement>(null)
+  const rows = () => (typeof data === 'function' ? data() : data)
 
   const options = [
-    { label: 'PDF',           icon: I.export, run: () => exportToPDF(data, filename) },
-    { label: 'CSV file',      icon: I.export, run: () => exportToCSV(data, filename) },
-    { label: 'Excel (.xlsx)', icon: I.export, run: () => exportToExcel(data, filename) },
-    { label: 'Google Sheet',  icon: I.link,   run: () => exportToGoogleSheet(data, filename) },
+    { label: 'PDF',           icon: I.export, run: () => exportToPDF(rows(), filename) },
+    { label: 'CSV file',      icon: I.export, run: () => exportToCSV(rows(), filename) },
+    { label: 'Excel (.xlsx)', icon: I.export, run: () => exportToExcel(rows(), filename) },
+    { label: 'Google Sheet',  icon: I.link,   run: () => exportToGoogleSheet(rows(), filename) },
   ]
 
   // Positioned fixed against the button's viewport rect rather than absolutely inside

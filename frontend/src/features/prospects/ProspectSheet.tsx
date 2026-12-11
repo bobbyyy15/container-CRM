@@ -242,6 +242,11 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
   const COLS = buildColumns(mode).filter(c => isAdmin || c.field !== 'pic')
 
   const visibleCols = VIEW_FIELDS[tab] ? COLS.filter(c => VIEW_FIELDS[tab]!.includes(c.field)) : COLS
+  // Exports hold what the sheet shows: its columns, in its order, under its headers --
+  // not the raw records (internal timestamps, true/false flags, status codes).
+  // Built when an export is picked, not on every render: a list can hold thousands of rows.
+  const exportRows = () =>
+    filtered.map(row => Object.fromEntries(visibleCols.map(col => [col.label, getVal(row, col.field)])))
   // Checkbox + row-number column. It grows with the largest row number so 3-,
   // 4- and 5-digit numbers never run under the Company column:
   // 14px inset + 16px checkbox + 8px gap + ~7px per mono digit + 10px clearance.
@@ -323,7 +328,7 @@ const ProspectSheet = ({ mode = 'prospect', onNav, role }: { mode?: 'prospect' |
             onRefresh={() => { refreshAsked.current = true; setRevision(v => v + 1) }}
             busy={list.refreshing}
           />
-          <ExportMenu data={filtered} filename="pipeline_data" />
+          <ExportMenu data={exportRows} filename={mode === 'warm' ? 'warm_leads' : 'prospect_clients'} />
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('paste')}><Ic n={I.copy} size={13} /> Paste bulk</Btn>}
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setImportMode('file')}><Ic n={I.upload} size={13} /> Import Excel</Btn>}
           {mode === 'prospect' && <Btn variant="secondary" sm onClick={() => setShowSheetSync(true)}><Ic n={I.sync} size={13} /> Google Sheet</Btn>}
