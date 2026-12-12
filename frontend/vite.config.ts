@@ -18,8 +18,10 @@ export default defineConfig(({ mode }) => {
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
     define: {
-      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(backendEnv.SUPABASE_URL),
-      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(backendEnv.SUPABASE_PUBLISHABLE_KEY),
+      // Under Vitest a fresh clone has no backend/.env; the unit tests never reach Supabase,
+      // but creating the client needs a well-formed URL, so placeholders fill the gap there.
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(backendEnv.SUPABASE_URL || (process.env.VITEST ? 'http://127.0.0.1:54321' : undefined)),
+      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(backendEnv.SUPABASE_PUBLISHABLE_KEY || (process.env.VITEST ? 'unit-test-placeholder' : undefined)),
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(backendEnv.VITE_API_BASE_URL || '/api/v1'),
     },
     build: {

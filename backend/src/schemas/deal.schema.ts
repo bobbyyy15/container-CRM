@@ -12,6 +12,16 @@ export const SALE_STATUSES = ['Pending', 'Won', 'Cancelled'] as const;
 const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
 /**
+ * Ceilings on what one record may hold. units is an INTEGER column and the totals are
+ * NUMERIC(12,2), so without a bound an oversized number passed validation and failed in
+ * the database instead. 10,000 units at 500,000 USD each still fits the totals column.
+ */
+export const MAX_UNITS = 10_000;
+export const MAX_RATE = 500_000;
+const units = z.number().int().min(1).max(MAX_UNITS, `Must be at most ${MAX_UNITS.toLocaleString('en-US')}`);
+const rate = z.number().min(0).max(MAX_RATE, `Must be at most ${MAX_RATE.toLocaleString('en-US')}`);
+
+/**
  * Which customer account a sale belongs to. First Transaction is required, not inferred:
  * a new client's first sale opens an account (and needs the customer's phone and email),
  * and a repurchase names the existing account found by the fast lookup. The same company
@@ -49,8 +59,8 @@ export const CreateQuotationSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
   items: z.array(z.object({
     description: z.string().trim().min(1).max(500),
-    quantity: z.number().int().min(1),
-    unit_price: z.number().min(0)
+    quantity: units,
+    unit_price: rate,
   })).min(1)
 });
 
@@ -64,9 +74,9 @@ export const UpdateQuotationStatusSchema = z.object({
  * inquiry is already linked to a customer account, which then answers it.
  */
 export const ConvertToSaleSchema = z.object({
-  total_units: z.number().int().min(1),
-  buying_rate: z.number().min(0),
-  selling_price: z.number().min(0),
+  total_units: units,
+  buying_rate: rate,
+  selling_price: rate,
   first_transaction: z.boolean().optional(),
   customer_account_id: z.string().uuid().optional(),
   client_code: z.string().trim().max(40).optional(),
@@ -87,10 +97,10 @@ export const CreateManualSaleSchema = z.object({
   phone: z.string().trim().max(50).optional(),
   email: z.string().trim().max(200).optional(),
   picId: z.string().uuid().optional(),
-  totalUnits: z.number().int().min(1),
+  totalUnits: units,
   // Rates only. Total Buy, Total Sell and Profit are derived server-side.
-  buyingRate: z.number().min(0),
-  sellingPrice: z.number().min(0),
+  buyingRate: rate,
+  sellingPrice: rate,
   stateProvince: z.string().trim().max(100).optional(),
   country: z.string().trim().max(100).optional(),
   city: z.string().trim().max(100).optional(),
@@ -133,9 +143,9 @@ export const UpdateSaleSchema = z.object({
   invoiceNumber: z.string().trim().max(60).nullable().optional(),
   releaseNumber: releaseNumber.optional(),
   saleDate: isoDate.nullable().optional(),
-  totalUnits: z.number().int().min(1).optional(),
-  buyingRate: z.number().min(0).optional(),
-  sellingPrice: z.number().min(0).optional(),
+  totalUnits: units.optional(),
+  buyingRate: rate.optional(),
+  sellingPrice: rate.optional(),
   containerSizeId: z.string().uuid().nullable().optional(),
   containerConditionId: z.string().uuid().nullable().optional(),
   containerCategoryId: z.string().uuid().nullable().optional(),

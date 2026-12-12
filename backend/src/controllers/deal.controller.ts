@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { resolveCreatePic } from '../utils/createPic';
 import { supabaseAdmin } from '../config/supabase';
 import { NotifyService, saleRef } from '../services/notify.service';
-import { DealService } from '../services/deal.service';
+import { DealService, SaleError } from '../services/deal.service';
 import { assertOwnsRecord, statusFor } from '../services/ownership';
 import { withPayment } from '../services/masterpay-rows';
 import { CreateQuotationSchema, UpdateQuotationStatusSchema, ConvertToSaleSchema, CreateManualSaleSchema, UpdateSaleStatusSchema, UpdateSaleSchema, ImportSalesSchema } from '../schemas/deal.schema';
@@ -152,7 +152,7 @@ export class DealController {
       }
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
-      res.status(400).json({ success: false, error: { message: readableError(error) } });
+      res.status(error instanceof SaleError ? error.status : 400).json({ success: false, error: { message: readableError(error) } });
     }
   }
 
@@ -207,7 +207,7 @@ export class DealController {
       }
       res.status(201).json({ success: true, data: sale });
     } catch (error: any) {
-      res.status(statusOf(error, statusFor(error))).json({ success: false, error: { message: readableError(error) } });
+      res.status(statusOf(error, error instanceof SaleError ? error.status : statusFor(error))).json({ success: false, error: { message: readableError(error) } });
     }
   }
 

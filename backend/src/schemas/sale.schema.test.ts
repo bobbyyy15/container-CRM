@@ -9,8 +9,10 @@ import {
   ImportSalesSchema,
   WAVE_RELEASE_NUMBER,
   SALE_STATUSES,
+  MAX_UNITS,
+  MAX_RATE,
 } from './deal.schema';
-import { DealService } from '../services/deal.service';
+import { DealService, SaleError, saleError } from '../services/deal.service';
 
 /** A first-transaction manual sale: the smallest valid payload. */
 const newAccountSale = (overrides: Record<string, unknown> = {}) => ({
@@ -170,4 +172,28 @@ test('a Masterpay payment cannot be dated in the future or carry negative money'
   assert.equal(UpsertMasterpaySchema.safeParse({ paymentStatus: 'Paid', paymentDate: nextYear }).success, false);
   assert.equal(UpsertMasterpaySchema.safeParse({ paymentStatus: 'Unpaid', credit: -5 }).success, false);
   assert.equal(UpsertMasterpaySchema.safeParse({ paymentStatus: 'Refunded' }).success, false);
+});
+
+test('units and rates have ceilings, so an oversized number is refused before the database', () => {
+  // 2,147,483,648 overflows the INTEGER units column; it used to pass validation.
+  assert.equal(CreateManualSaleSchema.safeParse(newAccountSale({ totalUnits: 2_147_483_648 })).success, false);
+  assert.equal(CreateManualSaleSchema.safeParse(newAccountSale({ totalUnits: MAX_UNITS + 1 })).success, false);
+  assert.equal(CreateManualSaleSchema.safeParse(newAccountSale({ sellingPrice: MAX_RATE + 1 })).success, false);
+  assert.equal(CreateManualSaleSchema.safeParse(newAccountSale({ totalUnits: MAX_UNITS, buyingRate: MAX_RATE, sellingPrice: MAX_RATE })).success, true);
+  assert.equal(ConvertToSaleSchema.safeParse({ total_units: MAX_UNITS + 1, buying_rate: 1, selling_price: 2 }).success, false);
+  assert.equal(UpdateSaleSchema.safeParse({ buyingRate: MAX_RATE + 1 }).success, false);
+  const refused = CreateManualSaleSchema.safeParse(newAccountSale({ totalUnits: MAX_UNITS + 1 }));
+  assert.match(refused.error!.issues[0].message, /at most 10,000/);
+});
+
+test('a duplicate release number is a 409 conflict in plain words, not a constraint name', () => {
+  const duplicate = saleError({ code: '23505', message: 'duplicate key value violates unique constraint "sales_sale_number_key"' }, 'Failed to create sale');
+  assert.ok(duplicate instanceof SaleError);
+  assert.equal(duplicate.status, 409);
+  assert.doesNotMatch(duplicate.message, /constraint|sales_sale_number_key/);
+  assert.match(duplicate.message, /release number is already used/);
+
+  const raised = saleError({ code: 'P0001', message: 'Quotation must be accepted first' }, 'Failed to record sale');
+  assert.equal(raised.status, 400);
+  assert.equal(raised.message, 'Quotation must be accepted first');
 });

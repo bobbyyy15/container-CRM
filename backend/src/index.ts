@@ -25,6 +25,7 @@ import masterpayRoutes from './routes/masterpay.routes';
 
 import { requireAuth } from './middleware/auth.middleware';
 import { requestContext } from './middleware/request-context.middleware';
+import { errorHandler, notFound } from './middleware/error.middleware';
 import { env } from './config/env';
 
 const app = express();
@@ -67,6 +68,12 @@ app.use('/api/v1/export',        exportRoutes);
 app.use('/api/v1/sheet-sync',    sheetSyncRoutes);
 app.use('/api/v1/reports',       reportRoutes);
 app.use('/api/v1/masterpay',     masterpayRoutes);
+
+// Anything no route answered, and any error a route or the body parser raised, gets the
+// same JSON envelope as every other response. Without these Express falls back to its
+// own HTML pages (malformed JSON, an oversized body, an unknown path).
+app.use(notFound);
+app.use(errorHandler);
 
 
 // Only started when run directly. Live updates are handled by Supabase Realtime

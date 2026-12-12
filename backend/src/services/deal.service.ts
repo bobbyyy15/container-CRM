@@ -6,8 +6,31 @@ import { saleTotalsColumns } from './sale-financials';
 import { ConvertToSalePayload, CreateQuotationPayload, UpdateQuotationStatusPayload, CreateManualSalePayload, UpdateSalePayload, ImportSalesPayload } from '../schemas/deal.schema';
 
 /** A database refusal worded for a person (P0001) keeps its own message. */
-const saleError = (error: { code?: string; message: string }, fallback: string) =>
-  new Error(error.code === 'P0001' ? error.message : `${fallback}: ${error.message}`);
+/** An error from recording a sale, with the HTTP status the client should get. */
+export class SaleError extends Error {
+  constructor(message: string, public status: 400 | 409) {
+    super(message);
+  }
+}
+
+/**
+ * Turns a database error into what the person recording the sale can act on. A unique
+ * violation (23505) is a conflict with an existing record, answered 409 in words rather
+ * than with the constraint's internal name.
+ */
+export const saleError = (error: { code?: string; message: string }, fallback: string) => {
+  if (error.code === 'P0001') return new SaleError(error.message, 400);
+  if (error.code === '23505') {
+    if (/sale_number/i.test(error.message)) {
+      return new SaleError('That release number is already used by another sale. Enter a different one, or leave it blank to allocate the next.', 409);
+    }
+    if (/client_code/i.test(error.message)) {
+      return new SaleError('That Client ID is already used by another customer account. Enter a different one, or leave it blank to allocate the next.', 409);
+    }
+    return new SaleError(`${fallback}: it duplicates an existing record.`, 409);
+  }
+  return new SaleError(`${fallback}: ${error.message}`, 400);
+};
 
 export class DealService {
 
