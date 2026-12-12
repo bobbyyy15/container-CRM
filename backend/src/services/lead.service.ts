@@ -307,6 +307,7 @@ export class LeadService {
     }
 
     if (res.error.code === 'P0001') throw new Error(res.error.message);
+    console.error(JSON.stringify({ level: 'error', event: 'bulk_removed_failed', code: res.error.code, message: res.error.message, details: res.error.details, hint: res.error.hint }));
     throw new Error('Could not add these entries. Nothing was changed.');
   }
 
